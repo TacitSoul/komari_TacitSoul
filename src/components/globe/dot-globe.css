@@ -374,7 +374,7 @@
   /* Phones / portrait tablets: the fleet sheet's peek bar sits at the bottom of the stage. */
   .earth-tooltip.is-docked {
     left: 50%;
-    top: 36px; /* below the sector label */
+    top: 36px;
     bottom: auto;
     transform: translateX(-50%);
   }

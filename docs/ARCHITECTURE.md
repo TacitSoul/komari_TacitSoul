@@ -1,6 +1,6 @@
 # Tacit Soul — architecture notes
 
-Target server: Komari 1.6.1.
+Target servers verified for v1.0.2: Komari 1.6.1 and 1.6.2.
 
 ## Design decisions
 

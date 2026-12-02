@@ -4,6 +4,7 @@ import { Activity, ChevronDown, Landmark } from 'lucide-react';
 import type { NodeWithStatus } from '@/services/api';
 import { useAppliedAppearance } from '@/hooks/useTheme';
 import { useFleetRateHistory } from '@/lib/fleetRateHistory';
+import { getLiveNetworkSample } from '@/hooks/useFleetSummary';
 import { useMediaQuery } from '@/matrix/hooks/useMediaQuery';
 import { formatByteRate, formatByteRateLabel } from '@/matrix/utils/format';
 import { RateChart } from './RateChart';
@@ -29,18 +30,24 @@ export function ClusterStatusPanel({ nodes, onOpenAssetStats }: { nodes: NodeWit
     let online = 0;
     let up = 0;
     let down = 0;
+    let sampled = 0;
     for (const node of nodes) {
       if (node.status !== 'online') continue;
       online += 1;
-      up += node.stats?.network.up ?? 0;
-      down += node.stats?.network.down ?? 0;
+      const rate = getLiveNetworkSample(node);
+      if (rate) {
+        up += rate.up;
+        down += rate.down;
+        sampled++;
+      }
     }
     // Online first, then offline; every block is a real node.
-    const blocks = [...nodes].sort((a, b) => Number(b.status === 'online') - Number(a.status === 'online'));
-    return { total: nodes.length, online, offline: nodes.length - online, up, down, blocks };
+    const blocks = nodes.length < SEAMLESS_FROM
+      ? [...nodes].sort((a, b) => Number(b.status === 'online') - Number(a.status === 'online')) : [];
+    return { total: nodes.length, online, offline: nodes.length - online, up, down, blocks, sampled };
   }, [nodes]);
 
-  const { total, online, offline, up, down, blocks } = summary;
+  const { total, online, offline, up, down, blocks, sampled } = summary;
   const onlinePct = total > 0 ? (online / total) * 100 : 0;
   const healthy = total > 0 && offline === 0;
   const totalRate = formatByteRate(up + down);
@@ -107,10 +114,10 @@ export function ClusterStatusPanel({ nodes, onOpenAssetStats }: { nodes: NodeWit
           <div className="cluster-compact-metric">
             <span className="cluster-compact-label">{t('cluster.liveBandwidth')}</span>
             <div className="cluster-compact-value">
-              <strong>{total === 0 ? '—' : totalRate.value}</strong>
-              {total > 0 && <small>{totalRate.unit}</small>}
+              <strong>{sampled > 0 ? totalRate.value : '—'}</strong>
+              {sampled > 0 && <small>{totalRate.unit}</small>}
             </div>
-            {total > 0 && (
+            {sampled > 0 && (
               <div className="cluster-compact-rates">
                 <span className="cluster-compact-up">
                   <span className="sr-only">{t('cluster.uploadNet')} </span><span aria-hidden>↑ </span>{formatByteRateLabel(up)}
@@ -130,7 +137,7 @@ export function ClusterStatusPanel({ nodes, onOpenAssetStats }: { nodes: NodeWit
             <div className="cluster-section">
               <div className="cluster-section-header">
                 <div className="cluster-figure">
-                  <span className="cluster-big-num">{onlinePct.toFixed(0)}%</span>
+                  <span className="cluster-big-num">{total > 0 ? `${onlinePct.toFixed(0)}%` : '—'}</span>
                   <span className="cluster-unit">{t('cluster.onlineRate')}</span>
                 </div>
                 <div className="cluster-tag-box">
@@ -182,15 +189,15 @@ export function ClusterStatusPanel({ nodes, onOpenAssetStats }: { nodes: NodeWit
             <div className="cluster-section cluster-network">
               <div className="cluster-section-header">
                 <div className="cluster-figure">
-                  <span className="cluster-big-num">{totalRate.value}</span>
+                  <span className="cluster-big-num">{sampled > 0 ? totalRate.value : '—'}</span>
                   <span className="cluster-unit">
-                    {totalRate.unit} {t('cluster.totalBandwidth')}
+                    {sampled > 0 ? totalRate.unit : ''} {t('cluster.totalBandwidth')}
                   </span>
                 </div>
               </div>
               <div className="cluster-charts">
-                <RateChart points={history} field="up" rate={up} appearance={appearance} />
-                <RateChart points={history} field="down" rate={down} appearance={appearance} />
+                <RateChart points={history} field="up" rate={sampled > 0 ? up : null} appearance={appearance} />
+                <RateChart points={history} field="down" rate={sampled > 0 ? down : null} appearance={appearance} />
               </div>
             </div>
           </>

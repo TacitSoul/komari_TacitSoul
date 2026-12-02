@@ -94,6 +94,11 @@
     "tablistLabel": "视图模式",
     "matrix": "矩阵"
   },
+  "viewLoadError": {
+    "title": "无法加载此内容。",
+    "guidance": "请恢复网络连接，然后重新加载页面。",
+    "reload": "重新加载页面"
+  },
   "filter": {
     "all": "全部",
     "group": "分组",
@@ -388,6 +393,7 @@
     "totalCount": "总计 {{count}} 台",
     "totalBandwidth": "实时总带宽",
     "liveBandwidth": "实时总带宽",
+    "noRateSamples": "暂无实时带宽样本",
     "onlineNodes": "在线节点",
     "offlineCount": "{{count}} 台离线",
     "noNodes": "暂无节点",

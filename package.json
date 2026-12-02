@@ -1,7 +1,7 @@
 {
   "name": "komari-theme-tacit-soul",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "A Komari Monitor theme: globe, matrix, card, table and uptime views.",
   "license": "MIT",
   "author": "Tacit Soul",
@@ -20,7 +20,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "icons": "node scripts/generate-pwa-icons.mjs",
-    "package": "tsc -b && vite build && node scripts/package-zip.mjs",
+    "package": "tsc -b && vite build && node scripts/check-shell.mjs && node scripts/package-zip.mjs",
     "gateway": "node scripts/dev-readonly-gateway.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.app.json"
   },

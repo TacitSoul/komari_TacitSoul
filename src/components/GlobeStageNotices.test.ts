@@ -1,9 +1,9 @@
-import { createElement } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createInstance } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it } from 'vitest';
-import { GlobeTopStrip } from './GlobeTopStrip';
+import { GlobeStageNotices } from './GlobeStageNotices';
 import type { NodeWithStatus } from '@/services/api';
 import en from '@/locales/en.json';
 import hans from '@/locales/zh-Hans.json';
@@ -24,29 +24,35 @@ function node(overrides: Partial<NodeWithStatus> = {}): NodeWithStatus {
   };
 }
 
-async function render(language: typeof languages[number], nodes: NodeWithStatus[], autoRotate = true) {
+async function render(language: typeof languages[number], nodes: NodeWithStatus[], loading = false, threatDetails?: ReactNode) {
   const i18n = createInstance();
   await i18n.init({ lng: language.language, fallbackLng: false, resources: { [language.language]: { translation: language.resource } }, interpolation: { escapeValue: false } });
-  return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(GlobeTopStrip, {
-    nodes, autoRotate, onStartRotation: () => {}, onStopRotation: () => {},
+  return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(GlobeStageNotices, {
+    nodes, loading, threatDetails,
   })));
 }
 
-describe.each(languages)('globe overview copy: $language', language => {
-  it('uses a plain monitoring title, real region count and online state', async () => {
+describe.each(languages)('globe stage notices: $language', language => {
+  it('leaves the healthy globe free of redundant summaries and all rotation buttons', async () => {
     const html = await render(language, [node()]);
-    expect(html).toContain(`<h2 class="globe-top-strip-title">${language.title}</h2>`);
-    expect(html).toContain(language.regions);
-    expect(html).toContain(language.healthy);
-    expect(html).toContain(language.pause);
-    expect(html).not.toMatch(/MISSION OPS|Mission Ops|指挥中心|指揮中心|ALL NOMINAL|All Nominal|全部正常|║/);
+    const visible = html.replace(/<[^>]*>/g, '').trim();
+    expect(visible).toBe('');
+    expect(html).not.toContain(language.title);
+    expect(html).not.toContain(language.regions);
+    expect(html).not.toContain(language.healthy);
+    expect(html).not.toContain('globe-top-strip');
+    expect(html).not.toMatch(/<button\b|globe-rotation-btn/);
+    expect(html).not.toContain(language.pause);
+    expect(html).not.toContain(language.resume);
   });
 
-  it('keeps a clear resume action when rotation is paused', async () => {
-    const html = await render(language, [node()], false);
-    expect(html).toContain(`aria-label="${language.resume}"`);
-    expect(html).toContain('data-rotation-state="paused"');
+  it('retains provided critical-node details without introducing a control', async () => {
+    const html = await render(language, [node()], false, createElement('span', null, 'Synthetic alert detail'));
+    expect(html).not.toContain(language.resume);
+    expect(html).not.toMatch(/<button\b|globe-rotation-btn/);
     expect(html).not.toContain(language.pause);
+    expect(html).toContain('class="globe-stage-threats"');
+    expect(html).toContain('Synthetic alert detail');
   });
 
   it('does not claim all nodes are online when the list is empty', async () => {
@@ -54,6 +60,13 @@ describe.each(languages)('globe overview copy: $language', language => {
     expect(html).toContain(language.empty);
     expect(html).not.toContain(language.healthy);
     expect(html).not.toContain('is-healthy');
+  });
+
+  it('does not report an empty fleet while the first load is pending', async () => {
+    const html = await render(language, [], true);
+    expect(html).not.toContain(language.empty);
+    expect(html).not.toContain(language.healthy);
+    expect(html).not.toMatch(/<button\b|globe-rotation-btn/);
   });
 
   it('retains offline and load exceptions together, without decorative zero padding', async () => {
@@ -69,6 +82,9 @@ describe.each(languages)('globe overview copy: $language', language => {
     expect(html).not.toContain(language.healthy);
     expect(html).not.toContain('>01<');
     expect(html).toContain('role="status"');
+    expect(html).not.toContain(language.regions);
+    expect(html).not.toContain('globe-top-strip');
+    expect(html).not.toMatch(/<button\b|globe-rotation-btn/);
   });
 });
 

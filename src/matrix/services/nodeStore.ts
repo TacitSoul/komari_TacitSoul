@@ -41,11 +41,7 @@ interface NodeTrafficTrend {
 
 export const TRAFFIC_TREND_SAMPLE_COUNT = 18;
 
-const EMPTY_TRAFFIC_TREND_SAMPLE: TrafficTrendSample = { value: 0, level: 0.25, opacity: 0.52 };
-const EMPTY_TRAFFIC_TREND_SNAPSHOT = Array.from(
-  { length: TRAFFIC_TREND_SAMPLE_COUNT },
-  () => EMPTY_TRAFFIC_TREND_SAMPLE,
-);
+const EMPTY_TRAFFIC_TREND_SNAPSHOT: TrafficTrendSample[] = [];
 const EMPTY_TRAFFIC_TREND_SERIES: TrafficTrendSeries = {
   buffer: [],
   start: 0,
@@ -72,41 +68,35 @@ export function resolveTrafficTotal(previous: number, raw: number): number {
 
 function materializeTrafficTrendSnapshot(buffer: TrafficTrendSample[], start: number, size: number) {
   if (size <= 0) return EMPTY_TRAFFIC_TREND_SNAPSHOT;
-  const snapshot = new Array<TrafficTrendSample>(TRAFFIC_TREND_SAMPLE_COUNT);
-  const padding = TRAFFIC_TREND_SAMPLE_COUNT - size;
-  for (let i = 0; i < padding; i++) snapshot[i] = EMPTY_TRAFFIC_TREND_SAMPLE;
+  const snapshot = new Array<TrafficTrendSample>(size);
   for (let i = 0; i < size; i++) {
-    snapshot[padding + i] = buffer[(start + i) % TRAFFIC_TREND_SAMPLE_COUNT]!;
+    snapshot[i] = buffer[(start + i) % TRAFFIC_TREND_SAMPLE_COUNT]!;
   }
   return snapshot;
 }
 
 function updateTrafficTrendSeries(
   prevSeries: TrafficTrendSeries,
-  value: number,
+  value: number | undefined,
   updatedAt: number,
-  online: boolean | null,
 ) {
-  if (online === false) {
-    if (!prevSeries.signature && prevSeries.size === 0) return { series: prevSeries, changed: false };
-    return { series: EMPTY_TRAFFIC_TREND_SERIES, changed: true };
+  if (value == null || !Number.isFinite(value) || value < 0 || !Number.isFinite(updatedAt) || updatedAt <= 0) {
+    return { series: prevSeries, changed: false };
   }
-
-  const safeValue = Number.isFinite(value) && value > 0 ? value : 0;
-  const signature = `${updatedAt || 0}:${safeValue}`;
+  const signature = `${updatedAt}:${value}`;
   if (signature === prevSeries.signature) return { series: prevSeries, changed: false };
 
-  let visibleMax = safeValue > 0 ? safeValue : 1;
+  let visibleMax = value > 0 ? value : 1;
   for (let i = 0; i < prevSeries.size; i++) {
     const sample = prevSeries.buffer[(prevSeries.start + i) % TRAFFIC_TREND_SAMPLE_COUNT];
     if (sample && sample.value > visibleMax) visibleMax = sample.value;
   }
 
-  const level = safeValue > 0 ? Math.max(0.2, Math.min(1, safeValue / visibleMax)) : 0.25;
+  const level = value > 0 ? Math.max(0.2, Math.min(1, value / visibleMax)) : 0.25;
   const nextSample: TrafficTrendSample = {
-    value: safeValue,
+    value,
     level,
-    opacity: safeValue > 0 ? 0.4 + level * 0.48 : 0.52,
+    opacity: value > 0 ? 0.4 + level * 0.48 : 0.52,
   };
 
   const full = prevSeries.size >= TRAFFIC_TREND_SAMPLE_COUNT;
@@ -188,13 +178,8 @@ function metaSignature(node: NodeWithStatus): string {
   ].join("\u0001");
 }
 
-/**
- * Live metrics. While a node is offline the last known figures stay (the card greys them out),
- * but rates and the trend are cleared.
- */
-function toMetrics(node: NodeWithStatus, info: NodeInfo, previous: NodeMetrics | undefined): NodeMetrics {
-  const online = node.status === "online";
-  const stats = online ? node.stats : node.lastStats;
+/** Offline snapshots retain reported figures but never publish a current network rate. */
+function toMetrics(online: boolean, stats: NodeWithStatus["stats"], info: NodeInfo, previous: NodeMetrics | undefined): NodeMetrics {
   if (!stats) {
     return {
       online,
@@ -305,10 +290,13 @@ export function syncMatrixNodes(nodes: readonly NodeWithStatus[]) {
       summaryChanged = true;
     }
 
-    const metrics = toMetrics(node, info, previous?.metrics);
+    const online = node.status === "online";
+    const report = online ? node.stats : node.lastStats;
+    const metrics = toMetrics(online, report, info, previous?.metrics);
     const prevTrend = previous?.trend ?? EMPTY_TRAFFIC_TREND;
-    const up = updateTrafficTrendSeries(prevTrend.up, metrics.netUp, metrics.updatedAt, metrics.online);
-    const down = updateTrafficTrendSeries(prevTrend.down, metrics.netDown, metrics.updatedAt, metrics.online);
+    // Use the report, never the offline zeroes in the live metrics. Replays deduplicate.
+    const up = updateTrafficTrendSeries(prevTrend.up, report?.network.up, metrics.updatedAt);
+    const down = updateTrafficTrendSeries(prevTrend.down, report?.network.down, metrics.updatedAt);
     let trend = prevTrend;
     if (up.changed || down.changed) {
       trend = {

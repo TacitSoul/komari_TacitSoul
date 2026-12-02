@@ -636,11 +636,11 @@ export class WebSocketService {
   private listeners: Set<(data: WsMessage) => void> = new Set();
   private onlineNodes: Set<string> = new Set();
   private nodeData: Map<string, NodeStats> = new Map();
-  private pollingInterval: ReturnType<typeof setInterval> | null = null;
+  private pollInFlight: AbortController | null = null;
   /** Visible node UUIDs for subset polling; null = fetch all */
   private pollUuids: string[] | null = null;
-  /** When subset polling misbehaves, stick to full polls for the session */
-  private preferFullPoll = false;
+  /** Remember the actual subset that needed a full poll, not its array identity. */
+  private failedSubset: Set<string> | null = null;
   /** True once we've delivered at least one *fresh* snapshot from the
    *  backend. Used to decide whether an offline-cache replay is still
    *  useful (we don't want to overwrite live data with stale data). */
@@ -652,7 +652,6 @@ export class WebSocketService {
   /** Limit status polls to known visible nodes (merged into existing state). */
   setPollUuids(uuids: string[] | null) {
     this.pollUuids = uuids && uuids.length > 0 ? uuids : null;
-    this.preferFullPoll = false;
   }
 
   connect() {
@@ -670,13 +669,28 @@ export class WebSocketService {
     // pre-rendered state on screen instead of showing nothing.
     this.replayFromCache();
     // Initial data fetch
-    this.fetchLatestStatus();
+    void this.pollLatestStatus();
+  }
+
+  /** One snapshot at a time, including any subset-to-full retry. */
+  private async pollLatestStatus() {
+    if (this.pollInFlight) return;
+    const poll = new AbortController();
+    this.pollInFlight = poll;
+    try {
+      await this.fetchLatestStatus(poll.signal);
+    } finally {
+      if (this.pollInFlight === poll) this.pollInFlight = null;
+    }
   }
 
   /** Fetch latest node status via RPC2 */
-  private async fetchLatestStatus(forceFull = false): Promise<void> {
-    const useSubset = !forceFull && !this.preferFullPoll && !!this.pollUuids?.length;
-    const params = useSubset ? { uuids: this.pollUuids! } : undefined;
+  private async fetchLatestStatus(signal: AbortSignal, forceFull = false): Promise<void> {
+    const uuids = forceFull ? null : this.pollUuids;
+    const failed = this.failedSubset;
+    const sameFailedSubset = uuids && failed && new Set(uuids).size === failed.size
+      && uuids.every(uuid => failed.has(uuid));
+    const params = uuids && !sameFailedSubset ? { uuids } : undefined;
 
     try {
       const result = await rpc2Client.call<
@@ -684,26 +698,27 @@ export class WebSocketService {
         Record<string, RPC2NodeStatus>
       >(
         'common:getNodesLatestStatus',
-        params
+        params,
+        { signal },
       );
-      if (!result) {
+      if (signal.aborted || !result) {
         return;
       }
 
-      if (useSubset && this.pollUuids) {
-        const returned = Object.keys(result).length;
-        if (returned === 0) {
-          this.preferFullPoll = true;
-          return this.fetchLatestStatus(true);
+      if (params) {
+        if (Object.keys(result).length === 0) {
+          this.failedSubset = new Set(params.uuids);
+          return this.fetchLatestStatus(signal, true);
         }
+        this.failedSubset = null;
       }
 
       let onlineList: string[];
-      const dataMap: Record<string, NodeStats> = useSubset
+      const dataMap: Record<string, NodeStats> = params
         ? Object.fromEntries(this.nodeData)
         : {};
 
-      if (useSubset) {
+      if (params) {
         const onlineSet = new Set(this.onlineNodes);
         for (const [uuid, status] of Object.entries(result)) {
           if (status.online) onlineSet.add(uuid);
@@ -731,12 +746,13 @@ export class WebSocketService {
         data: dataMap,
       }));
     } catch (error) {
-      if (useSubset && !forceFull) {
-        this.preferFullPoll = true;
-        return this.fetchLatestStatus(true);
+      if (signal.aborted) return;
+      if (params) {
+        this.failedSubset = new Set(params.uuids);
+        return this.fetchLatestStatus(signal, true);
       }
       console.error('RPC2 fetchLatestStatus failed:', error);
-      if (!this.hasFreshSnapshot) this.replayFromCache();
+      this.replayFromCache();
     }
   }
 
@@ -748,6 +764,8 @@ export class WebSocketService {
    * overwrite us with live data.
    */
   private replayFromCache() {
+    // Disk writes are throttled; reconnecting must not roll live data back.
+    if (this.hasFreshSnapshot) return;
     const cached = offlineCache.getStatuses();
     if (!cached || cached.data.online.length === 0 && Object.keys(cached.data.data).length === 0) {
       return;
@@ -761,7 +779,7 @@ export class WebSocketService {
 
   send(data: string) {
     if (data === 'get') {
-      this.fetchLatestStatus();
+      void this.pollLatestStatus();
     }
   }
 
@@ -771,10 +789,10 @@ export class WebSocketService {
   }
 
   disconnect() {
-    if (this.pollingInterval) {
-      clearInterval(this.pollingInterval);
-      this.pollingInterval = null;
-    }
+    this.pollInFlight?.abort();
+    this.pollInFlight = null;
+    // A new connection can recover from a transient subset failure.
+    this.failedSubset = null;
   }
 
   getOnlineNodes(): string[] {

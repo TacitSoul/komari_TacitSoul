@@ -5,14 +5,13 @@ import { earthSpinFps } from '@/components/earth/earthPerformance';
 import { Sidebar } from '@/components/Sidebar';
 import { MobileFleetSheet } from '@/components/MobileFleetSheet';
 import { HudSpinner } from './HudSpinner';
-import { GlobeTopStrip } from './GlobeTopStrip';
+import { GlobeStageNotices } from './GlobeStageNotices';
 import { GlobeTelemetryFeed } from './GlobeTelemetryFeed';
 import { useTheme } from '@/hooks/useTheme';
 import type { VisualTheme } from '@/hooks/useTheme';
 import { useAppConfig } from '@/hooks/useAppConfig';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { cn } from '@/lib/utils';
-import { safeStorage } from '@/lib/safeStorage';
 import type { NodeWithStatus } from '@/services/api';
 import './fleet/mobile-fleet-layout.css';
 
@@ -24,17 +23,6 @@ interface GlobeViewProps {
    *  Forwarded to the Globe component so it can draw hub-and-spoke arcs.
    *  `null` (the default) disables arcs. */
   hubNodeUuid?: string | null;
-}
-
-const GLOBE_AUTO_ROTATE_KEY = 'globeAutoRotate';
-
-/** User override from the on-page start/stop control. `null` = follow
- *  `theme_settings.globe_mode` from the server. */
-function readAutoRotateOverride(): boolean | null {
-  const saved = safeStorage.get(GLOBE_AUTO_ROTATE_KEY);
-  if (saved === 'true') return true;
-  if (saved === 'false') return false;
-  return null;
 }
 
 export function GlobeView({ nodes, loading = false, onViewCharts, hubNodeUuid = null }: GlobeViewProps) {
@@ -56,27 +44,10 @@ export function GlobeView({ nodes, loading = false, onViewCharts, hubNodeUuid = 
     setSelectedNodeId(uuid);
   }, []);
 
-  /* Follow server `globe_mode` until the viewer clicks start/stop (which
-   * persists a local override). Derived — not useState — so admin changes
-   * and visibility refetches apply without a remount. */
-  const [autoRotateOverride, setAutoRotateOverride] = useState<boolean | null>(
-    readAutoRotateOverride,
-  );
-  const autoRotate = configLoaded
-    ? (autoRotateOverride ?? (themeConfig.globe_mode !== 'static'))
-    : false;
-
-  const globeAutoSpinFps = configLoaded && autoRotate ? earthSpinFps(themeConfig.globe_marker_style) : 0;
-
-  const startRotation = useCallback(() => {
-    setAutoRotateOverride(true);
-    safeStorage.set(GLOBE_AUTO_ROTATE_KEY, 'true');
-  }, []);
-
-  const stopRotation = useCallback(() => {
-    setAutoRotateOverride(false);
-    safeStorage.set(GLOBE_AUTO_ROTATE_KEY, 'false');
-  }, []);
+  // The page no longer has a visitor rotation switch. Follow the admin's live
+  // mode instead of an obsolete localStorage override that cannot be reset here.
+  const autoRotate = configLoaded && themeConfig.globe_mode !== 'static';
+  const globeAutoSpinFps = autoRotate ? earthSpinFps(themeConfig.globe_marker_style) : 0;
 
   // Feed enabled on themes with HUD aesthetic. Clean theme stays minimal.
   const showFeed = resolvedTheme === 'deepspace';
@@ -112,23 +83,17 @@ export function GlobeView({ nodes, loading = false, onViewCharts, hubNodeUuid = 
         'h-[calc(100dvh-9.5rem)] sm:h-[calc(100dvh-10.5rem)] lg:h-[calc(100vh-theme(spacing.12)-theme(spacing.9)-3rem)]',
       )}
     >
-      {/* Globe column — Top strip + Stage + Bottom feed */}
-      {/* `min-w-0` is critical: stops nowrap children (top strip, telemetry feed)
+      {/* Globe column — Stage with exception notices + Bottom feed */}
+      {/* `min-w-0` is critical: stops nowrap children (telemetry feed)
           from inflating this flex item's intrinsic width and breaking layout. */}
       <div className="globe-monitor-column flex-1 min-w-0 flex flex-col min-h-0 relative hud-corners z-30">
         <span className="corner-bottom" />
 
-        {/* ① Top KPI Strip */}
-        <GlobeTopStrip
-          nodes={nodes}
-          autoRotate={autoRotate}
-          onStartRotation={startRotation}
-          onStopRotation={stopRotation}
-        />
-
-        {/* ② Stage (globe + ambient layers) */}
+        {/* Stage: exception notices never consume layout height. */}
         <div
-          className="relative flex-1 min-w-0 min-h-0 flex items-center justify-center overflow-hidden"
+          className="globe-stage relative flex-1 min-w-0 min-h-0 flex items-center justify-center overflow-hidden"
+          role="region"
+          aria-label={t('hud.overviewTitle')}
         >
           <div className="globe-stage-decor absolute inset-0 pointer-events-none" aria-hidden>
           {/* All static decoration (ambient, radar, cardinals, sector label,
@@ -139,41 +104,45 @@ export function GlobeView({ nodes, loading = false, onViewCharts, hubNodeUuid = 
           <StageChrome theme={resolvedTheme} autoSpinFps={globeAutoSpinFps} />
           </div>
 
-          {/* Threats — top right (compact, single column).
+          {/* Exception notices and threats occupy separate corners.
               Pulses are staggered by index so the four red elements (header
               dot + up to three rows) read as a rolling wave instead of a
               single synchronised blink. Same period, different phase. */}
-          {threats.length > 0 && (
-            <div className="absolute top-3 right-3 z-20 pointer-events-none text-right">
-              <div className="text-xs font-mono text-destructive/75 uppercase tracking-[0.22em] mb-1.5 flex items-center gap-2 justify-end">
-                <span className="w-1.5 h-1.5 rounded-full bg-destructive motion-safe:animate-pulse" />
-                {t('hud.activeThreats')}
-              </div>
-              <div className="space-y-1">
-                {threats.map((node, i) => {
-                  const tag = node.name.length > 12
-                    ? `${node.name.slice(0, 11)}…`
-                    : node.name;
-                  return (
-                    <div
-                      key={node.uuid}
-                      className="text-xxs font-mono text-destructive/70 flex gap-2 items-center justify-end"
-                    >
-                      <span
-                        className="motion-safe:animate-pulse"
-                        style={{ animationDelay: `${(i + 1) * 0.2}s` }}
+          <GlobeStageNotices
+            nodes={nodes}
+            loading={loading || !configLoaded}
+            threatDetails={threats.length > 0 ? (
+              <>
+                <div className="text-xs font-mono text-destructive/75 uppercase tracking-[0.22em] mb-1.5 flex items-center gap-2 justify-end">
+                  <span className="w-1.5 h-1.5 rounded-full bg-destructive motion-safe:animate-pulse" />
+                  {t('hud.activeThreats')}
+                </div>
+                <div className="space-y-1">
+                  {threats.map((node, i) => {
+                    const tag = node.name.length > 12
+                      ? `${node.name.slice(0, 11)}…`
+                      : node.name;
+                    return (
+                      <div
+                        key={node.uuid}
+                        className="text-xxs font-mono text-destructive/70 flex flex-wrap gap-x-2 gap-y-0.5 items-center justify-end"
                       >
-                        {t('hud.criticalLoad')}{' << '}
-                      </span>
-                      <span className="bg-destructive/10 px-1.5 py-0.5 border border-destructive/30">
-                        {tag}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+                        <span
+                          className="motion-safe:animate-pulse"
+                          style={{ animationDelay: `${(i + 1) * 0.2}s` }}
+                        >
+                          {t('hud.criticalLoad')}{' << '}
+                        </span>
+                        <span className="bg-destructive/10 px-1.5 py-0.5 border border-destructive/30">
+                          {tag}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            ) : null}
+          />
 
           {/* Dot globe (cobe globe) with flags, country outlines and arcs — mounted once
               the theme settings are in, so marker style and rotation are right from the first frame. */}
@@ -209,7 +178,7 @@ export function GlobeView({ nodes, loading = false, onViewCharts, hubNodeUuid = 
           )}
         </div>
 
-        {/* ③ Bottom Telemetry Feed — hidden on mobile so the bottom-sheet
+        {/* Bottom Telemetry Feed — hidden on mobile so the bottom-sheet
              handle isn't competing with another small chrome strip for the
              user's eye. Desktop keeps the feed for ambience. */}
         <div className="hidden lg:block shrink-0">

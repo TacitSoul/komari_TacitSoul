@@ -101,8 +101,8 @@ export default defineConfig(({ mode }) => {
           // The globe view chunk (cobe + d3-geo + country outlines) is cached at runtime when the
           // globe view is first opened, not pushed to every visitor at install.
           // The backend icon is mutable administrator content, not a theme asset.
-          globIgnores: ["favicon.ico", "favicon.svg", "assets/flags/**", "assets/os/**", "assets/chunk-GlobeView-*.js"],
-          // Globe / charts chunks can be large; precache them for offline shell.
+          globIgnores: ["favicon.ico", "favicon.svg", "assets/flags/**", "assets/os/**", "assets/chunk-GlobeView-*.js", "assets/chunk-charts-*.js"],
+          // The larger visualisations are cached when visited under service-worker control.
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           cleanupOutdatedCaches: true,
           clientsClaim: true,
@@ -111,13 +111,13 @@ export default defineConfig(({ mode }) => {
           navigateFallbackDenylist: [/^\/admin/, /^\/terminal/, /^\/api/],
           runtimeCaching: [
             {
-              // Lazy globe view chunk (hashed file names, so CacheFirst is safe)
+              // Lazy visualisation chunks (immutable hashed file names).
               urlPattern: ({ url, sameOrigin }) =>
-                sameOrigin && /^\/assets\/chunk-GlobeView-[\w-]+\.js$/.test(url.pathname),
+                sameOrigin && /^\/assets\/chunk-(?:GlobeView|charts)-[\w-]+\.js$/.test(url.pathname),
               handler: "CacheFirst",
               options: {
                 cacheName: "theme-globe-chunk",
-                expiration: { maxEntries: 4, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                expiration: { maxEntries: 8, maxAgeSeconds: 60 * 60 * 24 * 30 },
                 cacheableResponse: { statuses: [200] },
               },
             },
@@ -160,7 +160,8 @@ export default defineConfig(({ mode }) => {
           // are deliberately NOT a manual chunk: a manual chunk also collects small shared helpers,
           // which made the entry import it eagerly. Left to Rollup they stay with the lazy globe view.
           manualChunks: {
-            "react-vendor": ["react", "react-dom", "react-router-dom"],
+            // clsx is shared with Recharts; keeping it in the base prevents an eager chart import.
+            "react-vendor": ["react", "react-dom", "react-router-dom", "clsx"],
             i18n: ["i18next", "react-i18next", "i18next-browser-languagedetector"],
             charts: ["recharts"],
             motion: ["motion"],

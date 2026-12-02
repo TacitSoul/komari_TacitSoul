@@ -39,7 +39,7 @@ function App() {
 
   const { themeConfig } = appConfig;
   // Keep the page logo in sync with Komari's administrator-uploaded favicon.
-  const logoSrc = '/favicon.ico?v=1.0.1';
+  const logoSrc = '/favicon.ico?v=1.0.2';
 
   useEffect(() => {
     if (!appConfig.loaded) return;
@@ -93,9 +93,9 @@ function App() {
 
   // Cluster panel charts: one fleet-wide sample per live poll (never from the offline cache).
   useEffect(() => {
-    if (!wsService.hasFreshData()) return;
+    if (!wsService.hasFreshData() || networkStats.sampled === 0) return;
     pushFleetRate(networkStats.totalUp, networkStats.totalDown);
-  }, [networkStats.totalUp, networkStats.totalDown]);
+  }, [networkStats.totalUp, networkStats.totalDown, networkStats.sampled]);
   const showFooterMetaOnMobile = Boolean(appConfig.isLoggedIn && version);
 
   const nodesContextValue = useMemo(

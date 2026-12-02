@@ -2,6 +2,7 @@ import { Suspense, useState, useCallback } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { ViewLoadingFallback } from '@/components/ViewLoadingFallback';
+import { LazyLoadBoundary } from '@/components/LazyLoadBoundary';
 import { useNodesContext } from '@/contexts/NodesContext';
 import { useViewMode } from '@/contexts/ViewModeContext';
 import { ChartModal, GlobeView, NodeList, UptimeView } from '@/lib/lazyViews';
@@ -47,36 +48,40 @@ export function Dashboard() {
             transition={viewTransition}
             className="min-w-0"
           >
-            {viewMode === 'globe' ? (
-              <GlobeView
-                nodes={nodes}
-                loading={loading}
-                onViewCharts={handleViewCharts}
-                hubNodeUuid={hubNodeUuid}
-              />
-            ) : viewMode === 'uptime' ? (
-              <UptimeView nodes={nodes} />
-            ) : (
-              <NodeList
-                nodes={nodes}
-                loading={loading}
-                defaultView={viewMode === 'grid' ? 'grid' : viewMode === 'matrix' ? 'matrix' : 'table'}
-                onOpenChart={handleOpenLatencyChart}
-              />
-            )}
+            <LazyLoadBoundary>
+              {viewMode === 'globe' ? (
+                <GlobeView
+                  nodes={nodes}
+                  loading={loading}
+                  onViewCharts={handleViewCharts}
+                  hubNodeUuid={hubNodeUuid}
+                />
+              ) : viewMode === 'uptime' ? (
+                <UptimeView nodes={nodes} />
+              ) : (
+                <NodeList
+                  nodes={nodes}
+                  loading={loading}
+                  defaultView={viewMode === 'grid' ? 'grid' : viewMode === 'matrix' ? 'matrix' : 'table'}
+                  onOpenChart={handleOpenLatencyChart}
+                />
+              )}
+            </LazyLoadBoundary>
           </motion.div>
         </AnimatePresence>
       </Suspense>
 
       {chartModal && (
-        <Suspense fallback={null}>
-          <ChartModal
-            nodeUuid={chartModal.uuid}
-            nodeName={chartModal.name}
-            initialTab={chartModal.tab}
-            onClose={() => setChartModal(null)}
-          />
-        </Suspense>
+        <LazyLoadBoundary onDismiss={() => setChartModal(null)}>
+          <Suspense fallback={null}>
+            <ChartModal
+              nodeUuid={chartModal.uuid}
+              nodeName={chartModal.name}
+              initialTab={chartModal.tab}
+              onClose={() => setChartModal(null)}
+            />
+          </Suspense>
+        </LazyLoadBoundary>
       )}
     </>
   );

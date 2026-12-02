@@ -6,22 +6,22 @@ export type ViewMode = 'globe' | 'grid' | 'matrix' | 'table' | 'uptime';
 /** Display order of the views (header switcher, settings). */
 export const VIEW_MODES: readonly ViewMode[] = ['globe', 'matrix', 'grid', 'table', 'uptime'];
 
-/** Warm Vite async chunks when user hovers a view they might switch to */
+/** Warm Vite async chunks on hover, on a best-effort basis when offline. */
 export function prefetchDashboardView(mode: ViewMode) {
   switch (mode) {
     case 'globe':
-      void import('@/components/GlobeView');
+      void import('@/components/GlobeView').catch(() => {});
       break;
     case 'uptime':
-      void import('@/components/UptimeView');
+      void import('@/components/UptimeView').catch(() => {});
       break;
     case 'grid':
     case 'table':
-      void import('@/components/NodeList');
+      void import('@/components/NodeList').catch(() => {});
       break;
     case 'matrix':
-      void import('@/components/NodeList');
-      void import('@/matrix/MatrixGrid');
+      void import('@/components/NodeList').catch(() => {});
+      void import('@/matrix/MatrixGrid').catch(() => {});
       break;
     default:
       break;

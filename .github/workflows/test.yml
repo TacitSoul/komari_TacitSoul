@@ -39,6 +39,9 @@ jobs:
       - name: Build project
         run: pnpm run build
 
+      - name: Check production shell dependencies
+        run: node scripts/check-shell.mjs
+
       - name: Check dist output
         run: |
           if [ ! -d "dist" ] || [ -z "$(ls -A dist)" ]; then

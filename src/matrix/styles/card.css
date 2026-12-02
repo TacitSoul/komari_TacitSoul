@@ -52,11 +52,12 @@
 
 .matrix-grid > * {
   min-width: 0;
+  display: flex;
 }
+.matrix-grid > * > .server-card { flex: 1 1 auto; min-width: 0; }
 
-/* Tags and renewal price sit in the header after the group / remark subtitle and the V4 / V6
-   badges (Tacit Soul layout). Same 22px pill height and
-   radius as the badges next to them; the row wraps instead of dropping tags. */
+/* Fixed header metadata line. All visible chips fit completely; the price has
+   its own priority space and extra metadata is available through one +N chip. */
 .server-card-subtitle-row .dstatus-tag-chip,
 .server-card-subtitle-row .dstatus-price-chip {
   display: inline-flex;
@@ -76,6 +77,88 @@
 .server-card-subtitle-row .dstatus-price-chip svg {
   width: 11px;
   height: 11px;
+}
+
+.matrix-meta-rail {
+  display: flex;
+  flex: 1 1 0%;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+.matrix-meta-rail [data-meta-item],
+.matrix-meta-measure [data-meta-item] {
+  flex: 0 0 auto;
+  max-width: none;
+  white-space: nowrap;
+}
+.matrix-meta-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  height: 24px;
+  visibility: hidden;
+  pointer-events: none;
+}
+.server-card-subtitle-row .matrix-meta-price {
+  flex: 0 0 auto;
+  max-width: min(55%, 11rem);
+  min-width: 0;
+}
+.matrix-meta-price-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.matrix-meta-more {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 0.5rem;
+  border: 1px solid var(--ts-border);
+  border-radius: 8px;
+  background: var(--ts-fill-tertiary);
+  color: var(--ts-text-secondary);
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+}
+.matrix-meta-more:hover { color: var(--ts-text-primary); background: var(--ts-hover-bg-a); }
+.server-card .matrix-meta-more:focus-visible { outline-offset: -2px; }
+.matrix-meta-popover {
+  z-index: 115;
+  width: max-content;
+  max-width: min(22rem, calc(100vw - 16px));
+  max-height: min(60dvh, var(--radix-popover-content-available-height, 60dvh));
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--ts-border-strong);
+  border-radius: 12px;
+  background: var(--ts-surface-elev);
+  color: var(--ts-text-primary);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .18);
+  font-family: var(--ts-font-sans);
+  font-size: 12px;
+}
+.matrix-meta-popover-title { margin-bottom: 8px; font-size: 12px; font-weight: 650; color: var(--ts-text-secondary); }
+.matrix-meta-popover-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.matrix-meta-popover-list [data-meta-item],
+.matrix-meta-popover-list .matrix-meta-full-price {
+  height: auto;
+  min-height: 22px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
 /* The footer now holds only uptime + expiry. */

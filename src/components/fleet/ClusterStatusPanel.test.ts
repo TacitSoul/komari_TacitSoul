@@ -9,6 +9,8 @@ import hans from '@/locales/zh-Hans.json';
 import hant from '@/locales/zh-Hant.json';
 import { ClusterStatusPanel } from './ClusterStatusPanel';
 
+import { pushFleetRate, resetFleetRateHistory } from '@/lib/fleetRateHistory';
+
 const viewport = vi.hoisted(() => ({ phone: true }));
 vi.mock('@/matrix/hooks/useMediaQuery', () => ({ useMediaQuery: () => viewport.phone }));
 
@@ -70,6 +72,34 @@ it('does not report a healthy fleet or live rates for an empty list', async () =
   const html = await panel([]);
   expect(html).toContain('No nodes yet');
   expect(html).not.toMatch(/is-healthy|0 B\/s/);
+});
+
+it('shows unknown instead of reporting a 0% online rate or a traffic reading for an empty desktop fleet', async () => {
+  const html = await panel([], languages[2], false);
+  expect(html).not.toContain('>0%<');
+  expect(html).not.toContain('0 B/s');
+  expect(html).toContain('—');
+});
+
+it('separates a fleet without live network samples from an online node reporting zero traffic', async () => {
+  const offline = node('old', 'offline', 500, 300);
+  for (const phone of [true, false]) {
+    const noSample = await panel([offline], languages[2], phone);
+    expect(noSample).not.toContain('0 B/s');
+    expect(noSample).toContain('—');
+    const genuineZero = await panel([node('idle', 'online', 0, 0)], languages[2], phone);
+    expect(genuineZero).toContain('0 B/s');
+  }
+});
+
+it('keeps past samples available without announcing a new zero when every node is offline', async () => {
+  pushFleetRate(3, 5);
+  try {
+    const html = await panel([node('old', 'offline', 0, 0)], languages[2], false);
+    expect(html.match(/<canvas/g)).toHaveLength(2);
+    expect(html).not.toContain('0 B/s');
+    expect(html).toContain(en.cluster.noRateSamples);
+  } finally { resetFleetRateHistory(); }
 });
 
 it('keeps the existing desktop charts visible without a phone toggle', async () => {
