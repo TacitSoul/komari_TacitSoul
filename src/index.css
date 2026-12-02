@@ -2386,83 +2386,71 @@
   }
 
   /* ══════════════════════════════════════════════════════════════
-     Globe Mission-Control chrome — top KPI strip + bottom feed
+     Globe chrome — exceptional status + bottom feed
      ══════════════════════════════════════════════════════════════ */
-  .globe-top-strip {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    min-height: 35px;
-    padding: 0 14px;
-    border-bottom: 1px solid var(--border);
-    background: var(--card);
-    color: var(--muted-foreground);
-    font-family: var(--font-sans);
-    font-size: 12px;
-    line-height: 16px;
-    letter-spacing: normal;
+  .globe-stage {
+    --globe-stage-inset: 12px;
   }
-  .globe-top-strip-title {
-    flex: 0 0 auto;
-    margin: 0;
-    color: var(--foreground);
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 20px;
+  /* Transparent, out-of-flow exception notices never intercept the globe. */
+  .globe-stage-overlay {
+    position: absolute;
+    inset: var(--globe-stage-inset) var(--globe-stage-inset) auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 8px;
+    pointer-events: none;
   }
-  .globe-top-strip-details {
+  .globe-stage-notices {
+    position: relative;
+    z-index: 20;
     display: flex;
-    flex: 1 1 auto;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-end;
-    gap: 4px 14px;
+    gap: 5px;
     min-width: 0;
-    margin-left: auto;
+    padding-top: 2px;
     font-variant-numeric: tabular-nums;
   }
-  .globe-top-strip-regions,
-  .globe-top-strip-status {
+  .globe-stage-notice {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    white-space: nowrap;
+    gap: 4px;
+    max-width: 100%;
+    padding: 3px 7px;
+    border: 1px solid color-mix(in oklch, currentColor 22%, var(--border));
+    border-radius: 6px;
+    background: color-mix(in oklch, var(--card) 88%, transparent);
+    color: var(--muted-foreground);
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 500;
+    overflow-wrap: anywhere;
   }
-  .globe-top-strip-status.is-offline,
-  .globe-top-strip-status.is-critical {
+  .globe-stage-notice svg { flex-shrink: 0; }
+  .globe-stage-notice.is-offline,
+  .globe-stage-notice.is-critical {
     color: var(--destructive);
   }
-  .globe-top-strip-status.is-unmapped {
+  .globe-stage-notice.is-unmapped {
     color: var(--warning);
   }
-  .globe-top-strip-status-dot {
-    width: 5px;
-    height: 5px;
-    flex: 0 0 auto;
-    border-radius: 50%;
-    background: var(--success);
+  .globe-stage-threats {
+    position: relative;
+    z-index: 20;
+    justify-self: end;
+    min-width: 0;
+    max-width: 100%;
+    text-align: right;
+    overflow-wrap: anywhere;
   }
-  @media (max-width: 639px) {
-    .globe-top-strip {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 4px 12px;
-      padding: 8px 12px;
-    }
-    .globe-top-strip-title { grid-column: 1; grid-row: 1; }
-    .globe-top-strip-details {
-      grid-column: 1;
-      grid-row: 2;
-      justify-content: flex-start;
-      gap: 4px 10px;
-      margin-left: 0;
-    }
-    .globe-top-strip .globe-rotation-btn {
-      grid-column: 2;
-      grid-row: 1 / span 2;
-      min-height: 44px;
+  /* A selected region card gets priority over overlapping status decoration. */
+  .globe-stage:has(.earth-tooltip.is-open) :is(.globe-stage-notices, .globe-stage-threats) {
+    z-index: 4;
+  }
+  @media (max-width: 1023px) {
+    .globe-stage {
+      --globe-stage-inset: 10px;
     }
   }
 
@@ -2837,39 +2825,6 @@
     0%   { opacity: 1; transform: none; }
     100% { opacity: 0; transform: none; }
   }
-
-  /* Rotation is an ordinary view action, not low-contrast HUD decoration. */
-  .globe-rotation-btn {
-    display: inline-flex;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 28px;
-    padding: 0 8px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    color: var(--foreground);
-    background: var(--card);
-    font-family: var(--font-sans);
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 16px;
-    letter-spacing: normal;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: color 150ms ease, border-color 150ms ease, background 150ms ease;
-  }
-  .globe-rotation-btn:hover {
-    border-color: color-mix(in oklch, var(--foreground) 25%, var(--border));
-    background: var(--muted);
-  }
-  .globe-rotation-btn:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
-  }
-
-
 }
 
 /* ══════════════════════════════════════════════════════════════

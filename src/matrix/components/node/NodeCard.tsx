@@ -12,14 +12,14 @@ import {
   Unplug,
   Calendar,
   RefreshCw,
-  CircleDollarSign,
   Network,
 } from "lucide-react";
 import { useNodeCardModel } from "@/matrix/hooks/useNodeCardModel";
 import { usePreferences } from "@/matrix/hooks/usePreferences";
 import { useMetricColorsVersion } from "@/matrix/hooks/useMetricColors";
 import { useThemeSettings } from "@/matrix/hooks/useThemeSettings";
-import { formatBytes } from "@/matrix/utils/format";
+import { formatBytes, formatByteRate, formatByteRateLabel } from "@/matrix/utils/format";
+import { TRAFFIC_TREND_SAMPLE_COUNT } from "@/matrix/services/nodeStore";
 import { HOMEPAGE_MULTI_PING_TASK_COUNT } from "@/matrix/utils/pingTasks";
 import {
   speedRateColor,
@@ -35,12 +35,11 @@ import { NodeTodayTrafficPopover } from "./NodeTodayTrafficPopover";
 import { TrafficQuotaLabel } from "./TrafficQuotaLabel";
 import type { TrafficResetDisplay } from "@/matrix/utils/trafficReset";
 import {
-  joinTagTitle,
   nodeDetailLinkLabels,
   pingEmptyLabels,
   TRAFFIC_SLIVER_RATIO,
 } from "./nodeCardShared";
-import { IpStackBadges } from "./IpStackBadges";
+import { NodeCardMetadata } from "./NodeCardMetadata";
 import { HealthBucketTooltip } from "./HealthBucketTooltip";
 import { MultiPingStatus } from "./MultiPingStatus";
 import { formatHealthBucketTooltip } from "./pingBucketText";
@@ -52,6 +51,7 @@ import { tsText } from "@/matrix/i18n/tsText";
 type NodeCardNode = NodeInfo & NodeMetrics;
 type DisplayStat = { value: string; unit: string };
 type DisplayTag = { label: string; color: string };
+const validReading = (value: number) => Number.isFinite(value) && value >= 0;
 
 export const NodeCard = memo(function NodeCard({
   uuid,
@@ -107,6 +107,12 @@ export const NodeCard = memo(function NodeCard({
     osName,
   } = model;
   const showConnections = themeSettings.isReady && themeSettings.showConnections;
+  const hasSample = node.updatedAt > 0;
+  const quotaMode = node.traffic_limit_type?.trim().toLowerCase();
+  const hasCounters = hasSample || (
+    (quotaMode === "down" || node.trafficUp > 0) && (quotaMode === "up" || node.trafficDown > 0)
+  );
+  const limited = node.traffic_limit > 0;
 
   return (
     <article
@@ -139,9 +145,9 @@ export const NodeCard = memo(function NodeCard({
           />
 
           <NodeTrafficQuota
-            litCount={trafficQuotaLitCount(traffic.fraction)}
-            remainingLabel={traffic.remainingLabel}
-            detail={traffic.detail}
+            litCount={hasCounters && limited ? trafficQuotaLitCount(traffic.fraction) : 0}
+            remainingLabel={hasCounters || !limited ? traffic.remainingLabel : "—"}
+            detail={hasCounters ? traffic.detail : `— / ${limited ? formatBytes(node.traffic_limit) : "∞"}`}
             typeLabel={traffic.typeLabel}
             reset={trafficReset}
           />
@@ -151,13 +157,13 @@ export const NodeCard = memo(function NodeCard({
               <FooterStat
                 icon={<Network size={13} strokeWidth={2} />}
                 label={tsText("TCP 连接")}
-                value={node.connectionsTcp.toLocaleString()}
+                value={hasSample ? node.connectionsTcp.toLocaleString() : "—"}
                 color="var(--ts-progress-network)"
               />
               <FooterStat
                 icon={<Network size={13} strokeWidth={2} />}
                 label={tsText("UDP 连接")}
-                value={node.connectionsUdp.toLocaleString()}
+                value={hasSample ? node.connectionsUdp.toLocaleString() : "—"}
                 color="var(--ts-progress-network)"
               />
             </div>
@@ -210,34 +216,17 @@ function NodeCardHeader({
   renewalPrice: string | null;
 }) {
   const detailLabels = nodeDetailLinkLabels(node.name, osName);
-  const hasIp = Boolean(node.ipv4 || node.ipv6);
   return (
     <header className="server-card-header">
-      <div className="server-card-title-block">
-        <div className="server-card-title-row">
-          <Flag region={node.region} size={15} />
-          <Link
-            to={`/node/${encodeURIComponent(node.uuid)}`}
-            className="server-card-title-link"
-            title={node.name}
-          >
-            {node.name}
-          </Link>
-        </div>
-        {(subtitle || hasIp || tags.length > 0 || renewalPrice) && (
-          <div className="server-card-subtitle-row" title={tags.length > 0 ? joinTagTitle(tags) : undefined}>
-            {subtitle && (
-              <span className="server-card-subtitle" title={subtitle}>
-                {subtitle}
-              </span>
-            )}
-            <IpStackBadges ipv4={node.ipv4} ipv6={node.ipv6} />
-            {tags.map((tag, index) => (
-              <FooterTagChip key={`${tag.label}-${index}`} tag={tag} />
-            ))}
-            {renewalPrice && <FooterPriceChip renewalPrice={renewalPrice} titled />}
-          </div>
-        )}
+      <div className="server-card-title-row">
+        <Flag region={node.region} size={15} />
+        <Link
+          to={`/node/${encodeURIComponent(node.uuid)}`}
+          className="server-card-title-link"
+          title={node.name}
+        >
+          {node.name}
+        </Link>
       </div>
       <div className="server-card-actions">
         {showTodayTraffic && <NodeTodayTrafficPopover uuid={node.uuid} />}
@@ -250,6 +239,13 @@ function NodeCardHeader({
           <OsLogo value={node.os} size={15} />
         </Link>
       </div>
+      <NodeCardMetadata
+        subtitle={subtitle}
+        ipv4={Boolean(node.ipv4)}
+        ipv6={Boolean(node.ipv6)}
+        tags={tags}
+        renewalPrice={renewalPrice}
+      />
     </header>
   );
 }
@@ -263,43 +259,49 @@ function NodeMetricSection({
   loadFraction: number;
   redrawKey: string;
 }) {
+  const hasSample = node.updatedAt > 0;
+  const cpuKnown = hasSample && validReading(node.cpuPct);
+  const ramKnown = hasSample && validReading(node.ramPct) && node.ramTotal > 0;
+  const diskKnown = hasSample && validReading(node.diskPct) && node.diskTotal > 0;
+  const loadKnown = hasSample && validReading(node.load1);
+  const capacity = (used: number, total: number) => `${hasSample && validReading(used) ? formatBytes(used) : "—"} / ${Number.isFinite(total) && total > 0 ? formatBytes(total) : "—"}`;
   return (
     <div className="card-metric-section server-metric-grid">
       <MetricBar
         icon={<Cpu size={13} strokeWidth={2} />}
         label="CPU"
-        valueText={node.cpuPct.toFixed(2)}
-        unit="%"
-        detailText={tsText("{0} 核", node.cpu_cores || 0)}
-        fraction={node.cpuPct / 100}
+        valueText={cpuKnown ? node.cpuPct.toFixed(2) : "—"}
+        unit={cpuKnown ? "%" : undefined}
+        detailText={node.cpu_cores > 0 ? tsText("{0} 核", node.cpu_cores) : "—"}
+        fraction={cpuKnown ? node.cpuPct / 100 : 0}
         redrawKey={redrawKey}
         paint="var(--ts-progress-cpu)"
       />
       <MetricBar
         icon={<MemoryStick size={13} strokeWidth={2} />}
         label={tsText("内存")}
-        valueText={node.ramPct.toFixed(2)}
-        unit="%"
-        detailText={`${formatBytes(node.ramUsed)} / ${formatBytes(node.ramTotal)}`}
-        fraction={node.ramPct / 100}
+        valueText={ramKnown ? node.ramPct.toFixed(2) : "—"}
+        unit={ramKnown ? "%" : undefined}
+        detailText={capacity(node.ramUsed, node.ramTotal)}
+        fraction={ramKnown ? node.ramPct / 100 : 0}
         redrawKey={redrawKey}
         paint="var(--ts-progress-memory)"
       />
       <MetricBar
         icon={<HardDrive size={13} strokeWidth={2} />}
         label={tsText("磁盘")}
-        valueText={node.diskPct.toFixed(1)}
-        unit="%"
-        detailText={`${formatBytes(node.diskUsed)} / ${formatBytes(node.diskTotal)}`}
-        fraction={node.diskPct / 100}
+        valueText={diskKnown ? node.diskPct.toFixed(1) : "—"}
+        unit={diskKnown ? "%" : undefined}
+        detailText={capacity(node.diskUsed, node.diskTotal)}
+        fraction={diskKnown ? node.diskPct / 100 : 0}
         redrawKey={redrawKey}
         paint="var(--ts-progress-disk)"
       />
       <MetricBar
         icon={<Gauge size={13} strokeWidth={2} />}
         label={tsText("负载")}
-        valueText={node.load1.toFixed(2)}
-        fraction={loadFraction}
+        valueText={loadKnown ? node.load1.toFixed(2) : "—"}
+        fraction={loadKnown && node.cpu_cores > 0 ? loadFraction : 0}
         redrawKey={redrawKey}
         paint="var(--ts-progress-load)"
       />
@@ -322,13 +324,15 @@ function NodeTrafficSection({
   isOnline: boolean;
   redrawKey: string;
 }) {
+  const hasSample = node.updatedAt > 0;
+  const total = (value: number) => (hasSample || value > 0) && validReading(value) ? formatBytes(value) : "—";
   return (
     <div className="card-metric-section server-traffic-section">
       <TrafficStat
         direction="上行"
         totalLabel="出站"
-        rate={upRate}
-        total={formatBytes(node.trafficUp)}
+        rate={isOnline && hasSample && validReading(node.netUp) ? upRate : null}
+        total={total(node.trafficUp)}
         samples={trafficTrend.up}
         live={isOnline}
         active={node.netUp > 0}
@@ -339,8 +343,8 @@ function NodeTrafficSection({
       <TrafficStat
         direction="下行"
         totalLabel="入站"
-        rate={downRate}
-        total={formatBytes(node.trafficDown)}
+        rate={isOnline && hasSample && validReading(node.netDown) ? downRate : null}
+        total={total(node.trafficDown)}
         samples={trafficTrend.down}
         live={isOnline}
         active={node.netDown > 0}
@@ -566,33 +570,6 @@ const NodeHealthSection = memo(function NodeHealthSection({
   );
 });
 
-// 可见 footer 行和屏外测量行共用,免得改样式时两边走样。本身不带 title:可见行的
-// title 已经挂了完整 tag 列表,chip 不带 title 时 hover 会穿透到那一行,于是 hover
-// 任意 chip 都能看到全部 tag(包括 fit 阶段被丢掉的),而不只是这个 chip 的 label。
-function FooterTagChip({ tag }: { tag: DisplayTag }) {
-  return (
-    <span
-      data-tag={tag.color}
-      className="dstatus-tag-chip"
-      style={{ background: "var(--ts-tag-bg)", color: "var(--ts-tag-fg)" }}
-    >
-      {tag.label}
-    </span>
-  );
-}
-
-function FooterPriceChip({ renewalPrice, titled }: { renewalPrice: string; titled?: boolean }) {
-  return (
-    <span
-      className="dstatus-price-chip"
-      title={titled ? tsText("续费价格 {0}", renewalPrice) : undefined}
-    >
-      <CircleDollarSign size={12} strokeWidth={2.2} />
-      {renewalPrice}
-    </span>
-  );
-}
-
 function NodeCardFooter({
   expire,
   expireColor,
@@ -638,7 +615,7 @@ function TrafficStat({
 }: {
   direction: "下行" | "上行";
   totalLabel: "入站" | "出站";
-  rate: ByteRateDisplay;
+  rate: ByteRateDisplay | null;
   total: string;
   samples: TrafficTrendSample[];
   live: boolean;
@@ -648,7 +625,12 @@ function TrafficStat({
   icon: ReactNode;
 }) {
   // 按当前速率单位档取热力色:文字/圆点/实时点都随速度量级变色,图标仍用方向色(color)区分上下行。
-  const speedColor = speedRateColor(rate.unit);
+  const hasRate = live && rate !== null;
+  const speedColor = rate ? speedRateColor(rate.unit) : "var(--ts-text-tertiary)";
+  const last = samples[samples.length - 1];
+  const historyColor = rate ? speedColor : last ? speedRateColor(formatByteRate(last.value).unit) : speedColor;
+  const markerLabel = hasRate ? tsText(active ? "实时" : "空闲") : tsText(live ? "无样本" : "离线");
+  const peak = samples.length ? `${tsText("峰值速度")}: ${formatByteRateLabel(Math.max(...samples.map(s => s.value)))}` : undefined;
   return (
     <div className="traffic-stat">
       <div className="traffic-stat-head">
@@ -657,17 +639,17 @@ function TrafficStat({
           <span style={{ color: speedColor }}>{tsText(direction)}</span>
         </div>
         <span className="traffic-stat-value tabular" style={{ color: speedColor }}>
-          {rate.value}
-          <span className="traffic-stat-unit">{rate.unit}</span>
+          {rate?.value ?? "—"}
+          <span className="traffic-stat-unit">{rate?.unit}</span>
         </span>
       </div>
-      <div className="traffic-stat-trend">
-        <TrafficDotStrip samples={samples} color={speedColor} redrawKey={redrawKey} />
+      <div className="traffic-stat-trend" title={peak}>
+        <TrafficDotStrip samples={samples} color={historyColor} redrawKey={redrawKey} />
         <span
           className="traffic-stat-live"
-          data-live={live ? "true" : "false"}
-          title={live ? (active ? tsText("实时") : tsText("空闲")) : tsText("离线")}
-          aria-label={live ? (active ? tsText("实时") : tsText("空闲")) : tsText("离线")}
+          data-live={hasRate ? "true" : "false"}
+          title={markerLabel}
+          aria-label={markerLabel}
         >
           <span
             className="traffic-stat-live-dot"
@@ -675,7 +657,7 @@ function TrafficStat({
               background: speedColor,
             }}
           />
-          {live && <span>{active ? tsText("实时") : tsText("空闲")}</span>}
+          {hasRate && <span>{markerLabel}</span>}
         </span>
       </div>
       <div className="traffic-stat-foot">
@@ -703,7 +685,8 @@ function TrafficDotStrip({
   const draw = useCallback(
     (ctx: CanvasRenderingContext2D, width: number, height: number) => {
       if (samples.length === 0) return;
-      const slotWidth = width / samples.length;
+      const slotWidth = width / TRAFFIC_TREND_SAMPLE_COUNT;
+      const firstSlot = TRAFFIC_TREND_SAMPLE_COUNT - samples.length;
       // 一次性归一化:safeCanvasColor 解析 var() 并把 hsl() 转成 rgb(),所以
       // baseColor/inactiveColor 对 canvas 安全,mixSrgbTowardWhite 的 hex 输出也是 ——
       // 下面循环里不需要再逐点归一化颜色。
@@ -718,7 +701,7 @@ function TrafficDotStrip({
         const tone = hasTraffic
           ? mixSrgbTowardWhite(baseColor, (68 + sample.level * 20) / 100)
           : inactiveColor;
-        const x = index * slotWidth + slotWidth / 2;
+        const x = (firstSlot + index) * slotWidth + slotWidth / 2;
         const y = height / 2;
 
         ctx.beginPath();

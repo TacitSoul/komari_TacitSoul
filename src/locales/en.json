@@ -94,6 +94,11 @@
     "tablistLabel": "View mode",
     "matrix": "MATRIX"
   },
+  "viewLoadError": {
+    "title": "Could not load this content.",
+    "guidance": "Reconnect to the internet, then reload the page.",
+    "reload": "Reload page"
+  },
   "filter": {
     "all": "ALL",
     "group": "GROUP",
@@ -393,6 +398,7 @@
     "totalCount": "Total {{count}}",
     "totalBandwidth": "total bandwidth",
     "liveBandwidth": "Live bandwidth",
+    "noRateSamples": "No live bandwidth samples",
     "onlineNodes": "Nodes online",
     "offlineCount": "{{count}} offline",
     "noNodes": "No nodes yet",

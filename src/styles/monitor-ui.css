@@ -126,7 +126,7 @@ pre, code, kbd, samp {
 [data-theme] .fleet-panel-head {
   background: var(--card);
 }
-[data-theme] :is(.fleet-panel-title-text, .globe-top-strip-title) {
+[data-theme] .fleet-panel-title-text {
   font-weight: 600;
   letter-spacing: normal;
 }

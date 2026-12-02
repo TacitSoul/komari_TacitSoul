@@ -6,6 +6,7 @@ import { NodeInfoPanel } from '@/components/NodeInfoPanel';
 import { RegionFlag } from '@/components/RegionFlag';
 import { ChartTimeRangeBar } from '@/components/ChartTimeRangeBar';
 import { ChartsRouteFallback } from '@/components/ViewLoadingFallback';
+import { LazyLoadBoundary } from '@/components/LazyLoadBoundary';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { useNodesContext } from '@/contexts/NodesContext';
@@ -164,14 +165,16 @@ export function NodeDetailPage() {
         options={loadTimeRangeOptions}
       />
 
-      <Suspense fallback={<ChartsRouteFallback />}>
-        <NodeCharts
-          nodeUuid={uuid}
-          nodeName={displayName}
-          timeRange={timeRange}
-          refreshKey={refreshKey}
-        />
-      </Suspense>
+      <LazyLoadBoundary>
+        <Suspense fallback={<ChartsRouteFallback />}>
+          <NodeCharts
+            nodeUuid={uuid}
+            nodeName={displayName}
+            timeRange={timeRange}
+            refreshKey={refreshKey}
+          />
+        </Suspense>
+      </LazyLoadBoundary>
     </div>
   );
 }

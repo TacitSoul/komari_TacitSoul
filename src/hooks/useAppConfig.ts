@@ -23,9 +23,8 @@ export interface ThemeConfig {
    *  (pre-privacy-mask) node name — the matching is done before names are
    *  replaced. Empty string disables arcs. */
   globe_hub_node: string;
-  /** Default globe rotation behaviour. `dynamic` auto-rotates on load;
-   *  `static` stays still until the viewer starts rotation via the on-page
-   *  control (manual drag always works regardless). */
+  /** Configured globe rotation behaviour. `dynamic` auto-rotates;
+   *  `static` stays still. Manual drag works in both modes. */
   globe_mode: 'dynamic' | 'static';
   /** When true, viewers with `prefers-reduced-motion: reduce` see a static
    *  globe (auto-rotation disabled, manual drag still works). When false

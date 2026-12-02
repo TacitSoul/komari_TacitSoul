@@ -44,10 +44,11 @@
 }
 
 .server-card-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 30px 24px;
+  align-items: start;
+  column-gap: 12px;
   min-width: 0;
 }
 
@@ -55,14 +56,6 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 6px;
-}
-
-.server-card-title-block {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
   gap: 6px;
 }
 
@@ -136,11 +129,14 @@
 }
 
 .server-card-subtitle-row {
+  grid-column: 1 / -1;
+  position: relative;
   display: flex;
   min-width: 0;
-  flex-wrap: wrap;
+  height: 24px;
   align-items: center;
   gap: 6px;
+  overflow: hidden;
 }
 
 /* V4/V6 双栈标识药丸：仅字样（不显示真实 IP）。data-tag="green" 复用绿色标签的 token，与标签统一 */

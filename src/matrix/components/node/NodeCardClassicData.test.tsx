@@ -1,0 +1,93 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, expect, it, vi } from 'vitest';
+import '@/i18n';
+import type { NodeWithStatus, NodeStats } from '@/services/api';
+import { getNodeTrafficTrendSnapshot, resetMatrixNodeStore, syncMatrixNodes } from '@/matrix/services/nodeStore';
+import { NodeCard } from './NodeCard';
+
+vi.mock('@/lib/rpc2', () => ({ rpc2Client: {} }));
+const fixture: NodeWithStatus = {
+  uuid: 'test-node', name: 'Classic node', status: 'offline', group: '', region: 'JP', os: 'Linux',
+  cpu_name: '', cpu_cores: 2, arch: '', virtualization: '', gpu_name: '', mem_total: 8192,
+  disk_total: 16384, swap_total: 0, weight: 0, price: 0, billing_cycle: 0, currency: '',
+  expired_at: '', tags: '', created_at: '', updated_at: '',
+};
+const reading: NodeStats = {
+  cpu: { usage: 37.25 }, ram: { used: 0, total: 8192 }, disk: { used: 256, total: 16384 },
+  swap: { total: 0, used: 0 }, network: { up: 0, down: 2048, totalUp: 4096, totalDown: 8192 },
+  load: { load1: 0.6, load5: 0.1, load15: 0.1 }, uptime: 1800, process: 32,
+  connections: { tcp: 5, udp: 0 }, message: '', updated_at: '2025-01-15T12:15:00Z',
+};
+function render(overrides: Partial<NodeWithStatus> = {}, showCosts = true) {
+  syncMatrixNodes([{ ...fixture, ...overrides }]);
+  return renderToStaticMarkup(<MemoryRouter><NodeCard uuid={fixture.uuid} showTodayTraffic={false} showCosts={showCosts} /></MemoryRouter>);
+}
+const text = (s: string) => s.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+const rates = (html: string) => [...html.matchAll(/<span class="traffic-stat-value tabular"[^>]*>([\s\S]*?)<\/span>\s*<\/span>/g)].map(m => text(m[1]));
+const history = () => getNodeTrafficTrendSnapshot(fixture.uuid);
+
+afterEach(resetMatrixNodeStore);
+
+it('reserves the same metadata row even when there is no label, IP or price', () => {
+  const empty = render();
+  const paid = render({ price: 10, currency: '$', billing_cycle: 30 });
+  for (const html of [empty, paid]) expect(html).toContain('class="server-card-subtitle-row"');
+  expect(empty).not.toContain('dstatus-price-chip');
+  expect(paid).toContain('class="dstatus-price-chip');
+});
+
+it('does not leak hidden cost data or real IPs through metadata measurement or overflow titles', () => {
+  const html = render({ price: 9876, currency: '$', billing_cycle: 30, ipv4: '192.0.2.123', ipv6: '2001:db8::123', tags: 'edge<blue>' }, false);
+  expect(html).not.toContain('dstatus-price-chip');
+  expect(html).not.toContain('9,876');
+  expect(html).not.toContain('192.0.2.123');
+  expect(html).not.toContain('2001:db8::123');
+  expect(html).toContain('V4');
+  expect(html).toContain('V6');
+  expect(html).toContain('matrix-meta-more');
+});
+
+it('distinguishes missing samples from an actually reported zero without changing the original card layout', () => {
+  const html = render();
+  expect(html).toContain('class="server-card is-offline"');
+  expect(html).toContain('class="card-metric-section server-metric-grid"');
+  expect(html.match(/metric-track-canvas/g)).toHaveLength(4);
+  expect(html.match(/traffic-dot-strip/g)).toHaveLength(2);
+  expect(text(html)).toContain('— / 8.00 KB');
+  expect(rates(html)).toEqual(['—', '—']);
+  expect(history()).toEqual({ up: [], down: [] });
+  const online = render({ status: 'online', stats: reading });
+  expect(rates(online)).toEqual(['0 B/s', '2.00 KB/s']);
+  expect(text(online)).toContain('0.00 %');
+  expect(history().up.map(p => p.value)).toEqual([0]);
+});
+
+it('keeps the actual recorded points and peak when a node disconnects', () => {
+  render({ status: 'online', stats: reading });
+  const lastStats = { ...reading, updated_at: '2025-01-15T12:15:02Z', network: { ...reading.network, up: 128, down: 1024 } };
+  render({ status: 'online', stats: lastStats });
+  const html = render({ lastStats });
+  expect(history().up.map(p => p.value)).toEqual([0, 128]);
+  expect(history().down.map(p => p.value)).toEqual([2048, 1024]);
+  expect(rates(html)).toEqual(['—', '—']);
+  expect(html).not.toContain('data-live="true"');
+  expect(html).toContain('Peak speed: 2.00 KB/s');
+  expect(text(html)).toContain('37.25 %');
+});
+
+it('does not turn an online node without a report into measured idle traffic', () => {
+  const html = render({ status: 'online' });
+  expect(rates(html)).toEqual(['—', '—']);
+  expect(html).not.toContain('data-live="true"');
+  expect(history()).toEqual({ up: [], down: [] });
+});
+
+it('leaves capacity percentage and quota usage unknown when the needed report is missing', () => {
+  const missing = render({ traffic_limit: 4096 });
+  expect(text(missing)).toContain('— / 4.00 KB');
+  expect(text(missing)).not.toContain('0 B / 4.00 KB');
+  const html = render({ status: 'online', mem_total: 0, stats: { ...reading, ram: { used: 128, total: 0 } } });
+  expect(text(html)).toContain('128 B / —');
+  expect(text(html)).toMatch(/Memory\s+—/);
+});

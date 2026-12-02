@@ -41,7 +41,7 @@ export function RateChart({
   points: FleetRatePoint[];
   field: 'up' | 'down';
   /** Live value shown in the header (same poll as the newest point). */
-  rate: number;
+  rate: number | null;
   appearance: AppliedAppearance;
 }) {
   const { t } = useTranslation();
@@ -203,6 +203,7 @@ export function RateChart({
   };
 
   const title = field === 'up' ? t('cluster.uploadNet') : t('cluster.downloadNet');
+  const rateLabel = rate === null ? null : formatByteRateLabel(rate);
   const hovered = hoverIndex != null ? points[hoverIndex] : null;
 
   return (
@@ -219,7 +220,7 @@ export function RateChart({
           <span>{title}</span>
         </div>
         <span className="cluster-chart-rate" style={{ color }}>
-          {field === 'up' ? '↑' : '↓'} {formatByteRateLabel(rate)}
+          {field === 'up' ? '↑' : '↓'} {rateLabel ?? '—'}
         </span>
       </div>
       <div
@@ -234,7 +235,7 @@ export function RateChart({
           ref={canvasRef}
           className="cluster-chart-canvas"
           role="img"
-          aria-label={`${title} ${formatByteRateLabel(rate)}`}
+          aria-label={`${title}: ${rateLabel ?? t('cluster.noRateSamples')}`}
         />
         {hovered && hover && (
           <div className="cluster-chart-tooltip" style={{ left: `clamp(60px, ${hover.x}px, calc(100% - 60px))` }}>

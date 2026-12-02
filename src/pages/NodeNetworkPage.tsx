@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { useParams } from 'react-router-dom';
 import { ViewLoadingFallback } from '@/components/ViewLoadingFallback';
+import { LazyLoadBoundary } from '@/components/LazyLoadBoundary';
 import { useNodesContext } from '@/contexts/NodesContext';
 import { NodeNetwork } from '@/lib/lazyViews';
 
@@ -10,8 +11,10 @@ export function NodeNetworkPage() {
   const node = nodes.find(n => n.uuid === uuid);
   if (!uuid) return null;
   return (
-    <Suspense fallback={<ViewLoadingFallback />}>
-      <NodeNetwork nodeUuid={uuid} node={node} />
-    </Suspense>
+    <LazyLoadBoundary>
+      <Suspense fallback={<ViewLoadingFallback />}>
+        <NodeNetwork nodeUuid={uuid} node={node} />
+      </Suspense>
+    </LazyLoadBoundary>
   );
 }
