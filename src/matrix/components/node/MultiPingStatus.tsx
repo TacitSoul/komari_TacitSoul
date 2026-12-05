@@ -65,17 +65,26 @@ const MultiPingMetricCell = memo(function MultiPingMetricCell({
   return (
     <div
       className="multi-ping-metric-row"
+      data-probe-metric={metric}
       data-load-state={line.loadState ?? "ready"}
       data-assigned={line.isAssigned ? "true" : "false"}
       title={`${line.taskName} · ${label} ${text}${lastValueNotice}`}
     >
-      <strong
-        className="multi-ping-value tabular"
-        style={{ color: value == null ? "var(--ts-text-tertiary)" : resolvedSignalColor(valueColor) }}
-      >
-        <span className="sr-only">{label}: {text}{lastValueNotice}</span>
-        <span aria-hidden>{displayValue}{value != null && <small>{unit}</small>}</span>
-      </strong>
+      <div className="multi-ping-reading">
+        {metric === "latency" && (
+          <span className="multi-ping-name-wrap" title={line.taskName}>
+            <span className="multi-ping-name">{shortTaskName(line.taskName)}</span>
+            {isUnassigned && <span className="multi-ping-unassigned">{tsText("未绑定")}</span>}
+          </span>
+        )}
+        <strong
+          className="multi-ping-value tabular"
+          style={{ color: value == null ? "var(--ts-text-tertiary)" : resolvedSignalColor(valueColor) }}
+        >
+          <span className="sr-only">{label}: {text}{lastValueNotice}</span>
+          <span aria-hidden>{displayValue}{value != null && <small>{unit}</small>}</span>
+        </strong>
+      </div>
       <span className="multi-ping-buckets">
         {metric === "latency" ? (
           <LatencyBars
@@ -116,7 +125,8 @@ export const MultiPingStatus = memo(function MultiPingStatus({
   const colorsVersion = useMetricColorsVersion();
   const redrawKey = `${resolvedAppearance}:${colorsVersion}`;
   const latencyLabel = t("mcard.latencyLabel");
-  const failureLabel = t("mcard.probeFailureLabel");
+  const lossHeading = t("mcard.probeFailureLabel");
+  const failureLabel = t("chart.probeFailure");
 
   return (
     <div
@@ -125,17 +135,12 @@ export const MultiPingStatus = memo(function MultiPingStatus({
       aria-label={`${latencyLabel} · ${failureLabel}`}
     >
       <div className="multi-ping-headings" aria-hidden>
-        <span className="multi-ping-head-spacer" />
         <span>{latencyLabel}</span>
-        <span>{failureLabel}</span>
+        <span>{lossHeading}</span>
       </div>
       <div className="multi-ping-lines" role="list">
         {lines.map(line => (
           <div className="multi-ping-line" key={line.taskId} role="listitem">
-            <span className="multi-ping-name-wrap" title={line.taskName}>
-              <span className="multi-ping-name">{shortTaskName(line.taskName)}</span>
-              {line.isAssigned === false && <span className="multi-ping-unassigned">{tsText("未绑定")}</span>}
-            </span>
             <MultiPingMetricCell line={line} metric="latency" label={latencyLabel} density={density} redrawKey={redrawKey} />
             <MultiPingMetricCell line={line} metric="loss" label={failureLabel} density={density} redrawKey={redrawKey} />
           </div>

@@ -599,7 +599,7 @@
     "avgLatency": "平均延遲 {{value}}",
     "avgLoss": "探測失敗率 {{value}}",
     "latencyLabel": "延遲",
-    "probeFailureLabel": "探測失敗率",
+    "probeFailureLabel": "丟包",
     "lastHour": "近 1 小時",
     "speedTitle": "上傳 {{up}} · 下載 {{down}}",
     "expired": "已過期",

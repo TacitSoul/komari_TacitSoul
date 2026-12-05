@@ -1,5 +1,6 @@
 import { memo, useCallback, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   Cpu,
   Gauge,
@@ -441,6 +442,7 @@ const NodeHealthSection = memo(function NodeHealthSection({
   latencyColor: string;
   lossColor: string;
 }) {
+  const { t } = useTranslation();
   const [hoveredLatencyIndex, setHoveredLatencyIndex] = useState<number | null>(null);
   const [hoveredLossIndex, setHoveredLossIndex] = useState<number | null>(null);
   const onLatencyHover = useCallback((index: number | null) => {
@@ -517,7 +519,7 @@ const NodeHealthSection = memo(function NodeHealthSection({
         <div className="server-health-head">
           <div className="server-health-label">
             <Unplug size={13} strokeWidth={2} />
-            <span>{tsText("探测失败率")}</span>
+            <span title={t("chart.probeFailure")}>{t("mcard.probeFailureLabel")}</span>
           </div>
           <span
             className="server-health-value tabular"

@@ -11,6 +11,7 @@
   overflow: hidden;
 }
 .server-card {
+  --server-card-pair-gap: 22px;
   contain-intrinsic-size: auto 438px;
   transition:
     border-color 160ms ease,
@@ -165,7 +166,7 @@
 .server-metric-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 20px;
+  gap: 14px var(--server-card-pair-gap);
 }
 
 .metric-item {
@@ -220,7 +221,7 @@
 .server-traffic-section {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px;
+  gap: var(--server-card-pair-gap);
 }
 
 .traffic-stat {
@@ -421,21 +422,19 @@
 .server-health-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px;
+  gap: var(--server-card-pair-gap);
 }
 
-/* Each target keeps both readings and their samples in the same row. */
+/* Each probe shares the same two-column tracks as the resource and traffic pairs. */
 .multi-ping-status {
   min-width: 0;
-  container: probe-readings / inline-size;
 }
 
 .multi-ping-headings,
 .multi-ping-line {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) repeat(2, minmax(0, 1fr));
-  gap: 5px 12px;
-  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--server-card-pair-gap, 22px);
 }
 
 .multi-ping-headings {
@@ -454,13 +453,24 @@
 }
 
 .multi-ping-metric-row {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   gap: 3px;
 }
 
+.multi-ping-reading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 1px 5px;
+  min-width: 0;
+}
+
 .multi-ping-name-wrap {
   display: flex;
+  flex: 1 1 4.5em;
   flex-wrap: wrap;
   min-width: 0;
   align-items: baseline;
@@ -503,19 +513,14 @@
 .multi-ping-buckets {
   position: relative;
   display: block;
+  flex-shrink: 0;
   min-width: 0;
   height: 11px;
+  margin-block-start: auto;
 }
 
 .multi-ping-buckets .health-bar-row { height: 100%; }
 .multi-ping-status.is-compact .multi-ping-buckets { height: 9px; }
-
-@container probe-readings (width < 15rem) {
-  .multi-ping-headings,
-  .multi-ping-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .multi-ping-name-wrap { grid-column: 1 / -1; }
-  .multi-ping-head-spacer { display: none; }
-}
 
 .server-health-block {
   display: flex;
