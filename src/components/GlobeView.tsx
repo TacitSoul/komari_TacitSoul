@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef, useCallback, memo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isResourceCritical } from '@/lib/globeFleetStats';
+import { useLocation } from 'react-router-dom';
+import { readGlobeRoster } from '@/lib/globeRosterReturn';
 import { DotGlobe } from '@/components/globe/DotGlobe';
 import { earthSpinFps } from '@/components/earth/earthPerformance';
 import { Sidebar } from '@/components/Sidebar';
@@ -30,6 +33,7 @@ export function GlobeView({ nodes, loading = false, onViewCharts, hubNodeUuid = 
   const { resolvedTheme } = useTheme();
   const { themeConfig, loaded: configLoaded } = useAppConfig();
   const isMobile = useIsMobile(1024); // < lg → mobile/tablet portrait
+  const { key: homeKey } = useLocation();
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   /** Globe taps show a region card without selecting a row in the mobile roster. */
   const [selectedFromGlobe, setSelectedFromGlobe] = useState(false);
@@ -59,10 +63,7 @@ export function GlobeView({ nodes, loading = false, onViewCharts, hubNodeUuid = 
    * wouldn't buy us anything. */
   const threats: NodeWithStatus[] = [];
   for (const n of nodes) {
-    if (n.status !== 'online' || !n.stats) continue;
-    const cpu = n.stats.cpu.usage;
-    const ram = n.stats.ram.total > 0 ? n.stats.ram.used / n.stats.ram.total : 0;
-    if (cpu > 90 || ram > 0.95) {
+    if (isResourceCritical(n)) {
       threats.push(n);
       if (threats.length >= 3) break;
     }
@@ -91,7 +92,8 @@ export function GlobeView({ nodes, loading = false, onViewCharts, hubNodeUuid = 
 
         {/* Stage: exception notices never consume layout height. */}
         <div
-          className="globe-stage relative flex-1 min-w-0 min-h-0 flex items-center justify-center overflow-hidden"
+          className="globe-stage relative flex-1 min-w-0 min-h-0 flex items-center justify-center overflow-hidden focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-2px]"
+          tabIndex={-1}
           role="region"
           aria-label={t('hud.overviewTitle')}
         >
@@ -200,7 +202,8 @@ export function GlobeView({ nodes, loading = false, onViewCharts, hubNodeUuid = 
           which is `lg:hidden` itself). The Sidebar below is reused verbatim
           inside the sheet, so the list/detail logic stays in one place. */}
       {isMobile && (
-        <MobileFleetSheet nodes={nodes} selectedNodeId={mobileSelectedNodeId} onClearSelection={clearSelection}>
+        <MobileFleetSheet nodes={nodes} selectedNodeId={mobileSelectedNodeId} onClearSelection={clearSelection}
+          initiallyOpen={!!readGlobeRoster(homeKey, true)}>
           <Sidebar
             nodes={nodes}
             loading={loading}

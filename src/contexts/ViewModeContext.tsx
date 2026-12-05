@@ -6,6 +6,8 @@ export type ViewMode = 'globe' | 'grid' | 'matrix' | 'table' | 'uptime';
 /** Display order of the views (header switcher, settings). */
 export const VIEW_MODES: readonly ViewMode[] = ['globe', 'matrix', 'grid', 'table', 'uptime'];
 
+export const homeViewPanelId = (mode: ViewMode) => `home-view-panel-${mode}`;
+
 /** Warm Vite async chunks on hover, on a best-effort basis when offline. */
 export function prefetchDashboardView(mode: ViewMode) {
   switch (mode) {
@@ -28,10 +30,32 @@ export function prefetchDashboardView(mode: ViewMode) {
   }
 }
 
-export function getInitialViewMode(): ViewMode {
+export function readPreferredViewMode(): ViewMode | null {
   const saved = safeStorage.get('nodeViewMode');
-  if (saved && (VIEW_MODES as readonly string[]).includes(saved)) return saved as ViewMode;
-  return 'globe';
+  return saved && (VIEW_MODES as readonly string[]).includes(saved) ? saved as ViewMode : null;
+}
+
+export function getInitialViewMode(): ViewMode {
+  return readPreferredViewMode() ?? 'globe';
+}
+
+export type DashboardViewSettings = {
+  default_view: ViewMode;
+  enable_globe: boolean;
+  enable_uptime: boolean;
+  enable_matrix: boolean;
+};
+
+export function isDashboardViewEnabled(mode: ViewMode, settings: DashboardViewSettings): boolean {
+  if (mode === 'globe') return settings.enable_globe;
+  if (mode === 'uptime') return settings.enable_uptime;
+  if (mode === 'matrix') return settings.enable_matrix;
+  return true;
+}
+
+export function resolveDashboardView(preferred: ViewMode | null, settings: DashboardViewSettings): ViewMode {
+  if (preferred && isDashboardViewEnabled(preferred, settings)) return preferred;
+  return isDashboardViewEnabled(settings.default_view, settings) ? settings.default_view : 'grid';
 }
 
 export interface ViewModeContextType {

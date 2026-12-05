@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, useCallback, useRef, Fragment } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { LIVE_LINE_GAP_MS, formatReading, measuredTrafficUsed, readMetric, readNodeTotal, readWireRate } from '@/lib/liveTelemetry';
+import { useEffect, useMemo, useState, useCallback, useRef, useId, Fragment } from "react";
+import { useLocation, useParams, useNavigate } from "react-router-dom";
+import { canReturnToNodeDetail } from '@/lib/globeRosterReturn';
 import { useTranslation } from 'react-i18next';
-import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
+import { Card, CardContent, CardHeader } from './ui/card';
 import { Button } from './ui/button';
 import { Progress } from './ui/progress';
-import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip';
 import { Sparkline } from './Sparkline';
 import { ChartTimeRangeBar } from './ChartTimeRangeBar';
 import { PingCurveModeToggle } from './PingCurveModeToggle';
@@ -15,7 +16,7 @@ import { apiService, type NodeWithStatus } from '../services/api';
 import { useAppConfig } from '@/hooks/useAppConfig';
 import { usePrivacyMode } from '@/hooks/usePrivacyMode';
 import { useIsMobile } from '@/hooks/useIsMobile';
-import { formatSpeed, formatBytes, cn, calcTrafficUsage, type TrafficLimitType } from '@/lib/utils';
+import { formatSpeed, formatBytes, cn } from '@/lib/utils';
 import { useAdaptiveLoadTimeRange } from '@/hooks/useAdaptiveLoadTimeRange';
 import { useNodeRealtimeLoadRecords } from '@/hooks/useNodeRealtimeLoadRecords';
 import {
@@ -52,16 +53,20 @@ interface NodeNetworkProps {
 
 export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: propNode }: NodeNetworkProps) {
   const { t } = useTranslation();
+  const taskIdPrefix = useId();
+  const failureLabel = (protocol: string | null) => t(protocol?.toLowerCase() === 'icmp' ? 'chart.icmpLoss' : 'chart.probeFailure');
   const params = useParams<{ uuid: string }>();
   const navigate = useNavigate();
+  const { state: navigationState } = useLocation();
   const nodeUuid = propUuid || params.uuid || '';
   const [nodeName, setNodeName] = useState({ uuid: nodeUuid, name: '' });
   const { recordPreserveTime, pingRecordPreserveTime, isLoggedIn } = useAppConfig();
   const { maskName } = usePrivacyMode();
 
   const [loadTimeRange, setLoadTimeRange] = useAdaptiveLoadTimeRange(
-    propNode ? propNode.status === 'online' : undefined,
+    propNode && propNode.status !== 'unknown' ? propNode.status === 'online' : undefined,
     recordPreserveTime,
+    nodeUuid,
   );
   const [pingTimeRange, setPingTimeRange] = useState<PingTimeRangeId>(() =>
     defaultPingTimeRange(pingRecordPreserveTime),
@@ -82,34 +87,45 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
   const [hiddenLines, setHiddenLines] = useState<Record<string, boolean>>({});
   const [smooth, setSmooth] = useState(false);
   const [latencyCollapsed, setLatencyCollapsed] = useState(false);
+  const [probeHelp, setProbeHelp] = useState(false);
   const [expandedTasks, setExpandedTasks] = useState<Set<number>>(new Set());
   const isMobile = useIsMobile();
 
   // Accept node data from parent context if available
-  const isOnline = propNode?.status === 'online';
-  const stats = isOnline ? propNode?.stats : undefined;
+  const state = propNode?.liveState ?? 'waiting';
+  const isOnline = state === 'online';
+  const statusKnown = isOnline || state === 'offline';
+  const liveStats = isOnline ? propNode?.stats : undefined;
+  const totalUp = readNodeTotal(propNode, 'up');
+  const totalDown = readNodeTotal(propNode, 'down');
+  const limit = propNode?.traffic_limit ?? 0;
+  const showSummary = propNode && (isOnline || state === 'stale' || totalUp !== null || totalDown !== null);
+  const upload = readWireRate(liveStats, 'up');
+  const download = readWireRate(liveStats, 'down');
+  const signalState = state === 'stale' ? 'stale' : statusKnown ? 'fresh' : 'waiting';
 
   // ──────────────────────────────────────────────────────────────
-  // Rolling 60-sample sparkline buffer for realtime up/down speeds.
-  // Stats arrive every ~2s via the parent polling loop, so ~60
-  // samples ≈ last 2 minutes of activity.
-  // ──────────────────────────────────────────────────────────────
+  // Keep only consecutive, verified reports; a replay, gap, or missing direction isn't zero.
   const SPARK_CAP = 60;
-  const [upHistory, setUpHistory] = useState<number[]>([]);
-  const [downHistory, setDownHistory] = useState<number[]>([]);
-  const lastStatsRef = useRef<{ up: number; down: number } | null>(null);
-
+  const [sparks, setSparks] = useState<{ uuid: string; at: number; up: number[]; down: number[] } | null>(null);
+  const reportTime = liveStats ? Date.parse(liveStats.updated_at) : NaN;
   useEffect(() => {
-    if (!stats) return;
-    const up = stats.network?.up ?? 0;
-    const down = stats.network?.down ?? 0;
-    const prev = lastStatsRef.current;
-    // Only record when value actually changes (polling may re-emit identical payloads)
-    if (prev && prev.up === up && prev.down === down) return;
-    lastStatsRef.current = { up, down };
-    setUpHistory(h => [...h.slice(-(SPARK_CAP - 1)), up]);
-    setDownHistory(h => [...h.slice(-(SPARK_CAP - 1)), down]);
-  }, [stats]);
+    if (!Number.isFinite(reportTime)) {
+      setSparks(null);
+      return;
+    }
+    setSparks(prev => {
+      const sameNode = prev?.uuid === nodeUuid;
+      if (sameNode && reportTime <= prev.at) return prev;
+      const continuous = sameNode && reportTime - prev.at <= LIVE_LINE_GAP_MS;
+      const extend = (values: number[], value: number | null) => value === null ? [] : [...values.slice(-(SPARK_CAP - 1)), value];
+      return { uuid: nodeUuid, at: reportTime,
+        up: extend(continuous ? prev.up : [], upload),
+        down: extend(continuous ? prev.down : [], download) };
+    });
+  }, [nodeUuid, reportTime, upload, download]);
+  const upHistory = sparks?.uuid === nodeUuid ? sparks.up : [];
+  const downHistory = sparks?.uuid === nodeUuid ? sparks.down : [];
 
   const loadTimeRangeOptions = useMemo(
     () => buildLoadChartTimeRanges(recordPreserveTime),
@@ -214,8 +230,8 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
   const chartData = useMemo(() => {
     const data = loadData || [];
     if (!data.length) return [];
-    return transformLoadRecords(data);
-  }, [loadData]);
+    return transformLoadRecords(data, isLoadRealtime);
+  }, [loadData, isLoadRealtime]);
 
   const pingChartData = useMemo(() => {
     const data = pingData || [];
@@ -249,7 +265,7 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
           max: task.max ?? null,
           p50: task.p50 ?? null,
           p99: task.p99 ?? null,
-          loss: task.loss ?? 0,
+          loss: typeof task.loss === 'number' && task.total !== 0 ? task.loss : null,
           jitter,
           interval: task.interval,
           type: task.type ?? null,
@@ -262,7 +278,7 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
         name: task.name,
         ...(localStats.get(task.id) ?? {
           current: null, avg: null, min: null, max: null,
-          p50: null, p99: null, loss: 0, jitter: null, total: 0,
+          p50: null, p99: null, loss: null, jitter: null, total: 0,
         }),
         interval: task.interval,
         type: task.type ?? null,
@@ -281,9 +297,9 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
     const avgCurrent = currents.length
       ? currents.reduce((a, b) => a + b, 0) / currents.length
       : null;
-    const maxLoss = latencySummary.reduce((m, i) => Math.max(m, i.loss), 0);
-    const issueCount = latencySummary.filter(i => i.loss > 5).length;
-    const warnCount = latencySummary.filter(i => i.loss > 0 && i.loss <= 5).length;
+    const maxLoss = latencySummary.reduce((m, i) => Math.max(m, i.loss ?? 0), 0);
+    const issueCount = latencySummary.filter(i => (i.loss ?? 0) > 5).length;
+    const warnCount = latencySummary.filter(i => i.loss !== null && i.loss > 0 && i.loss <= 5).length;
     const level: 'nominal' | 'degraded' | 'critical' =
       maxLoss > 5 ? 'critical' : warnCount > 0 ? 'degraded' : 'nominal';
     return { level, avgCurrent, maxLoss, issueCount, warnCount };
@@ -298,6 +314,8 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
   }, []);
 
   if (!nodeUuid) return null;
+  const displayName = maskName(nodeUuid, propName || propNode?.name || (nodeName.uuid === nodeUuid ? nodeName.name : '') || nodeUuid);
+  const latencyPanelId = `${taskIdPrefix}-latency-overview`;
 
   return (
     <div className="w-full space-y-5 overflow-hidden">
@@ -307,20 +325,23 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
           variant="ghost"
           size="sm"
           type="button"
-          onClick={() => navigate(`/node/${nodeUuid}`)}
+          onClick={() => {
+            if (canReturnToNodeDetail(navigationState, nodeUuid)) navigate(-1);
+            else navigate(`/node/${nodeUuid}`, { replace: true });
+          }}
           className="h-7 px-2 font-mono text-xs hover:bg-primary/15 hover:text-primary"
         >
           <ArrowLeft className="mr-1 h-3.5 w-3.5" />
           {t('action.back')}
         </Button>
-        <span className="flex min-w-0 items-center gap-2 font-mono text-xs text-muted-foreground">
-          <Network className="h-3.5 w-3.5 shrink-0 text-primary" />
+        <h1 className="flex min-w-0 items-center gap-2 font-mono text-xs text-muted-foreground">
+          <Network className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
           <span className="truncate">
-            / {maskName(nodeUuid, propName || propNode?.name || (nodeName.uuid === nodeUuid ? nodeName.name : '') || nodeUuid)}
+            <span aria-hidden>/ </span>{displayName}
             <span className="text-muted-foreground/70"> · {t('label.network')}</span>
           </span>
-        </span>
-        {propNode && (
+        </h1>
+        {propNode && statusKnown && (
           <span
             className={cn(
               'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xxs font-mono font-bold uppercase tracking-wider',
@@ -340,7 +361,12 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
         )}
       </div>
 
-      {propNode && !isOnline && (
+      {propNode && signalState === 'waiting' && (
+        <p data-node-signal="waiting" role="status" className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground">
+          {t('chart.nodeRatesWaiting')}
+        </p>
+      )}
+      {propNode && statusKnown && !isOnline && (
         <div
           className="border-y border-destructive/25 bg-destructive/[0.025] px-4 sm:px-5"
           role="status"
@@ -356,8 +382,9 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
       )}
 
       {/* Network Info Panel — 实时速率与累计流量分层，避免 lg 三列栅格错位 */}
-      {stats && (
-        <div className="network-stats-panel contain-layout rounded-lg border border-border/50 bg-card/80 backdrop-blur-xl overflow-hidden">
+      {showSummary && (
+        <div data-node-rate-state={signalState} className="network-stats-panel contain-layout rounded-lg border border-border/50 bg-card/80 backdrop-blur-xl overflow-hidden">
+          <h2 className="sr-only">{t('chart.networkSummary')}</h2>
           {/* 实时上/下行：主信息区，大屏并排、小屏纵向堆叠 */}
           <div className="grid grid-cols-1 divide-y divide-border/20 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
             <div className="relative p-4 sm:p-5 group">
@@ -368,27 +395,27 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                     <ArrowUp className="h-3 w-3" />
                   </span>
                   <span className="type-hud-label text-muted-foreground/70">{t('label.upload')}</span>
-                  <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-primary/10 px-1.5 py-px text-xxs font-mono font-bold uppercase tracking-wider text-primary">
-                    <span className="relative flex h-1.5 w-1.5">
-                      <span className="absolute inset-0 rounded-full bg-primary/60 motion-safe:animate-ping" aria-hidden />
-                      <span className="relative h-1.5 w-1.5 rounded-full bg-primary" />
+                  {upload !== null ? (
+                    <span data-rate-live="up" className="ml-auto inline-flex items-center gap-1 rounded-full bg-primary/10 px-1.5 py-px text-xxs font-mono font-bold uppercase tracking-wider text-primary">
+                      <span className="relative flex h-1.5 w-1.5" aria-hidden>
+                        <span className="absolute inset-0 rounded-full bg-primary/60 motion-safe:animate-ping" />
+                        <span className="relative h-1.5 w-1.5 rounded-full bg-primary" />
+                      </span>
+                      {t('chart.realtime')}
                     </span>
-                    {t('chart.realtime')}
-                  </span>
+                  ) : null}
                 </div>
                 <div className="flex items-end gap-3">
                   <div className="type-metric-xl text-xl sm:text-2xl text-foreground tabular-nums">
-                    {formatSpeed(stats.network.up)}
+                    {upload === null ? '—' : formatSpeed(upload)}
                   </div>
-                  {upHistory.length >= 2 && (
+                  {upload !== null && upHistory.length >= 2 && (
                     <div className="ml-auto shrink-0" aria-hidden>
                       <Sparkline data={upHistory} width={84} height={28} color="var(--color-primary)" />
                     </div>
                   )}
                 </div>
-                <div className="type-hud-label-sm text-muted-foreground/50">
-                  {t('chart.recentWindow')}
-                </div>
+                {upload !== null && upHistory.length >= 2 && <div className="type-hud-label-sm text-muted-foreground">{t('chart.recentSamples')}</div>}
               </div>
             </div>
             <div className="relative p-4 sm:p-5 group">
@@ -399,27 +426,27 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                     <ArrowDown className="h-3 w-3" />
                   </span>
                   <span className="type-hud-label text-muted-foreground/70">{t('label.download')}</span>
-                  <span className="network-dir-live network-dir-live--down ml-auto inline-flex items-center gap-1 rounded-full bg-accent/10 px-1.5 py-px text-xxs font-mono font-bold uppercase tracking-wider text-accent">
-                    <span className="relative flex h-1.5 w-1.5">
-                      <span className="absolute inset-0 rounded-full bg-accent/60 motion-safe:animate-ping" aria-hidden />
-                      <span className="relative h-1.5 w-1.5 rounded-full bg-accent" />
+                  {download !== null ? (
+                    <span data-rate-live="down" className="network-dir-live network-dir-live--down ml-auto inline-flex items-center gap-1 rounded-full bg-accent/10 px-1.5 py-px text-xxs font-mono font-bold uppercase tracking-wider text-accent">
+                      <span className="relative flex h-1.5 w-1.5" aria-hidden>
+                        <span className="absolute inset-0 rounded-full bg-accent/60 motion-safe:animate-ping" />
+                        <span className="relative h-1.5 w-1.5 rounded-full bg-accent" />
+                      </span>
+                      {t('chart.realtime')}
                     </span>
-                    {t('chart.realtime')}
-                  </span>
+                  ) : null}
                 </div>
                 <div className="flex items-end gap-3">
                   <div className="type-metric-xl text-xl sm:text-2xl text-foreground tabular-nums">
-                    {formatSpeed(stats.network.down)}
+                    {download === null ? '—' : formatSpeed(download)}
                   </div>
-                  {downHistory.length >= 2 && (
+                  {download !== null && downHistory.length >= 2 && (
                     <div className="ml-auto shrink-0" aria-hidden>
                       <Sparkline data={downHistory} width={84} height={28} color="var(--network-down-color, var(--color-accent))" />
                     </div>
                   )}
                 </div>
-                <div className="type-hud-label-sm text-muted-foreground/50">
-                  {t('chart.recentWindow')}
-                </div>
+                {download !== null && downHistory.length >= 2 && <div className="type-hud-label-sm text-muted-foreground">{t('chart.recentSamples')}</div>}
               </div>
             </div>
           </div>
@@ -436,7 +463,7 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                   <span className="type-hud-label-sm sm:text-xs sm:leading-4">{t('label.totalUp')}</span>
                 </div>
                 <div className="type-metric-md sm:text-base text-foreground tabular-nums">
-                  {stats.network.totalUp ? formatBytes(stats.network.totalUp) : t('label.na')}
+                  {formatReading(totalUp, formatBytes)}
                 </div>
               </div>
             </div>
@@ -450,21 +477,17 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                   <span className="type-hud-label-sm sm:text-xs sm:leading-4">{t('label.totalDown')}</span>
                 </div>
                 <div className="type-metric-md sm:text-base text-foreground tabular-nums">
-                  {stats.network.totalDown ? formatBytes(stats.network.totalDown) : t('label.na')}
+                  {formatReading(totalDown, formatBytes)}
                 </div>
               </div>
             </div>
           </div>
 
           {/* Traffic limit progress — only shown when the node has a configured quota */}
-          {propNode?.traffic_limit ? (() => {
-            const used = calcTrafficUsage(
-              stats.network.totalUp || 0,
-              stats.network.totalDown || 0,
-              propNode.traffic_limit_type as TrafficLimitType,
-            );
-            const pct = Math.min((used / propNode.traffic_limit) * 100, 100);
-            const tone = pct >= 90 ? 'destructive' : pct >= 70 ? 'warning' : 'primary';
+          {limit > 0 ? (() => {
+            const used = measuredTrafficUsed(totalUp, totalDown, propNode.traffic_limit_type, 'max');
+            const pct = used === null ? null : Math.min((used / limit) * 100, 100);
+            const tone = (pct ?? 0) >= 90 ? 'destructive' : (pct ?? 0) >= 70 ? 'warning' : 'primary';
             return (
               <div className="stat-section relative border-t border-border/20 px-4 py-3 sm:px-5 flex flex-col gap-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -479,10 +502,10 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                       tone === 'warning' && 'text-warning',
                     )}
                   >
-                    {formatBytes(used)} / {formatBytes(propNode.traffic_limit)}
-                    <span className="ml-2 text-xxs font-mono text-muted-foreground/70">
+                    {formatReading(used, formatBytes)} / {formatBytes(limit)}
+                    {pct !== null && <span className="ml-2 text-xxs font-mono text-muted-foreground/70">
                       {t('chart.ofLimit', { pct: `${pct.toFixed(1)}%` })}
-                    </span>
+                    </span>}
                   </span>
                 </div>
                 <Progress
@@ -511,12 +534,12 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                 <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 sm:justify-end">
                   <div className="flex items-baseline gap-2">
                     <span className="text-xs font-mono text-muted-foreground/70">TCP</span>
-                    <span className="text-base font-metric font-bold tabular-nums text-chart-5">{stats.connections.tcp}</span>
+                    <span className="text-base font-metric font-bold tabular-nums text-chart-5">{readMetric(liveStats, 'tcp') ?? '—'}</span>
                   </div>
                   <div className="hidden h-4 w-px bg-border/35 sm:block" aria-hidden />
                   <div className="flex items-baseline gap-2">
                     <span className="text-xs font-mono text-muted-foreground/70">UDP</span>
-                    <span className="text-base font-metric font-bold tabular-nums text-chart-6">{stats.connections.udp}</span>
+                    <span className="text-base font-metric font-bold tabular-nums text-chart-6">{readMetric(liveStats, 'udp') ?? '—'}</span>
                   </div>
                 </div>
               </div>
@@ -528,15 +551,16 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
       {/* Latency overview table — collapsible with max-height scroll + expandable detail rows */}
       {latencySummary.length > 0 && (
         <div className="rounded-lg border border-border/50 bg-card/80 backdrop-blur-xl overflow-hidden">
-          <button
+          <div className="flex items-stretch border-b border-border/30">
+          <h2 className="min-w-0 flex-1"><button
             type="button"
             onClick={() => setLatencyCollapsed(c => !c)}
-            aria-expanded={!latencyCollapsed}
-            className="w-full flex items-center justify-between gap-3 px-4 py-3 border-b border-border/30 hover:bg-muted/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-inset"
+            aria-expanded={!latencyCollapsed} aria-controls={latencyPanelId} aria-labelledby={`${latencyPanelId}-label`}
+            className="w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-inset"
           >
             <div className="flex items-center gap-2 min-w-0">
               <Signal className="h-3.5 w-3.5 text-primary shrink-0" />
-              <span className="type-panel-title">{t('chart.latencyOverview')}</span>
+              <span id={`${latencyPanelId}-label`} className="type-panel-title">{t('chart.latencyOverview')}</span>
               <span className="text-xxs font-metric tabular-nums text-muted-foreground/60">({latencySummary.length})</span>
               {/* Collapsed-state summary badges — remain informative when the section is closed */}
               {latencyCollapsed && healthOverview.avgCurrent !== null && (
@@ -555,29 +579,22 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                           : 'bg-success/10 text-success',
                     )}
                   >
-                    {t('chart.lossPct', { pct: healthOverview.maxLoss.toFixed(1) })}
+                    {t('chart.probeIssuePct', { pct: healthOverview.maxLoss.toFixed(1) })}
                   </span>
                 </span>
               )}
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span
-                    onClick={(e) => e.stopPropagation()}
-                    className="ml-1 inline-flex h-9 w-9 sm:h-5 sm:w-5 items-center justify-center rounded-full text-muted-foreground/50 hover:bg-muted/30 hover:text-muted-foreground cursor-help"
-                    aria-label={t('chart.lossDisclaimer')}
-                  >
-                    <Info className="h-3 w-3" />
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" className="max-w-xs text-xs leading-relaxed whitespace-pre-line">
-                  {t('chart.lossDisclaimer')}
-                </TooltipContent>
-              </Tooltip>
+
             </div>
             <ChevronDown className={cn('h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 shrink-0', latencyCollapsed && '-rotate-90')} />
+          </button></h2>
+          <button type="button" aria-label={t('chart.probeHelpLabel')} aria-expanded={probeHelp} aria-controls={`${latencyPanelId}-help`}
+            onClick={() => setProbeHelp(open => !open)} className="grid size-11 shrink-0 self-center place-items-center rounded text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+            <Info size={15} aria-hidden />
           </button>
+          </div>
+          <p id={`${latencyPanelId}-help`} hidden={!probeHelp} className="whitespace-pre-line px-4 py-3 text-sm text-muted-foreground">{t('chart.probeDisclaimer')}</p>
+          <div id={latencyPanelId} hidden={latencyCollapsed}>
           {!latencyCollapsed && (
-            <>
               <div className="overflow-x-auto max-h-128 overflow-y-auto">
                 <table className="w-full min-w-140">
                   <thead className="sticky top-0 bg-card/95 backdrop-blur-sm z-10">
@@ -586,20 +603,21 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                       <th className="type-hud-column px-4 py-2.5 text-left">{t('chart.taskName')}</th>
                       <th className="type-hud-column px-4 py-2.5 text-right">{t('chart.current')}</th>
                       <th className="type-hud-column px-4 py-2.5 text-right">{t('chart.average')}</th>
-                      <th className="type-hud-column px-4 py-2.5 text-right">{t('chart.loss')}</th>
+                      <th className="type-hud-column px-4 py-2.5 text-right">{t('chart.probeOutcome')}</th>
                       <th className="type-hud-column px-4 py-2.5 text-right">{t('chart.jitter')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {latencySummary.map(item => {
                       const isExpanded = expandedTasks.has(item.id);
+                      const detailsId = `${taskIdPrefix}-probe-${item.id}`;
                       const toggleExpand = () => setExpandedTasks(prev => {
                         const next = new Set(prev);
                         if (next.has(item.id)) next.delete(item.id); else next.add(item.id);
                         return next;
                       });
-                      const lossTone =
-                        item.loss > 5 ? 'destructive' : item.loss > 0 ? 'warning' : 'success';
+                      const lossTone = item.loss === null ? 'none' : item.loss > 5 ? 'destructive' : item.loss > 0 ? 'warning' : 'success';
+                      const failure = item.loss === null ? '—' : `${item.loss.toFixed(1)}%`;
                       return (
                         <Fragment key={item.id}>
                           <tr
@@ -613,12 +631,13 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                             )}
                             onClick={toggleExpand}
                           >
-                            <td className="w-8 px-2 py-2.5 text-center align-middle">
-                              {isExpanded ? (
-                                <ChevronDown className="inline-block h-3.5 w-3.5 text-primary" />
-                              ) : (
-                                <ChevronRight className="inline-block h-3.5 w-3.5 text-muted-foreground transition-colors group-hover:text-foreground" />
-                              )}
+                            <td className="w-9 px-1 text-center align-middle">
+                              <button type="button" className="inline-grid size-11 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:size-8"
+                                aria-label={t(isExpanded ? 'chart.collapseProbe' : 'chart.expandProbe', { name: item.name })}
+                                aria-expanded={isExpanded} aria-controls={detailsId}
+                                onClick={event => { event.stopPropagation(); toggleExpand(); }}>
+                                {isExpanded ? <ChevronDown size={16} aria-hidden className="text-primary" /> : <ChevronRight size={16} aria-hidden />}
+                              </button>
                             </td>
                             <td className="px-4 py-2.5">
                               <div className="flex items-center gap-2">
@@ -636,7 +655,8 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                                   )}
                                 >
                                   {item.name}
-                                </span>
+                                  </span>
+                                  {item.type && <span className="text-[11px] uppercase text-muted-foreground">{item.type}</span>}
                                 {lossTone === 'destructive' && !isExpanded && (
                                   <AlertTriangle className="h-3 w-3 text-destructive" aria-hidden />
                                 )}
@@ -661,8 +681,9 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                                   lossTone === 'success' && 'text-success',
                                 )}
                               >
-                                {item.loss.toFixed(1)}%
-                              </span>
+                                {failure}
+                                </span>
+                                <span className="block whitespace-nowrap text-[11px] text-muted-foreground">{failureLabel(item.type)}</span>
                             </td>
                             <td className="px-4 py-2.5 text-right align-middle">
                               <span className={cn('text-xs font-metric tabular-nums', item.jitter !== null && item.jitter > 1 ? 'text-warning' : 'text-muted-foreground')}>
@@ -670,9 +691,9 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                               </span>
                             </td>
                           </tr>
-                          {isExpanded && (
-                            <tr key={`${item.id}-detail`} className="border-b border-border/10 bg-muted/[0.12]">
+                            <tr id={detailsId} hidden={!isExpanded} className="border-b border-border/10 bg-muted/[0.12]">
                               <td colSpan={6} className="p-0">
+                                {isExpanded && (
                                 <div className="border-t border-primary/15 px-3 pb-3 pt-0">
                                   <div className="px-4 py-3.5">
                                     <div className="grid grid-cols-3 gap-x-6 gap-y-3 sm:grid-cols-4 lg:grid-cols-6">
@@ -705,9 +726,9 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                                     <div className="text-xs font-metric font-bold tabular-nums">{item.p99 !== null ? `${Math.round(item.p99)} ms` : '—'}</div>
                                   </div>
                                   <div>
-                                    <div className="text-xs font-mono text-muted-foreground/60 uppercase">{t('chart.loss')}</div>
-                                    <div className={cn('text-xs font-metric font-bold tabular-nums', item.loss > 5 ? 'text-destructive' : item.loss > 0 ? 'text-warning' : 'text-success')}>
-                                      {item.loss.toFixed(1)}%
+                                    <div className="text-xs font-mono text-muted-foreground/60 uppercase">{failureLabel(item.type)}</div>
+                                    <div className={cn('text-xs font-metric font-bold tabular-nums', lossTone === 'destructive' ? 'text-destructive' : lossTone === 'warning' ? 'text-warning' : 'text-foreground')}>
+                                      {failure}
                                     </div>
                                   </div>
                                   <div>
@@ -725,17 +746,17 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                                     </div>
                                   </div>
                                 </div>
+                                )}
                               </td>
                             </tr>
-                          )}
                         </Fragment>
                       );
                     })}
                   </tbody>
                 </table>
               </div>
-            </>
           )}
+          </div>
         </div>
       )}
 
@@ -773,10 +794,10 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
       <div className="grid w-full grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className={chartCardClass}>
           <CardHeader className="px-4 pt-3 pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+            <h2 className="flex items-center gap-2 text-sm font-semibold leading-none">
               <Unplug className="h-4 w-4 text-chart-5" />
               {t('chart.connections')}
-            </CardTitle>
+            </h2>
           </CardHeader>
           <CardContent className="px-4 pb-3">
             <ConnectionsLineChart
@@ -790,10 +811,10 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
 
         <Card className={chartCardClass}>
           <CardHeader className="px-4 pt-3 pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+            <h2 className="flex items-center gap-2 text-sm font-semibold leading-none">
               <ArrowUpDown className="h-4 w-4 text-chart-7" />
               {t('chart.networkTraffic')}
-            </CardTitle>
+            </h2>
           </CardHeader>
           <CardContent className="px-4 pb-3">
             <NetworkTrafficAreaChart
@@ -819,16 +840,16 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
         />
         <Card className={`${chartCardClass} lg:col-span-2`}>
           <CardHeader className="px-4 pt-3 pb-2">
-            <CardTitle className="flex items-center justify-between text-sm font-semibold">
-              <span className="flex items-center gap-2">
+            <div className="flex items-center justify-between text-sm font-semibold leading-none">
+              <h2 className="flex items-center gap-2">
                 <Signal className="h-4 w-4 text-chart-2" />
                 {t('chart.pingLatency')}
-              </span>
+              </h2>
               <PingCurveModeToggle
                 value={smooth ? 'smooth' : 'raw'}
                 onChange={mode => setSmooth(mode === 'smooth')}
               />
-            </CardTitle>
+            </div>
           </CardHeader>
           <CardContent className="px-4 pb-3">
             {pingLoading ? (

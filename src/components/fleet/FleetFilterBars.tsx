@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { NodeWithStatus } from '@/services/api';
-import { FLEET_ALL, setFleetGroup, setFleetRegion, useFleetFilter } from '@/lib/fleetFilter';
+import { FLEET_ALL, setFleetGroup, setFleetRegion } from '@/lib/fleetFilter';
 import { useHomeFilterOrder } from '@/matrix/hooks/useHomeFilterOrder';
 import { useMediaQuery } from '@/matrix/hooks/useMediaQuery';
-import { useThemeSettings } from '@/matrix/hooks/useThemeSettings';
+import type { ThemeSettingsState } from '@/matrix/hooks/useThemeSettings';
 import {
   dedupeGroupLabels,
   getHomeGroupLabel,
@@ -18,9 +18,11 @@ import '@/matrix/styles/filters.css';
  * Group tabs + region bar, shared by the card, matrix and table views.
  * `nodes` is the full (unfiltered) list; the selection lives in `fleetFilter`.
  */
-export function FleetFilterBars({ nodes }: { nodes: NodeWithStatus[] }) {
-  const settings = useThemeSettings();
-  const { group, region } = useFleetFilter();
+export function FleetFilterBars({ nodes, selection: { group, region }, settings }: {
+  nodes: NodeWithStatus[];
+  selection: { group: string; region: string };
+  settings: ThemeSettingsState;
+}) {
   const order = useHomeFilterOrder();
   const isMobile = useMediaQuery(MOBILE_VIEWPORT_QUERY, true);
   const canReorder = order.canReorder && !isMobile;
@@ -44,15 +46,7 @@ export function FleetFilterBars({ nodes }: { nodes: NodeWithStatus[] }) {
   // A single region is no filter at all.
   const showRegions = settings.isReady && settings.showRegionBar && regionOptions.length > 1;
 
-  useEffect(() => {
-    if (group !== FLEET_ALL && (!showGroups || !groupOptions.includes(group))) setFleetGroup(FLEET_ALL);
-  }, [group, groupOptions, showGroups]);
 
-  useEffect(() => {
-    if (region !== FLEET_ALL && (!showRegions || !regionOptions.some((option) => option.code === region))) {
-      setFleetRegion(FLEET_ALL);
-    }
-  }, [region, regionOptions, showRegions]);
 
   const { reorder } = order;
   const reorderGroups = useCallback(
@@ -85,7 +79,7 @@ export function FleetFilterBars({ nodes }: { nodes: NodeWithStatus[] }) {
         <RegionTabs
           regions={regionOptions}
           selectedRegion={region}
-          onSelectRegion={setFleetRegion}
+          onSelectRegion={value => setFleetRegion(value, group)}
           canReorder={canReorder}
           onReorder={reorderRegions}
         />

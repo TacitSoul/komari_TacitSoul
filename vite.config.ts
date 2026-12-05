@@ -98,11 +98,10 @@ export default defineConfig(({ mode }) => {
           globPatterns: ["**/*.{js,css,html,svg,png,ico,webp,woff,woff2}"],
           // 258 flag SVGs, OS logos and the globe textures are fetched on demand and
           // cached at runtime instead of being pushed to every visitor on install.
-          // The globe view chunk (cobe + d3-geo + country outlines) is cached at runtime when the
-          // globe view is first opened, not pushed to every visitor at install.
-          // The backend icon is mutable administrator content, not a theme asset.
-          globIgnores: ["favicon.ico", "favicon.svg", "assets/flags/**", "assets/os/**", "assets/chunk-GlobeView-*.js", "assets/chunk-charts-*.js"],
-          // The larger visualisations are cached when visited under service-worker control.
+          // Install the home views, including the globe, so the first offline
+          // switch works. Node detail charts remain optional and on-demand.
+          // The backend favicon is mutable administrator content.
+          globIgnores: ["favicon.ico", "favicon.svg", "assets/flags/**", "assets/os/**", "assets/chunk-MetricCharts-*.js"],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           cleanupOutdatedCaches: true,
           clientsClaim: true,
@@ -113,7 +112,7 @@ export default defineConfig(({ mode }) => {
             {
               // Lazy visualisation chunks (immutable hashed file names).
               urlPattern: ({ url, sameOrigin }) =>
-                sameOrigin && /^\/assets\/chunk-(?:GlobeView|charts)-[\w-]+\.js$/.test(url.pathname),
+                sameOrigin && /^\/assets\/chunk-MetricCharts-[\w-]+\.js$/.test(url.pathname),
               handler: "CacheFirst",
               options: {
                 cacheName: "theme-globe-chunk",
@@ -160,10 +159,10 @@ export default defineConfig(({ mode }) => {
           // are deliberately NOT a manual chunk: a manual chunk also collects small shared helpers,
           // which made the entry import it eagerly. Left to Rollup they stay with the lazy globe view.
           manualChunks: {
-            // clsx is shared with Recharts; keeping it in the base prevents an eager chart import.
+            // Do not assign Recharts manually: dependency collection pulls the shared
+            // d3-array into that chunk and makes the initial globe fetch the charts.
             "react-vendor": ["react", "react-dom", "react-router-dom", "clsx"],
             i18n: ["i18next", "react-i18next", "i18next-browser-languagedetector"],
-            charts: ["recharts"],
             motion: ["motion"],
             icons: ["react-icons/si", "react-icons/fa", "lucide-react"],
             sonner: ["sonner"],

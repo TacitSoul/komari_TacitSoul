@@ -197,9 +197,37 @@
 .ztable-remark {
   display: inline-flex;
   flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: 30px;
+  block-size: 30px;
   margin-left: auto;
   color: var(--tt-fg-muted);
+  border-radius: 6px;
+  cursor: pointer;
 }
+
+.ztable-remark:hover,
+.ztable-remark[aria-expanded="true"] { background: var(--muted); color: var(--foreground); }
+.ztable-remark:focus-visible,
+.ztable-name-line a:focus-visible,
+.ztable-remark-close:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; border-radius: 4px; }
+.ztable-item .ztable-remark { inline-size: 44px; block-size: 44px; }
+.ztable-item .ztable-name-line a { display: flex; align-items: center; min-block-size: 44px; }
+.ztable-remark-popover {
+  z-index: 60;
+  inline-size: min(300px, calc(100dvw - 24px));
+  max-block-size: min(320px, var(--radix-popover-content-available-height, 320px));
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  padding: 10px 12px 8px;
+  box-shadow: 0 6px 16px -6px rgb(0 0 0 / .24);
+}
+.ztable-remark-body { font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ztable-remark-close { display: block; min-block-size: 44px; margin-inline-start: auto; margin-block-start: 4px; padding-inline: 8px; color: var(--primary); cursor: pointer; }
 
 .ztable-tags {
   display: flex;
@@ -277,11 +305,11 @@
 }
 
 .ztable-metric-value.is-warn {
-  color: var(--tt-warn);
+  color: var(--ts-readable-warning);
 }
 
 .ztable-metric-value.is-bad {
-  color: var(--tt-bad);
+  color: var(--ts-readable-error);
 }
 
 .ztable-track {

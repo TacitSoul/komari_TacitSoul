@@ -4,8 +4,10 @@ import { useLayoutEffect } from 'react';
 export function MonitorLayoutMetrics() {
   useLayoutEffect(() => {
     const style = document.documentElement.style;
-    const property = '--monitor-mobile-chrome';
-    const previous = style.getPropertyValue(property);
+    const chrome = '--monitor-mobile-chrome';
+    const stickyTop = '--monitor-sticky-top';
+    const stickyBottom = '--monitor-sticky-bottom';
+    const previous = new Map([chrome, stickyTop, stickyBottom].map(name => [name, style.getPropertyValue(name)]));
     const header = document.querySelector<HTMLElement>('.app-header');
     const footer = document.querySelector<HTMLElement>('footer');
     const main = document.querySelector<HTMLElement>('main');
@@ -15,10 +17,16 @@ export function MonitorLayoutMetrics() {
     const measure = () => {
       frame = 0;
       const padding = getComputedStyle(main);
-      const reserved = header.getBoundingClientRect().height + footer.getBoundingClientRect().height
-        + (Number.parseFloat(padding.paddingTop) || 0) + (Number.parseFloat(padding.paddingBottom) || 0);
-      const value = `${Math.ceil(reserved)}px`;
-      if (style.getPropertyValue(property) !== value) style.setProperty(property, value);
+      const headerHeight = header.getBoundingClientRect().height;
+      const footerHeight = footer.getBoundingClientRect().height;
+      const set = (name: string, pixels: number) => {
+        const value = `${Math.ceil(pixels)}px`;
+        if (style.getPropertyValue(name) !== value) style.setProperty(name, value);
+      };
+      set(chrome, headerHeight + footerHeight
+        + (Number.parseFloat(padding.paddingTop) || 0) + (Number.parseFloat(padding.paddingBottom) || 0));
+      set(stickyTop, getComputedStyle(header).position === 'sticky' ? headerHeight : 0);
+      set(stickyBottom, getComputedStyle(footer).position === 'sticky' ? footerHeight : 0);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(measure);
@@ -32,8 +40,10 @@ export function MonitorLayoutMetrics() {
       observer?.disconnect();
       window.removeEventListener('resize', schedule);
       if (frame) cancelAnimationFrame(frame);
-      if (previous) style.setProperty(property, previous);
-      else style.removeProperty(property);
+      for (const [name, value] of previous) {
+        if (value) style.setProperty(name, value);
+        else style.removeProperty(name);
+      }
     };
   }, []);
 

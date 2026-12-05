@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { LoadRecord } from "@/matrix/types/komari";
+import { LoadRecordSchema, type LoadRecord } from "@/matrix/types/komari";
 import {
   buildTodayTrafficMetricSamples,
   buildTodayTrafficRecordSamples,
@@ -177,4 +177,50 @@ describe("today traffic stats", () => {
       { timeMs: Date.parse("2026-07-16T00:05:00Z"), up: 3, down: 4 },
     ]);
   });
+});
+
+const at = "2026-07-16T00:05:00Z";
+const start = Date.parse("2026-07-16T00:00:00Z");
+const end = Date.parse("2026-07-16T01:00:00Z");
+
+it("distinguishes a missing upload total and peak from explicitly measured zero", () => {
+  const down = [metricSeries(TRAFFIC_DOWN_METRIC, [[at, 4096]]), metricSeries(RATE_DOWN_METRIC, [[at, 32]])];
+  const [missing] = summarizeTodayTrafficMetrics(down, ["node-a"]);
+  expect(missing).toMatchObject({ trafficUp: null, peakUp: null, trafficDown: 4096, peakDown: 32, hasSamples: true });
+  const [idle] = summarizeTodayTrafficMetrics([...down, metricSeries(TRAFFIC_UP_METRIC, [[at, 0]]), metricSeries(RATE_UP_METRIC, [[at, 0]])], ["node-a"]);
+  expect(idle).toMatchObject({ trafficUp: 0, peakUp: 0, peakUpAt: null });
+  expect(buildTodayTrafficMetricSamples(down, "node-a")).toEqual([{ timeMs: Date.parse(at), up: null, down: 32 }]);
+});
+
+it("rejects null, negative, zero-count and unrelated metric samples without introducing zeros", () => {
+  const series = [
+    metricSeries(TRAFFIC_UP_METRIC, [[at, null], [at, 0, 0], [at, -10]]),
+    metricSeries(RATE_UP_METRIC, [[at, -1]]),
+    metricSeries("cpu", [[at, 12]]),
+  ];
+  expect(summarizeTodayTrafficMetrics(series, ["node-a"])[0]).toMatchObject({
+    trafficUp: null, peakUp: null, hasSamples: false, sampleCount: 0,
+  });
+  expect(buildTodayTrafficMetricSamples(series, "node-a")).toEqual([]);
+});
+
+it("retains directional absence through legacy decoding, and a zero delta only with two valid counters", () => {
+  const before = LoadRecordSchema.parse({ time: "2026-07-15T23:55:00Z", net_total_down: 100 });
+  const now = LoadRecordSchema.parse({ time: at, net_in: 0, net_total_down: 100, net_out: "bad" });
+  expect(now).toMatchObject({ net_in: 0, net_out: null, net_total_up: null, net_total_down: 100 });
+  expect(summarizeTodayTrafficRecords("node-a", [before, now], start, end)).toMatchObject({
+    trafficUp: null, trafficDown: 0, peakUp: null, peakDown: 0,
+  });
+  expect(summarizeTodayTrafficRecords("node-a", [now], start, end)).toMatchObject({ trafficDown: null, peakDown: 0 });
+  expect(buildTodayTrafficRecordSamples([before, now], start, end)).toEqual([{ timeMs: Date.parse(at), up: null, down: 0 }]);
+});
+
+it("does not reinterpret a missing counter as a reset when the next valid value arrives", () => {
+  const rows = [
+    LoadRecordSchema.parse({ time:"2026-07-15T23:55:00Z", net_total_up:9000 }),
+    LoadRecordSchema.parse({ time:at }),
+    LoadRecordSchema.parse({ time:"2026-07-16T00:10:00Z", net_total_up:20, net_out:12 }),
+    LoadRecordSchema.parse({ time:"2026-07-16T00:15:00Z", net_total_up:30 }),
+  ];
+  expect(summarizeTodayTrafficRecords("node-a", rows, start, end)).toMatchObject({ trafficUp: 10, peakUp: 12, trafficDown: null });
 });

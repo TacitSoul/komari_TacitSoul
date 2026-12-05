@@ -25,8 +25,9 @@ export function percentOf(used: number, total: number): number {
 
 export type TrafficLimitType = 'up' | 'down' | 'min' | 'max' | 'sum';
 
-export function normalizeLimitType(value: string | null | undefined): TrafficLimitType {
-  return value === 'up' || value === 'down' || value === 'min' || value === 'max' ? value : 'sum';
+export function normalizeLimitType(value: string | null | undefined, fallback: 'sum' | 'max' = 'sum'): TrafficLimitType {
+  const type = value?.trim().toLowerCase();
+  return type === 'up' || type === 'down' || type === 'min' || type === 'max' || type === 'sum' ? type : fallback;
 }
 
 export function trafficUsed(up: number, down: number, type: TrafficLimitType): number {

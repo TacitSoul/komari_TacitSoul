@@ -1,0 +1,298 @@
+/* Availability view: per-server rows and compact list controls. */
+@import "../../matrix/styles/tokens.css";
+
+.uptime-view {
+  --us-ok: #22a35a;
+  --us-warn: #d97706;
+  --us-bad: #dc2626;
+  --us-hair: color-mix(in oklch, var(--border) 75%, transparent);
+}
+
+[data-theme="deepspace"] .uptime-view {
+  --us-ok: #34d399;
+  --us-warn: #fbbf24;
+  --us-bad: #f87171;
+  --us-hair: color-mix(in oklch, var(--foreground) 16%, transparent);
+}
+
+.uptime-list {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -18px rgb(0 0 0 / 0.25);
+}
+
+[data-theme="deepspace"] .uptime-list {
+  box-shadow: inset 0 1px 0 color-mix(in oklch, var(--foreground) 6%, transparent), 0 18px 40px -28px rgb(0 0 0 / 0.8);
+}
+
+/* Keep the heading and actions in the list itself, without a separate summary. */
+.uptime-list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px clamp(16px, 2.4vw, 26px);
+  border-block-end: 1px solid var(--us-hair);
+}
+
+.uptime-list-toolbar h2 {
+  min-width: 0;
+  margin: 0;
+  color: var(--foreground);
+  font-size: var(--monitor-type-title);
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.uptime-list-controls,
+.uptime-range {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-inline-size: 0;
+  font-size: var(--monitor-type-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.uptime-range-label {
+  color: var(--muted-foreground);
+  font-weight: 600;
+  padding-inline: 5px;
+}
+
+.uptime-range button,
+.uptime-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  min-block-size: 32px;
+  min-inline-size: 34px;
+  padding-inline: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.uptime-range button[aria-checked="true"],
+.uptime-icon-btn[aria-pressed="true"] {
+  background: color-mix(in oklch, var(--primary) 12%, var(--card));
+  color: var(--foreground);
+  border-color: color-mix(in oklch, var(--primary) 60%, var(--border));
+}
+
+.uptime-range button:hover,
+.uptime-icon-btn:hover {
+  color: var(--foreground);
+  background: var(--muted);
+}
+
+.uptime-range button:focus-visible,
+.uptime-icon-btn:focus-visible,
+.uptime-node-step button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.uptime-list-empty {
+  padding: 14px clamp(16px, 2.4vw, 26px);
+  color: var(--muted-foreground);
+  font-size: var(--monitor-type-label);
+}
+
+.uptime-list-rows > * + * {
+  border-top: 1px solid var(--us-hair);
+}
+
+.uptime-view .uptime-row {
+  padding: 14px clamp(16px, 2.4vw, 26px);
+  background: transparent;
+}
+
+.uptime-view .uptime-row::before {
+  display: none;
+}
+
+.uptime-view .uptime-row:hover {
+  background: color-mix(in oklch, var(--primary) 4%, transparent);
+}
+
+[data-theme="deepspace"] .uptime-view .uptime-row:hover {
+  background: color-mix(in oklch, var(--primary) 7%, transparent);
+}
+
+.uptime-row-head,
+.uptime-row-identity,
+.uptime-row-summary {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: 4px 8px;
+}
+.uptime-row-head,
+.uptime-row-summary { flex-wrap: wrap; }
+.uptime-row-identity { flex: 1 1 8rem; }
+.uptime-row-summary { margin-inline-start: auto; justify-content: flex-end; }
+.uptime-row-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted-foreground);
+  font-size: var(--monitor-type-meta);
+  line-height: 1.35;
+}
+.uptime-row-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: var(--muted-foreground);
+}
+
+.uptime-row-dot.is-online {
+  background: var(--us-ok);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--us-ok) 16%, transparent);
+}
+
+.uptime-row-dot.is-offline {
+  background: var(--us-bad);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--us-bad) 16%, transparent);
+}
+
+.uptime-row-group {
+  flex: 0 0 auto;
+  max-width: 8rem;
+  overflow: hidden;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: color-mix(in oklch, var(--primary) 12%, transparent);
+  color: var(--primary);
+  font-size: var(--monitor-type-meta);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uptime-row-pct {
+  font-size: var(--monitor-type-row);
+  font-variant-numeric: tabular-nums;
+  font-weight: 720;
+}
+
+.uptime-row-pct.is-ok { color: var(--ts-readable-success); }
+.uptime-row-pct.is-warn { color: var(--ts-readable-warning); }
+.uptime-row-pct.is-bad { color: var(--ts-readable-error); }
+.uptime-row-pct.is-none { color: var(--muted-foreground); }
+
+/* Per-server history cells. */
+.uptime-cells {
+  display: flex;
+  height: 22px;
+  gap: 2px;
+}
+
+/* Individual-node timeline and its on-demand period inspector. */
+.uptime-node-plot { position: relative; }
+.uptime-node-slider { cursor: pointer; touch-action: pan-y; }
+.uptime-node-slider:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 3px; }
+.uptime-view .uptime-node-slider .uptime-slot.is-selected {
+  position: relative;
+  z-index: 1;
+  outline: 1px solid var(--foreground);
+  outline-offset: 1px;
+  opacity: 1;
+}
+.uptime-node-inspector {
+  display: flex;
+  min-width: 0;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.uptime-node-reading {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  color: var(--muted-foreground);
+  font-size: var(--monitor-type-meta);
+}
+
+.uptime-node-reading time { color: var(--foreground); font-weight: 650; font-variant-numeric: tabular-nums; }
+.uptime-node-step { display: flex; flex: 0 0 auto; gap: 4px; }
+.uptime-node-step button {
+  display: grid;
+  min-width: 44px;
+  min-height: 44px;
+  place-items: center;
+  color: var(--foreground);
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.uptime-node-step button:hover:not(:disabled) { background: var(--muted); }
+.uptime-node-step button:disabled { opacity: 0.38; cursor: default; }
+
+.uptime-node-inspector { padding-block-start: 4px; }
+.uptime-node-tooltip {
+  position: absolute;
+  z-index: 10;
+  inset-block-end: 100%;
+  inline-size: min(240px, 100%);
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 4px 14px -2px rgb(0 0 0 / 18%);
+  font-size: var(--monitor-type-meta);
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.uptime-cells.is-loading {
+  border-radius: 4px;
+  background: color-mix(in oklch, var(--foreground) 6%, transparent);
+}
+
+.uptime-cell {
+  flex: 1 1 0;
+  min-width: 2px;
+  border-radius: 3px;
+  transition: opacity 120ms ease;
+}
+
+.uptime-cell.is-online { background: var(--us-ok); }
+.uptime-cell.is-partial { background: var(--us-warn); }
+.uptime-cell.is-offline { background: var(--us-bad); }
+.uptime-cell.is-unknown { background: color-mix(in oklch, var(--foreground) 8%, transparent); }
+
+[data-theme="deepspace"] .uptime-cell.is-online {
+  background: color-mix(in oklch, var(--us-ok) 82%, transparent);
+}
+
+/* row header ends flush with the bar; the hover chevron sits outside the flow */
+.uptime-row-chevron {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  width: 14px;
+  height: 14px;
+  color: var(--muted-foreground);
+  opacity: 0;
+  transform: translate(-4px, -50%);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.uptime-row:hover .uptime-row-chevron {
+  opacity: 1;
+  transform: translate(0, -50%);
+}

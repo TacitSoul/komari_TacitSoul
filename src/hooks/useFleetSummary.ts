@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
 import type { NodeWithStatus } from '@/services/api';
+import { readCapacity, readMetric, readWireRate, summarizeNetworkRates } from '@/lib/liveTelemetry';
 
 export interface FleetSummary {
   networkStats: { totalUp: number; totalDown: number; sampled: number };
+  currentRates: ReturnType<typeof summarizeNetworkRates>;
   avgCpu: number;
   cpuSampled: number;
   hasCriticalNode: boolean;
@@ -10,8 +12,9 @@ export interface FleetSummary {
 
 /** One definition of a usable live network sample for the footer and cluster panel. */
 export function getLiveNetworkSample(node: NodeWithStatus) {
-  const rate = node.status === 'online' ? node.stats?.network : undefined;
-  return rate && Number.isFinite(rate.up) && rate.up >= 0 && Number.isFinite(rate.down) && rate.down >= 0 ? rate : undefined;
+  const up = node.status === 'online' ? readWireRate(node.stats, 'up') : null;
+  const down = node.status === 'online' ? readWireRate(node.stats, 'down') : null;
+  return up !== null && down !== null ? { up, down } : undefined;
 }
 
 export function useFleetSummary(nodes: NodeWithStatus[]): FleetSummary {
@@ -31,18 +34,18 @@ export function useFleetSummary(nodes: NodeWithStatus[]): FleetSummary {
         sampled++;
       }
 
-      if (node.status === 'online' && node.stats) {
-        cpuSum += node.stats.cpu.usage;
+      if (node.status !== 'online' || !node.stats) return;
+      const cpu = readMetric(node.stats, 'cpu');
+      if (cpu !== null) {
+        cpuSum += cpu;
         cpuSampled++;
       }
-
-      if (!hasCriticalNode && node.status === 'online' && node.stats) {
-        hasCriticalNode = node.stats.cpu.usage > 90 || (node.stats.ram.used / node.stats.ram.total) > 0.95;
-      }
+      hasCriticalNode ||= (cpu ?? 0) > 90 || (readCapacity(node.stats, 'ram', node.mem_total).percent ?? 0) > 95;
     });
 
     return {
       networkStats: { totalUp, totalDown, sampled },
+      currentRates: summarizeNetworkRates(nodes),
       avgCpu: cpuSampled > 0 ? cpuSum / cpuSampled : 0,
       cpuSampled,
       hasCriticalNode,

@@ -2,6 +2,8 @@
 
 import { rpc2Client } from '@/lib/rpc2';
 import { offlineCache } from '@/lib/offlineCache';
+import { SAMPLE_FRESH_MS, metricPresence, reportedNumber, retainTrafficCounters, type NodeSample, type NodeLiveState, type ObservedNodeStatus, type TrafficCounters } from '@/lib/liveTelemetry';
+import { sampleServerClock, statusClockNow } from '@/lib/statusClock';
 import { sortNodesByAdminOrder } from '@/lib/nodeOrder';
 import type {
   RPC2NodeData,
@@ -17,7 +19,9 @@ import {
   normalizeNodeEntries,
   normalizePingRecords,
   normalizeRpcTimestamp,
+  readConnectionCounts,
   splitReportedConnections,
+  validateLoadHistory,
 } from '@/lib/komari-rpc-normalizers';
 
 export interface NodeData {
@@ -147,6 +151,12 @@ export interface NodeStats {
   swap: { total: number; used: number };
   disk: { total: number; used: number };
   network: { up: number; down: number; totalUp: number; totalDown: number };
+  /** Whether each live field was actually reported rather than defaulted. */
+  liveRateFields?: { up: boolean; down: boolean };
+  liveTotals?: { up: boolean; down: boolean };
+  liveMetricFields?: number;
+  /** Latest verified counter for each direction, independently of live values. */
+  lastTraffic?: TrafficCounters;
   load: { load1: number; load5: number; load15: number };
   uptime: number;
   process: number;
@@ -169,7 +179,9 @@ export interface HistoryWindow<T> {
 }
 
 export interface NodeWithStatus extends NodeData {
-  status: 'online' | 'offline';
+  liveState?: NodeLiveState;
+  /** The projection maps unconfirmed transport state to 'unknown' before rendering. */
+  status: ObservedNodeStatus;
   /** Live telemetry. Present only while the node is currently online. */
   stats?: NodeStats;
   /** Most recent telemetry snapshot, retained so offline states can explain
@@ -305,47 +317,39 @@ function adaptNodeData(uuid: string, client: RPC2NodeData): NodeData {
  * download rate (web/rpc/jsonrpc/common.go at 1.6.1), so up ← net_out and down ← net_in.
  */
 export function adaptStatusRecord(record: RPC2StatusRecord): NodeStats {
-  const connections = splitReportedConnections(record.connections, record.connections_udp);
-  return {
-    cpu: { usage: record.cpu || 0 },
-    ram: { total: record.ram_total || 0, used: record.ram || 0 },
-    swap: { total: record.swap_total || 0, used: record.swap || 0 },
-    disk: { total: record.disk_total || 0, used: record.disk || 0 },
-    network: {
-      up: record.net_out || 0,
-      down: record.net_in || 0,
-      totalUp: record.net_total_up || 0,
-      totalDown: record.net_total_down || 0,
-    },
-    load: { load1: record.load || 0, load5: record.load5 || 0, load15: record.load15 || 0 },
-    uptime: record.uptime || 0,
-    process: record.process || 0,
-    connections,
-    message: record.message || '',
-    updated_at: normalizeRpcTimestamp(record.time) || new Date().toISOString(),
-  };
+  return adaptNodeStatus({ ...record, load5: record.load5 ?? Number.NaN, load15: record.load15 ?? Number.NaN, online: true });
 }
 
 /** RPC2 flat NodeStatus → existing nested NodeStats format */
 export function adaptNodeStatus(status: RPC2NodeStatus): NodeStats {
   const connections = splitReportedConnections(status.connections, status.connections_udp);
+  const valid = (value: unknown) => reportedNumber(value) !== null;
+  const number = (value: unknown) => reportedNumber(value) ?? 0;
+  const liveRateFields = { up: valid(status.net_out), down: valid(status.net_in) };
+  const observedConnections = readConnectionCounts(status.connections, status.connections_udp);
   return {
-    cpu: { usage: status.cpu || 0 },
-    ram: { total: status.ram_total || 0, used: status.ram || 0 },
-    swap: { total: status.swap_total || 0, used: status.swap || 0 },
-    disk: { total: status.disk_total || 0, used: status.disk || 0 },
+    cpu: { usage: number(status.cpu) },
+    ram: { total: number(status.ram_total), used: number(status.ram) },
+    swap: { total: number(status.swap_total), used: number(status.swap) },
+    disk: { total: number(status.disk_total), used: number(status.disk) },
     network: {
-      up: status.net_out || 0,
-      down: status.net_in || 0,
-      totalUp: status.net_total_up || 0,
-      totalDown: status.net_total_down || 0,
+      up: liveRateFields.up ? status.net_out : 0,
+      down: liveRateFields.down ? status.net_in : 0,
+      totalUp: number(status.net_total_up),
+      totalDown: number(status.net_total_down),
     },
-    load: { load1: status.load || 0, load5: status.load5 || 0, load15: status.load15 || 0 },
-    uptime: status.uptime || 0,
-    process: status.process || 0,
+    liveRateFields,
+    liveTotals: { up: valid(status.net_total_up), down: valid(status.net_total_down) },
+    liveMetricFields: metricPresence({ cpu: status.cpu, ramUsed: status.ram, ramTotal: status.ram_total,
+      diskUsed: status.disk, diskTotal: status.disk_total, swapUsed: status.swap, swapTotal: status.swap_total,
+      load1: status.load, load5: status.load5, load15: status.load15, uptime: status.uptime, process: status.process,
+      ...observedConnections }),
+    load: { load1: number(status.load), load5: number(status.load5), load15: number(status.load15) },
+    uptime: number(status.uptime),
+    process: number(status.process),
     connections,
     message: status.message || '',
-    updated_at: normalizeRpcTimestamp(status.time) || new Date().toISOString(),
+    updated_at: normalizeRpcTimestamp(status.time) ?? '',
     ping: adaptPingStats(status.ping),
   };
 }
@@ -357,7 +361,15 @@ export function adaptNodeStatus(status: RPC2NodeStatus): NodeStats {
 class ApiService {
   // Fetch all nodes
   async getNodes(): Promise<NodeData[]> {
-    return dedup('getNodes', async () => {
+    return (await this.getNodeRoster()).nodes;
+  }
+
+  async getNodeRoster(): Promise<{ nodes: NodeData[]; source: 'live' | 'cache' | 'error' }> {
+    const fallback = () => {
+      const cached = offlineCache.getNodes();
+      return cached ? { nodes: cached.data, source: 'cache' as const } : { nodes: [], source: 'error' as const };
+    };
+    return dedup('getNodeRoster', async () => {
       try {
         const [result, orderedNodes] = await Promise.all([
           rpc2Client.call<undefined, Record<string, RPC2NodeData>>('common:getNodes'),
@@ -366,22 +378,17 @@ class ApiService {
           // expose it; its failure must not discard live authorized metadata.
           rpc2Client.call<undefined, unknown>('public:getNodesInformation', undefined, { timeout: 5_000 }).catch(() => undefined),
         ]);
-        if (!result) {
-          // Missing payload — fall back to the last good snapshot so
-          // the UI keeps showing nodes when the backend is briefly down.
-          const cached = offlineCache.getNodes();
-          return cached?.data ?? [];
-        }
+        if (!result || typeof result !== 'object') return fallback();
         const nodes = sortNodesByAdminOrder(
           normalizeNodeEntries(result).map(([uuid, client]) => adaptNodeData(uuid, client)),
           orderedNodes,
         );
+        if (Object.keys(result).length > 0 && nodes.length === 0) return fallback();
         offlineCache.setNodes(nodes);
-        return nodes;
+        return { nodes, source: 'live' as const };
       } catch (error) {
         console.error('RPC2 getNodes failed:', error);
-        const cached = offlineCache.getNodes();
-        return cached?.data ?? [];
+        return fallback();
       }
     });
   }
@@ -413,10 +420,10 @@ class ApiService {
   async getLoadHistory(
     uuid: string,
     hours: number = 24,
-    options?: LoadHistoryOptions & { throwOnError?: boolean; deduplicate?: boolean },
+    options?: LoadHistoryOptions & { throwOnError?: boolean; deduplicate?: boolean; strictRecords?: boolean },
   ): Promise<HistoryWindow<RPC2StatusRecord> | null> {
     const loadType = options?.loadType;
-    const dedupKey = `getLoadHistory:${uuid}:${hours}:${loadType ?? 'all'}:${options?.throwOnError ? 'throw' : 'null'}`;
+    const dedupKey = `getLoadHistory:${uuid}:${hours}:${loadType ?? 'all'}:${options?.throwOnError ? 'throw' : 'null'}:${options?.strictRecords ? 'strict' : 'normal'}`;
     const request = async () => {
       try {
         const params: {
@@ -445,6 +452,7 @@ class ApiService {
           return null;
         }
 
+        if (options?.strictRecords) validateLoadHistory(result.records, result.count);
         const rawRecords = normalizeLoadRecords(result.records, uuid);
         const records = loadType
           ? rawRecords.map(r => adaptFlatLoadRecord(r))
@@ -543,15 +551,16 @@ class ApiService {
 
       try {
         let result: Record<string, unknown> | undefined;
-        const cachedSupport = sessionStorage.getItem(PUBLIC_NS_CACHE_KEY);
+        let cachedSupport: string | null = null;
+        try { cachedSupport = sessionStorage.getItem(PUBLIC_NS_CACHE_KEY); } catch { /* Optional cache. */ }
 
         if (cachedSupport !== 'false') {
           try {
             result = await rpc2Client.call<undefined, Record<string, unknown>>('public:getPublicSettings');
-            sessionStorage.setItem(PUBLIC_NS_CACHE_KEY, 'true');
+            try { sessionStorage.setItem(PUBLIC_NS_CACHE_KEY, 'true'); } catch { /* Optional cache. */ }
           } catch (error) {
             if (isRpcMethodNotFound(error)) {
-              sessionStorage.setItem(PUBLIC_NS_CACHE_KEY, 'false');
+              try { sessionStorage.setItem(PUBLIC_NS_CACHE_KEY, 'false'); } catch { /* Optional cache. */ }
               result = await fetchCommon();
             } else {
               throw error;
@@ -630,6 +639,14 @@ export const apiService = new ApiService();
 export interface WsMessage {
   online: string[];
   data: Record<string, NodeStats>;
+  /** Missing for persisted cache replays, which must not be added to live history. */
+  sampledAt?: number;
+  sampledIds?: readonly string[];
+  /** True when a response cannot establish the age of all its online reports. */
+  unverifiable?: boolean;
+  /** Newest source sample in an advancing, fresh response; absent on replay. */
+  trendAt?: number;
+  nodeSamples?: ReadonlyMap<string, NodeSample>;
 }
 
 export class WebSocketService {
@@ -645,13 +662,28 @@ export class WebSocketService {
    *  backend. Used to decide whether an offline-cache replay is still
    *  useful (we don't want to overwrite live data with stale data). */
   private hasFreshSnapshot = false;
-  /** ms epoch of the most recent successful fetch, or 0 when we've only
-   *  ever served from the offline cache. Exposed for "stale data" UI. */
+  /** Time of the newest accepted wire or cached snapshot; 0 means none. */
   private lastUpdatedAt = 0;
+  private lastSampledIds = new Set<string>();
+  private lastSourceByNode = new Map<string, number>();
+  private lastFreshAtByNode = new Map<string, number>();
+  private nodeSamples = new Map<string, NodeSample>();
+  private unverifiable = false;
 
   /** Limit status polls to known visible nodes (merged into existing state). */
   setPollUuids(uuids: string[] | null) {
     this.pollUuids = uuids && uuids.length > 0 ? uuids : null;
+    if (this.pollUuids) {
+      const visible = new Set(this.pollUuids);
+      for (const uuid of this.lastSourceByNode.keys()) if (!visible.has(uuid)) {
+        this.lastSourceByNode.delete(uuid);
+        this.lastFreshAtByNode.delete(uuid);
+      }
+      for (const uuid of this.nodeData.keys()) if (!visible.has(uuid)) this.nodeData.delete(uuid);
+      for (const uuid of this.onlineNodes) if (!visible.has(uuid)) this.onlineNodes.delete(uuid);
+      for (const uuid of this.nodeSamples.keys()) if (!visible.has(uuid)) this.nodeSamples.delete(uuid);
+      for (const uuid of this.lastSampledIds) if (!visible.has(uuid)) this.lastSampledIds.delete(uuid);
+    }
   }
 
   connect() {
@@ -678,14 +710,15 @@ export class WebSocketService {
     const poll = new AbortController();
     this.pollInFlight = poll;
     try {
-      await this.fetchLatestStatus(poll.signal);
+      const clock = sampleServerClock();
+      await this.fetchLatestStatus(poll.signal, false, clock);
     } finally {
       if (this.pollInFlight === poll) this.pollInFlight = null;
     }
   }
 
   /** Fetch latest node status via RPC2 */
-  private async fetchLatestStatus(signal: AbortSignal, forceFull = false): Promise<void> {
+  private async fetchLatestStatus(signal: AbortSignal, forceFull = false, clock = Promise.resolve()): Promise<void> {
     const uuids = forceFull ? null : this.pollUuids;
     const failed = this.failedSubset;
     const sameFailedSubset = uuids && failed && new Set(uuids).size === failed.size
@@ -701,49 +734,77 @@ export class WebSocketService {
         params,
         { signal },
       );
-      if (signal.aborted || !result) {
-        return;
-      }
+      await clock;
+      if (signal.aborted || !result || typeof result !== 'object' || Array.isArray(result)) return;
+      const visible = this.pollUuids ? new Set(this.pollUuids) : null;
+      const received = Object.entries(result).filter(([uuid, status]) => (!visible || visible.has(uuid)) && typeof status?.online === 'boolean');
 
       if (params) {
-        if (Object.keys(result).length === 0) {
+        if (received.length === 0) {
           this.failedSubset = new Set(params.uuids);
           return this.fetchLatestStatus(signal, true);
         }
         this.failedSubset = null;
       }
 
-      let onlineList: string[];
-      const dataMap: Record<string, NodeStats> = params
-        ? Object.fromEntries(this.nodeData)
-        : {};
-
-      if (params) {
-        const onlineSet = new Set(this.onlineNodes);
-        for (const [uuid, status] of Object.entries(result)) {
-          if (status.online) onlineSet.add(uuid);
-          else onlineSet.delete(uuid);
-          dataMap[uuid] = adaptNodeStatus(status);
+      // No observed states is not evidence that registered nodes just went offline.
+      if (received.length === 0) return;
+      const onlineSet = new Set(this.onlineNodes);
+      const dataMap: Record<string, NodeStats> = Object.fromEntries(this.nodeData);
+      const receipt = statusClockNow();
+      const nodeSamples = new Map<string, NodeSample>();
+      const observedOnline: number[] = [];
+      const advanced: number[] = [];
+      let unverifiable = false;
+      for (const [uuid, status] of received) {
+        const oldReport = this.nodeData.get(uuid);
+        const parsed = Date.parse(normalizeRpcTimestamp(status.time) ?? '');
+        const sourceValid = Number.isFinite(parsed) && parsed > 0 && parsed <= receipt + 5_000;
+        const previous = this.lastSourceByNode.get(uuid);
+        if (!status.online) {
+          onlineSet.delete(uuid); // An explicit server-side status remains valid even when last telemetry is old.
+          nodeSamples.set(uuid, { at: receipt, online: false, fromCache: false });
+          const previousAt = Date.parse(oldReport?.updated_at ?? '');
+          if (sourceValid && (!Number.isFinite(previousAt) || parsed > previousAt)) {
+            dataMap[uuid] = retainTrafficCounters(adaptNodeStatus(status), oldReport);
+            this.lastSourceByNode.set(uuid, parsed);
+          }
+          continue;
         }
-        onlineList = Array.from(onlineSet);
-      } else {
-        onlineList = [];
-        for (const [uuid, status] of Object.entries(result)) {
-          if (status.online) onlineList.push(uuid);
-          dataMap[uuid] = adaptNodeStatus(status);
+        // A replay of the report preceding a confirmed disconnect cannot re-establish the link.
+        if (!sourceValid || (previous !== undefined && parsed <= previous && !this.onlineNodes.has(uuid))) {
+          unverifiable = true;
+          nodeSamples.set(uuid, { at: 0, online: true, fromCache: false, unverifiable: true });
+          continue;
         }
+        onlineSet.add(uuid);
+        const effective = Math.min(receipt, parsed);
+        if (previous === undefined || parsed > previous) {
+          this.lastSourceByNode.set(uuid, parsed);
+          this.lastFreshAtByNode.set(uuid, effective);
+          dataMap[uuid] = retainTrafficCounters(adaptNodeStatus(status), oldReport);
+          advanced.push(effective);
+        }
+        const sourceAt = this.lastFreshAtByNode.get(uuid) ?? effective;
+        observedOnline.push(sourceAt);
+        nodeSamples.set(uuid, { at: sourceAt, online: true, fromCache: false });
       }
-
-      this.onlineNodes = new Set(onlineList);
+      const onlineList = Array.from(onlineSet);
+      // A fleet total is as fresh as the oldest contributing online sample.
+      const sampledAt = observedOnline.length ? Math.min(...observedOnline) : unverifiable ? this.lastUpdatedAt : receipt;
+      const trendAt = !unverifiable && sampledAt > 0 && receipt - sampledAt < SAMPLE_FRESH_MS && advanced.length
+        ? Math.max(...advanced) : undefined;
+      this.onlineNodes = onlineSet;
       this.nodeData = new Map(Object.entries(dataMap));
       this.hasFreshSnapshot = true;
-      this.lastUpdatedAt = Date.now();
+      this.unverifiable = unverifiable;
+      this.lastSampledIds = new Set(received.map(([uuid]) => uuid));
+      this.lastUpdatedAt = sampledAt;
+      this.nodeSamples = nodeSamples;
 
-      offlineCache.setStatuses(onlineList, dataMap);
-
+      if (!unverifiable) offlineCache.setStatuses(onlineList.filter(uuid => Object.hasOwn(dataMap, uuid)), dataMap);
       this.listeners.forEach(listener => listener({
-        online: onlineList,
-        data: dataMap,
+        online: onlineList, data: dataMap, sampledAt, sampledIds: received.map(([uuid]) => uuid), unverifiable, trendAt, nodeSamples,
       }));
     } catch (error) {
       if (signal.aborted) return;
@@ -773,8 +834,10 @@ export class WebSocketService {
     const { online, data } = cached.data;
     this.onlineNodes = new Set(online);
     this.nodeData = new Map(Object.entries(data));
+    this.lastSampledIds = new Set(Object.keys(data));
     this.lastUpdatedAt = cached.capturedAt;
-    this.listeners.forEach(listener => listener({ online, data }));
+    this.nodeSamples = new Map(Object.keys(data).map(uuid => [uuid, { at: cached.capturedAt, online: this.onlineNodes.has(uuid), fromCache: true }]));
+    this.listeners.forEach(listener => listener({ online, data, nodeSamples: this.nodeSamples }));
   }
 
   send(data: string) {
@@ -795,6 +858,16 @@ export class WebSocketService {
     this.failedSubset = null;
   }
 
+  hasSampleFor(uuids: readonly string[]) {
+    return this.lastUpdatedAt > 0 && uuids.length > 0 && uuids.every(uuid => this.lastSampledIds.has(uuid));
+  }
+
+  getNodeSamples() { return this.nodeSamples; }
+
+  getSampledNodeIds() {
+    return this.lastSampledIds;
+  }
+
   getOnlineNodes(): string[] {
     return Array.from(this.onlineNodes);
   }
@@ -803,7 +876,7 @@ export class WebSocketService {
     return this.nodeData.get(uuid);
   }
 
-  /** ms epoch of the most recent successful fetch (0 if only cache served). */
+  /** Time of the newest accepted snapshot, including a cache replay. */
   getLastUpdatedAt(): number {
     return this.lastUpdatedAt;
   }
@@ -811,6 +884,10 @@ export class WebSocketService {
   /** True once at least one fresh snapshot has been delivered this session. */
   hasFreshData(): boolean {
     return this.hasFreshSnapshot;
+  }
+
+  hasUnverifiableReports(): boolean {
+    return this.unverifiable;
   }
 
   /** Expose ws property for WebSocketStatus component compatibility */

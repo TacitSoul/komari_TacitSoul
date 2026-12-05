@@ -1,6 +1,8 @@
-import { useState, useMemo, useRef, useEffect, useCallback, memo } from 'react';
+import { countNodeStatuses, formatReading, measuredTrafficUsed, presentWireRate, readCapacity, readMetric, readNodeTotal } from '@/lib/liveTelemetry';
+import { useState, useMemo, useRef, useEffect, useLayoutEffect, useCallback, memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { clearGlobeRoster, readGlobeRoster, rememberGlobeRoster, type RosterPosition } from '@/lib/globeRosterReturn';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowLeft, Cpu, HardDrive, MemoryStick, Network, BarChart3, ExternalLink, Server, Layers, Search, X, Activity, ListFilter, MapPin, Terminal, Clock, Gauge } from 'lucide-react';
@@ -10,7 +12,7 @@ import type { NodeWithStatus } from '@/services/api';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { FlagIcon } from './FlagIcon';
-import { cn, getRegionDisplayName, formatSpeed, formatSpeedCompact, formatBytes, formatUptime, getUsageStatus, calcTrafficUsage, formatTrafficType, getExpiryStatus, formatExpiry } from '@/lib/utils';
+import { cn, getRegionDisplayName, formatSpeed, formatSpeedCompact, formatBytes, formatUptime, getUsageStatus, formatTrafficType, getExpiryStatus, formatExpiry } from '@/lib/utils';
 import type { TrafficLimitType } from '@/lib/utils';
 import { useAppConfig } from '@/hooks/useAppConfig';
 import { useFleetNameColumn } from '@/hooks/useFleetNameColumn';
@@ -20,7 +22,7 @@ import { RemarkNote } from './RemarkNote';
 import { TagPill } from './TagPill';
 import { OfflineNodeState } from './OfflineNodeState';
 import { parseTagList } from '@/lib/parseTags';
-import { formatResourceUsage, resourceUsage } from '@/lib/resourceUsage';
+import { formatResourceUsage } from '@/lib/resourceUsage';
 import { OsLogo, resolveOsInfo } from '@/matrix/components/ui/OsLogo';
 import './fleet/fleet-panel.css';
 interface SidebarProps {
@@ -32,6 +34,9 @@ interface SidebarProps {
   className?: string;
   mobileSheet?: boolean;
 }
+
+const bytes = (value: number | null) => formatReading(value, formatBytes);
+const loadText = (value: number | null) => formatReading(value, n => n.toFixed(2));
 
 const statusColorMap: Record<'normal' | 'warning' | 'critical', string> = {
   normal: '',
@@ -91,12 +96,13 @@ function NodeRowContentInner({
   const { t } = useTranslation();
   const isOnline = node.status === 'online';
   const stats = isOnline ? node.stats : undefined;
-  const cpuUsage = stats?.cpu?.usage ?? 0;
-  const ramUsage = stats ? resourceUsage(stats.ram.used, stats.ram.total) : null;
-  const sidebarCpuLine = `${t('label.cpu')} ${cpuUsage.toFixed(0)}%`;
+  const cpuUsage = readMetric(stats, 'cpu');
+  const ram = readCapacity(stats, 'ram', node.mem_total);
+  const ramUsage = ram.percent;
+  const sidebarCpuLine = `${t('label.cpu')} ${formatResourceUsage(cpuUsage, 0)}`;
   const sidebarRamLine = `${t('label.ram')} ${formatResourceUsage(ramUsage, 0)}`;
   const sidebarNetLine = stats
-    ? `↑${formatSpeed(stats.network.up)} ↓${formatSpeed(stats.network.down)}`
+    ? `↑${presentWireRate(stats, 'up', formatSpeed)} ↓${presentWireRate(stats, 'down', formatSpeed)}`
     : '';
   const tagList = parseTagList(node.tags);
   const maxVisibleTags = 3;
@@ -105,7 +111,7 @@ function NodeRowContentInner({
 
   // System without the virtualisation type (kvm / lxc …): logo + short name, full OS string on hover.
   const osName = node.os ? resolveOsInfo(node.os).name.replace(/\s+(Linux|VE)$/i, '') : '';
-  const cpuTone = cpuUsage >= 80 ? 'is-critical' : cpuUsage >= 60 ? 'is-warning' : '';
+  const cpuTone = (cpuUsage ?? 0) >= 80 ? 'is-critical' : (cpuUsage ?? 0) >= 60 ? 'is-warning' : '';
   const ramTone = (ramUsage ?? 0) >= 85 ? 'is-critical' : (ramUsage ?? 0) >= 70 ? 'is-warning' : '';
 
   return (
@@ -114,11 +120,11 @@ function NodeRowContentInner({
       onClick={() => onSelectNode(node.uuid)}
       aria-current={isSelected ? 'true' : undefined}
       data-node-uuid={node.uuid}
-      className={cn('fleet-row', isSelected && 'is-selected', !isOnline && 'is-offline')}
+      className={cn('fleet-row', isSelected && 'is-selected', node.liveState === 'offline' && 'is-offline')}
     >
       {/* line 1: status · flag · name · group / tags · (right) system */}
       <span className="fleet-row-head">
-        <span className={cn('fleet-row-status', isOnline ? 'is-online' : 'is-offline')} aria-hidden />
+        <span className={cn('fleet-row-status', node.liveState === 'online' ? 'is-online' : node.liveState === 'offline' ? 'is-offline' : 'bg-muted-foreground')} aria-hidden />
         {node.region && <FlagIcon region={node.region} size={16} className="fleet-row-flag" />}
         <span className="fleet-row-name node-name" title={node.name}>{node.name}</span>
         {(node.group || visibleTags.length > 0 || node.hidden) && (
@@ -155,13 +161,13 @@ function NodeRowContentInner({
           <FleetGauge label={t('label.ram')} value={ramUsage} tone={ramTone} title={sidebarRamLine} />
           <span className="fleet-rate" title={sidebarNetLine}>
             <span className="fleet-rate-arrow is-up" aria-label="↑">↑</span>
-            <span className="fleet-rate-value">{formatSpeedCompact(stats.network.up)}</span>
+            <span className="fleet-rate-value">{presentWireRate(stats, 'up', formatSpeedCompact)}</span>
             <span className="fleet-rate-arrow is-down" aria-label="↓">↓</span>
-            <span className="fleet-rate-value">{formatSpeedCompact(stats.network.down)}</span>
+            <span className="fleet-rate-value">{presentWireRate(stats, 'down', formatSpeedCompact)}</span>
           </span>
         </span>
-      ) : (
-        <span className="fleet-row-offline">{t('status.offline')}</span>
+      ) : node.liveState !== 'stale' && (
+        <span className={node.liveState === 'offline' ? 'fleet-row-offline' : 'text-xs text-muted-foreground'}>{t(node.liveState === 'offline' ? 'status.offline' : 'telemetry.awaiting')}</span>
       )}
     </button>
   );
@@ -175,7 +181,7 @@ const NodeRowContent = memo(NodeRowContentInner, (prev, next) => {
   const b = next.node;
   if (a === b) return true;
   if (a.uuid !== b.uuid) return false;
-  if (a.status !== b.status) return false;
+  if (a.status !== b.status || a.liveState !== b.liveState) return false;
   // Static-ish fields that are still cheap to compare and DO change occasionally.
   if (a.name !== b.name) return false;
   if (a.group !== b.group) return false;
@@ -190,7 +196,8 @@ const NodeRowContent = memo(NodeRowContentInner, (prev, next) => {
   const sb = b.stats;
   if (sa === sb) return true;
   if (!sa || !sb) return false;
-  if (sa.cpu.usage !== sb.cpu.usage) return false;
+  if (sa.liveMetricFields !== sb.liveMetricFields || sa.liveRateFields?.up !== sb.liveRateFields?.up || sa.liveRateFields?.down !== sb.liveRateFields?.down) return false;
+  if (sa.cpu.usage !== sb.cpu.usage || a.mem_total !== b.mem_total) return false;
   if (sa.ram.used !== sb.ram.used) return false;
   if (sa.ram.total !== sb.ram.total) return false;
   if (sa.network.up !== sb.network.up) return false;
@@ -204,15 +211,27 @@ function NodeListView({
   selectedNodeId,
   onSelectNode,
   mobileSheet,
+  searchQuery,
+  setSearchQuery,
+  position,
+  onRestorePosition,
 }: {
   nodes: NodeWithStatus[];
   loading?: boolean;
   selectedNodeId: string | null;
-  onSelectNode: (uuid: string) => void;
+  onSelectNode: (uuid: string, top: number) => void;
   mobileSheet?: boolean;
+  searchQuery: string;
+  setSearchQuery: (value: string) => void;
+  position: RosterPosition | null;
+  onRestorePosition: () => void;
 }) {
   const { t } = useTranslation();
-  const [searchQuery, setSearchQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  const clearSearch = () => {
+    setSearchQuery('');
+    searchRef.current?.focus({ preventScroll: true });
+  };
   const [sortByActive, _setSortByActive] = useState(() => {
     // Old releases enabled activity sorting by default. Do not carry that
     // implicit preference into the new backend-ordered default.
@@ -317,9 +336,12 @@ function NodeListView({
     );
   }, [nodes, searchQuery, stableOrder, effectiveSortByActive]);
 
-  const onlineCount = nodes.filter(n => n.status === 'online').length;
+  const { online, unknown } = countNodeStatuses(nodes);
 
   const parentRef = useRef<HTMLDivElement>(null);
+  const selectRow = useCallback((uuid: string) => {
+    onSelectNode(uuid, parentRef.current?.scrollTop ?? 0);
+  }, [onSelectNode]);
   useFleetNameColumn(parentRef, nodes);
   const [showMoreIndicator, setShowMoreIndicator] = useState(false);
 
@@ -327,9 +349,32 @@ function NodeListView({
     count: useVirtual ? sortedAndFiltered.length : 0,
     getScrollElement: () => parentRef.current,
     estimateSize: () => 76,
+    initialOffset: position?.top ?? 0,
     overscan: 8,
     enabled: useVirtual,
   });
+
+  useLayoutEffect(() => {
+    const list = parentRef.current;
+    if (!position || !list?.getClientRects().length) return;
+    list.scrollTop = position.top;
+    let frame = 0;
+    let remaining = 8;
+    const restoreFocus = () => {
+      const row = list.querySelector<HTMLButtonElement>(`button[data-node-uuid="${CSS.escape(position.uuid)}"]`);
+      if (!row && useVirtual && remaining-- > 0) {
+        frame = requestAnimationFrame(restoreFocus);
+        return;
+      }
+      // Do not steal focus if the user moved elsewhere during the transition.
+      if (document.activeElement === document.body || list.contains(document.activeElement)) {
+        (row ?? searchRef.current)?.focus({ preventScroll: true });
+      }
+      onRestorePosition();
+    };
+    frame = requestAnimationFrame(restoreFocus);
+    return () => cancelAnimationFrame(frame);
+  }, [position, onRestorePosition, useVirtual]);
 
   const checkScroll = () => {
     if (parentRef.current) {
@@ -368,29 +413,13 @@ function NodeListView({
 
   return (
     <div className="flex flex-col h-full relative">
-      {/* Header */}
+      {/* One utility row; the node rows, not their container, carry the status. */}
       <div className="fleet-panel-head">
-        <div className="fleet-panel-title">
-          <span className="fleet-panel-title-text">{t('fleet.status')}</span>
-          <span className="fleet-panel-count">
-            <span className="fleet-panel-count-online" title={t('status.online')}>
-              <span className="fleet-panel-dot is-online" aria-hidden />
-              {onlineCount}
-            </span>
-            <span className="fleet-panel-count-sep" aria-hidden>/</span>
-            <span className="fleet-panel-count-total" title={t('status.all')}>{nodes.length}</span>
-            {nodes.length - onlineCount > 0 && (
-              <span className="fleet-panel-count-offline" title={t('status.offline')}>
-                <span className="fleet-panel-dot is-offline" aria-hidden />
-                {nodes.length - onlineCount}
-              </span>
-            )}
-          </span>
-        </div>
         <div className="fleet-panel-filter-row">
           <div className="fleet-panel-search">
             <Search className="fleet-panel-search-icon" aria-hidden />
             <input
+              ref={searchRef}
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
@@ -398,19 +427,20 @@ function NodeListView({
               aria-label={t('placeholder.filterNodes')}
             />
             {searchQuery && (
-              <button type="button" className="fleet-panel-icon-btn" onClick={() => setSearchQuery('')} aria-label={t('action.clear')}>
+              <button type="button" className="fleet-panel-icon-btn fleet-panel-clear-btn" onClick={clearSearch} aria-label={t('filter.clearSearch')}>
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
-            {!mobileSheet && sortControl}
           </div>
-          {mobileSheet && sortControl}
+          {sortControl}
+          {(!mobileSheet || searchQuery) && (
+            <span className="fleet-panel-inline-status" role={searchQuery ? 'status' : undefined}>
+              {searchQuery ? `${sortedAndFiltered.length}/${nodes.length} ${t('filter.matched')}`
+                : !nodes.length ? null : unknown === nodes.length ? <span aria-label={t('telemetry.unknownCount', { count: unknown })}>—</span>
+                  : `${online}/${nodes.length} ${t('status.online')}`}
+            </span>
+          )}
         </div>
-        {searchQuery && (
-          <div className="fleet-panel-matched">
-            {sortedAndFiltered.length} / {nodes.length} {t('filter.matched')}
-          </div>
-        )}
       </div>
 
       {/* Node list */}
@@ -439,6 +469,11 @@ function NodeListView({
               </div>
             ))}
           </div>
+        ) : sortedAndFiltered.length === 0 ? (
+          <div className="fleet-panel-empty">
+            <p>{t(searchQuery ? 'filter.noMatchingNodes' : 'cluster.noNodes')}</p>
+            {searchQuery && <button type="button" onClick={clearSearch}>{t('filter.clearSearch')}</button>}
+          </div>
         ) : useVirtual ? (
           /* ── Virtualized mode (200+ nodes): fixed height rows ── */
           <div
@@ -459,7 +494,7 @@ function NodeListView({
                   <NodeRowContent
                     node={node}
                     isSelected={selectedNodeId === node.uuid}
-                    onSelectNode={onSelectNode}
+                    onSelectNode={selectRow}
                   />
                 </div>
               );
@@ -473,7 +508,7 @@ function NodeListView({
                 key={node.uuid}
                 node={node}
                 isSelected={selectedNodeId === node.uuid}
-                onSelectNode={onSelectNode}
+                onSelectNode={selectRow}
               />
             ))}
           </div>
@@ -552,27 +587,40 @@ function NodeDetailView({
   node,
   onBack,
   onViewCharts,
+  onOpenPage,
 }: {
   node: NodeWithStatus;
   onBack: () => void;
   onViewCharts: (uuid: string, name: string) => void;
+  onOpenPage: (uuid: string) => void;
 }) {
-  const navigate = useNavigate();
   const { t } = useTranslation();
   const isOnline = node.status === 'online';
   const stats = isOnline ? node.stats : undefined;
   const { isLoggedIn } = useAppConfig();
 
-  const cpuUsage = stats?.cpu?.usage ?? 0;
-  const ramUsage = stats ? resourceUsage(stats.ram.used, stats.ram.total) : null;
-  const diskUsage = stats ? resourceUsage(stats.disk.used, stats.disk.total) : null;
-  const swapUsage = stats ? resourceUsage(stats.swap.used, stats.swap.total) : null;
+  const cpuUsage = readMetric(stats, 'cpu');
+  const ram = readCapacity(stats, 'ram', node.mem_total);
+  const ramUsage = ram.percent;
+  const disk = readCapacity(stats, 'disk', node.disk_total);
+  const swap = readCapacity(stats, 'swap', node.swap_total);
+  const diskUsage = disk.percent;
+  const swapUsage = swap.percent;
+  const load1 = readMetric(stats, 'load1');
+  const load5 = readMetric(stats, 'load5');
+  const load15 = readMetric(stats, 'load15');
+  const uptime = readMetric(stats, 'uptime');
+  const processes = readMetric(stats, 'process');
+  const up = readNodeTotal(node, 'up');
+  const down = readNodeTotal(node, 'down');
+  const quotaUsed = measuredTrafficUsed(up, down, node.traffic_limit_type, 'max');
+  const quotaPercent = quotaUsed !== null && node.traffic_limit ? Math.min((quotaUsed / node.traffic_limit) * 100, 100) : null;
 
-  const cpuStatus = getUsageStatus(cpuUsage, { warning: 60, critical: 80 });
+  const cpuStatus = getUsageStatus(cpuUsage ?? 0, { warning: 60, critical: 80 });
   const ramStatus = getUsageStatus(ramUsage ?? 0, { warning: 70, critical: 85 });
   const diskStatus = getUsageStatus(diskUsage ?? 0, { warning: 75, critical: 90 });
   const cores = node.cpu_cores || 1;
-  const loadRatio = stats ? stats.load.load1 / cores : 0;
+  const loadRatio = (load1 ?? 0) / cores;
   const loadStatusTone =
     loadRatio >= 1.5 ? 'text-destructive' : loadRatio >= 1 ? 'text-warning' : 'text-foreground';
   return (
@@ -583,40 +631,42 @@ function NodeDetailView({
           <TooltipTrigger asChild>
             <button
               onClick={onBack}
-              className="p-1 rounded hover:bg-muted/50 transition-colors cursor-pointer"
-              aria-label="Back to fleet"
+              className="inline-grid min-h-[44px] min-w-[44px] lg:min-h-7 lg:min-w-7 place-items-center rounded hover:bg-muted/50 transition-colors cursor-pointer"
+              aria-label={t('action.backToNodes')}
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
             </button>
           </TooltipTrigger>
           <TooltipContent side="bottom" className="text-xs font-mono">
-            Back to fleet · Esc
+            {t('action.backToNodes')} · Esc
           </TooltipContent>
         </Tooltip>
         <div className="flex-1 min-w-0 flex flex-col gap-1">
           <div className="node-name text-base truncate">{node.name}</div>
-          <div className="flex items-center gap-1.5">
-            <span className={cn(
-              'w-1.5 h-1.5 rounded-full shrink-0',
-              isOnline ? 'bg-success motion-safe:animate-pulse' : 'bg-destructive'
-            )} />
-            {isOnline && stats?.updated_at ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="text-xs font-mono text-muted-foreground cursor-default">
-                    {t('status.online')}
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" className="text-xs font-mono">
-                  {t('label.lastReport')}: {new Date(stats.updated_at).toLocaleString()}
-                </TooltipContent>
-              </Tooltip>
-            ) : (
-              <span className="text-xs font-mono text-muted-foreground">
-                {isOnline ? t('status.online') : t('status.offline')}
-              </span>
-            )}
-          </div>
+          {node.liveState !== 'stale' && (
+            <div className="flex items-center gap-1.5">
+              <span className={cn(
+                'w-1.5 h-1.5 rounded-full shrink-0',
+                node.liveState === 'online' ? 'bg-success motion-safe:animate-pulse' : node.liveState === 'offline' ? 'bg-destructive' : 'bg-muted-foreground'
+              )} />
+              {isOnline && stats?.updated_at ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="text-xs font-mono text-muted-foreground cursor-default">
+                      {t('status.online')}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" className="text-xs font-mono">
+                    {t('label.lastReport')}: {new Date(stats.updated_at).toLocaleString()}
+                  </TooltipContent>
+                </Tooltip>
+              ) : (
+                <span className="text-xs font-mono text-muted-foreground">
+                  {t(node.liveState === 'online' ? 'status.online' : node.liveState === 'offline' ? 'status.offline' : 'telemetry.awaiting')}
+                </span>
+              )}
+            </div>
+          )}
           {/* Chips row: group + expiry */}
           {(node.group || (isLoggedIn && node.price !== -1 && getExpiryStatus(node.expired_at))) && (
             <div className="flex items-center flex-wrap gap-1">
@@ -689,14 +739,14 @@ function NodeDetailView({
       <div className="flex-1 overflow-y-auto relative min-h-0">
         <div className="p-3 pb-3 space-y-4">
         <NodeSystemInfo node={node} />
-        {!isOnline ? (
+        {node.liveState === 'offline' ? (
           <OfflineNodeState
             node={node}
             lastStats={node.lastStats}
             lastSeenAt={node.lastSeenAt}
             variant="sidebar"
           />
-        ) : stats ? (
+        ) : (
           <>
             {/* Telemetry sections — flat inside sidebar-fleet-panel (no nested instrument chrome) */}
             <div className="sidebar-detail-telemetry">
@@ -712,7 +762,7 @@ function NodeDetailView({
                       'text-destructive': cpuStatus === 'critical',
                       'text-warning': cpuStatus === 'warning',
                     })}>
-                      {cpuUsage.toFixed(1)}%
+                      {formatResourceUsage(cpuUsage, 1)}
                     </span>
                   </div>
                   <Progress value={cpuUsage} className="h-1.5" indicatorClassName={statusColorMap[cpuStatus]} />
@@ -724,7 +774,7 @@ function NodeDetailView({
                       <span className="stat-chip stat-chip--ram"><MemoryStick className="h-3 w-3" /></span>
                       <span className="type-hud-label shrink-0">{t('label.ram')}</span>
                       <span className="truncate text-xxs text-muted-foreground font-metric tabular-nums">
-                        {formatBytes(stats.ram.used)}/{formatBytes(stats.ram.total)}
+                        {bytes(ram.used)}/{bytes(ram.total)}
                       </span>
                     </div>
                     <span className={cn('type-metric-md shrink-0', {
@@ -734,22 +784,22 @@ function NodeDetailView({
                       {formatResourceUsage(ramUsage, 1)}
                     </span>
                   </div>
-                  <Progress value={ramUsage ?? 0} className="h-1.5" indicatorClassName={statusColorMap[ramStatus]} />
+                  <Progress value={ramUsage} className="h-1.5" indicatorClassName={statusColorMap[ramStatus]} />
                 </div>
 
-                {stats.swap.total > 0 && (
+                {(swap.total ?? 0) > 0 && (
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-1.5">
                         <span className="stat-chip stat-chip--ram"><Layers className="h-3 w-3" /></span>
                         <span className="type-hud-label shrink-0">{t('label.swap')}</span>
                         <span className="truncate text-xxs text-muted-foreground font-metric tabular-nums">
-                          {formatBytes(stats.swap.used)}/{formatBytes(stats.swap.total)}
+                          {bytes(swap.used)}/{bytes(swap.total)}
                         </span>
                       </div>
                       <span className="type-metric-md shrink-0">{formatResourceUsage(swapUsage, 1)}</span>
                     </div>
-                    <Progress value={swapUsage ?? 0} className="h-1.5" />
+                    <Progress value={swapUsage} className="h-1.5" />
                   </div>
                 )}
 
@@ -759,7 +809,7 @@ function NodeDetailView({
                       <span className="stat-chip stat-chip--disk"><HardDrive className="h-3 w-3" /></span>
                       <span className="type-hud-label shrink-0">{t('label.disk')}</span>
                       <span className="truncate text-xxs text-muted-foreground font-metric tabular-nums">
-                        {formatBytes(stats.disk.used)}/{formatBytes(stats.disk.total)}
+                        {bytes(disk.used)}/{bytes(disk.total)}
                       </span>
                     </div>
                     <span className={cn('type-metric-md shrink-0', {
@@ -769,7 +819,7 @@ function NodeDetailView({
                       {formatResourceUsage(diskUsage, 1)}
                     </span>
                   </div>
-                  <Progress value={diskUsage ?? 0} className="h-1.5" indicatorClassName={statusColorMap[diskStatus]} />
+                  <Progress value={diskUsage} className="h-1.5" indicatorClassName={statusColorMap[diskStatus]} />
                 </div>
               </div>
 
@@ -780,20 +830,20 @@ function NodeDetailView({
                   <span className="type-hud-label">{t('label.load')}</span>
                 </div>
                 <div className={cn('type-metric-hero tabular-nums', loadStatusTone)}>
-                  {stats.load.load1.toFixed(2)}
+                  {loadText(load1)}
                 </div>
                 <div className="grid grid-cols-3 gap-1 pt-1.5 border-t border-border/15">
                   <div>
                     <div className="type-hud-label-sm">{t('label.load1m')}</div>
-                    <div className="type-metric-md tabular-nums">{stats.load.load1.toFixed(2)}</div>
+                    <div className="type-metric-md tabular-nums">{loadText(load1)}</div>
                   </div>
                   <div>
                     <div className="type-hud-label-sm">{t('label.load5m')}</div>
-                    <div className="type-metric-md tabular-nums text-foreground/85">{stats.load.load5.toFixed(2)}</div>
+                    <div className="type-metric-md tabular-nums text-foreground/85">{loadText(load5)}</div>
                   </div>
                   <div>
                     <div className="type-hud-label-sm">{t('label.load15m')}</div>
-                    <div className="type-metric-md tabular-nums text-foreground/65">{stats.load.load15.toFixed(2)}</div>
+                    <div className="type-metric-md tabular-nums text-foreground/65">{loadText(load15)}</div>
                   </div>
                 </div>
               </div>
@@ -809,28 +859,28 @@ function NodeDetailView({
                     <div className="flex min-w-0 items-baseline gap-2">
                       <span className="type-hud-label-sm shrink-0">{t('label.totalUp')}</span>
                       <span className="type-metric-md">
-                        {stats.network.totalUp ? formatBytes(stats.network.totalUp) : t('label.na')}
+                        {bytes(up)}
                       </span>
                     </div>
-                    <span className="type-metric-md shrink-0 text-chart-7">{formatSpeed(stats.network.up)}</span>
+                    <span className="type-metric-md shrink-0 text-chart-7">{presentWireRate(stats, 'up', formatSpeed)}</span>
                   </div>
                   <div className="flex items-baseline justify-between gap-3 tabular-nums">
                     <div className="flex min-w-0 items-baseline gap-2">
                       <span className="type-hud-label-sm shrink-0">{t('label.totalDown')}</span>
                       <span className="type-metric-md">
-                        {stats.network.totalDown ? formatBytes(stats.network.totalDown) : t('label.na')}
+                        {bytes(down)}
                       </span>
                     </div>
-                    <span className="type-metric-md shrink-0 text-chart-8">{formatSpeed(stats.network.down)}</span>
+                    <span className="type-metric-md shrink-0 text-chart-8">{presentWireRate(stats, 'down', formatSpeed)}</span>
                   </div>
                 </div>
                 {isLoggedIn && (
                   <div className="flex items-center gap-2 pt-1.5 border-t border-border/15">
                     <span className="type-hud-label-sm">{t('label.tcp')}</span>
-                    <span className="text-xxs font-metric font-bold tabular-nums text-chart-5">{stats.connections.tcp}</span>
+                    <span className="text-xxs font-metric font-bold tabular-nums text-chart-5">{readMetric(stats, 'tcp') ?? '—'}</span>
                     <span className="text-xxs text-muted-foreground/20">|</span>
                     <span className="type-hud-label-sm">{t('label.udp')}</span>
-                    <span className="text-xxs font-metric font-bold tabular-nums text-chart-6">{stats.connections.udp}</span>
+                    <span className="text-xxs font-metric font-bold tabular-nums text-chart-6">{readMetric(stats, 'udp') ?? '—'}</span>
                   </div>
                 )}
               </div>
@@ -842,12 +892,12 @@ function NodeDetailView({
                     <span className="stat-chip stat-chip--uptime"><Clock className="h-3 w-3" /></span>
                     <span className="type-hud-label">{t('label.uptime')}</span>
                   </div>
-                  <span className="type-metric-md tabular-nums shrink-0">{formatUptime(stats.uptime)}</span>
+                  <span className="type-metric-md tabular-nums shrink-0">{formatReading(uptime, n => formatUptime(n))}</span>
                 </div>
-                {isLoggedIn && stats.process > 0 && (
+                {isLoggedIn && processes !== null && (
                   <div className="flex items-baseline justify-between gap-3 pt-1.5 mt-1.5 border-t border-border/15 tabular-nums">
                     <span className="type-hud-label-sm">{t('label.proc')}</span>
-                    <span className="type-metric-md">{stats.process}</span>
+                    <span className="type-metric-md">{processes}</span>
                   </div>
                 )}
               </div>
@@ -864,24 +914,17 @@ function NodeDetailView({
                   <div className="flex items-baseline justify-between gap-2 tabular-nums">
                     <span className={cn(
                       'type-metric-md',
-                      (() => {
-                        const used = calcTrafficUsage(stats.network.totalUp, stats.network.totalDown, node.traffic_limit_type as TrafficLimitType);
-                        const pct = (used / node.traffic_limit!) * 100;
-                        return pct >= 90 ? 'text-destructive' : pct >= 70 ? 'text-warning' : '';
-                      })()
+                      (quotaPercent ?? 0) >= 90 ? 'text-destructive' : (quotaPercent ?? 0) >= 70 ? 'text-warning' : ''
                     )}>
-                      {formatBytes(calcTrafficUsage(stats.network.totalUp, stats.network.totalDown, node.traffic_limit_type as TrafficLimitType))}
+                      {bytes(quotaUsed)}
                       <span className="text-muted-foreground/60 mx-0.5">/</span>
                       {formatBytes(node.traffic_limit)}
                     </span>
                   </div>
                   <Progress
-                    value={Math.min((calcTrafficUsage(stats.network.totalUp, stats.network.totalDown, node.traffic_limit_type as TrafficLimitType) / node.traffic_limit) * 100, 100)}
+                    value={quotaPercent}
                     className="h-1.5"
-                    indicatorClassName={(() => {
-                      const pct = (calcTrafficUsage(stats.network.totalUp, stats.network.totalDown, node.traffic_limit_type as TrafficLimitType) / node.traffic_limit) * 100;
-                      return pct >= 90 ? 'bg-destructive' : pct >= 70 ? 'bg-warning' : '';
-                    })()}
+                    indicatorClassName={(quotaPercent ?? 0) >= 90 ? 'bg-destructive' : (quotaPercent ?? 0) >= 70 ? 'bg-warning' : ''}
                   />
                 </div>
               )}
@@ -894,7 +937,7 @@ function NodeDetailView({
               )}
             </div>
           </>
-        ) : null}
+        )}
         </div>
       </div>
 
@@ -913,7 +956,7 @@ function NodeDetailView({
           variant="outline"
           size="sm"
           className="flex-1 text-xs font-mono border-primary/30 bg-card/40 backdrop-blur-sm hover:bg-primary/15 hover:text-primary"
-          onClick={() => navigate(`/node/${node.uuid}`)}
+          onClick={() => onOpenPage(node.uuid)}
         >
           <ExternalLink className="h-3 w-3 mr-1.5" />
           {t('action.detail')}
@@ -924,8 +967,23 @@ function NodeDetailView({
 }
 
 export function Sidebar({ nodes, loading, selectedNodeId, onSelectNode, onViewCharts, className, mobileSheet }: SidebarProps) {
+  const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
+  const navigate = useNavigate();
+  const { key: homeKey } = useLocation();
+  const mobile = !!mobileSheet;
   const [view, setView] = useState<'list' | 'detail'>('list');
+  const [searchQuery, setSearchQuery] = useState(() => readGlobeRoster(homeKey, mobile)?.query ?? '');
+  const [position, setPosition] = useState<RosterPosition | null>(() => readGlobeRoster(homeKey, mobile)?.position ?? null);
+  const clearPosition = useCallback(() => {
+    clearGlobeRoster(homeKey, mobile);
+    setPosition(null);
+  }, [homeKey, mobile]);
+
+  const handleOpenPage = (uuid: string) => {
+    rememberGlobeRoster({ homeKey, detailUuid: uuid, mobile, query: searchQuery, position: position ?? { uuid, top: 0 } });
+    navigate(`/node/${uuid}`, { state: { globeRosterHome: homeKey } });
+  };
 
   const selectedNode = useMemo(
     () => nodes.find((n: NodeWithStatus) => n.uuid === selectedNodeId) ?? null,
@@ -941,7 +999,8 @@ export function Sidebar({ nodes, loading, selectedNodeId, onSelectNode, onViewCh
     }
   }, [selectedNodeId, selectedNode]);
 
-  const handleSelectNode = useCallback((uuid: string) => {
+  const handleSelectNode = useCallback((uuid: string, top: number) => {
+    setPosition({ uuid, top });
     onSelectNode(uuid);
     setView('detail');
   }, [onSelectNode]);
@@ -952,18 +1011,15 @@ export function Sidebar({ nodes, loading, selectedNodeId, onSelectNode, onViewCh
   }, [onSelectNode]);
 
   return (
-    <div className={cn(
-      // backdrop-blur-md (≈12px) instead of -xl (≈24px): the blur on the
-      // sidebar wrapper is a per-frame composite cost that scales with the
-      // sidebar's pixel area and the radius. Above the GlobeView (which
-      // repaints every frame) the wrapper alone was ~3-5ms/frame on
-      // mid-range laptops. 12px is visually indistinguishable here because
-      // we already have bg-card/80 doing most of the contrast work.
-      'flex flex-col h-full bg-card/80 backdrop-blur-md border border-border/50 rounded-lg overflow-hidden',
-      'sidebar-fleet-panel fleet-panel hud-corners',
+    <div role={mobileSheet ? undefined : 'region'} aria-label={mobileSheet ? undefined : t('fleet.roster')}
+      data-fleet-view={view} className={cn(
+      'fleet-panel flex flex-col h-full min-h-0 overflow-hidden',
+      !mobileSheet && view === 'detail'
+        ? 'sidebar-fleet-panel bg-card/80 backdrop-blur-md border border-border/50 rounded-lg hud-corners'
+        : 'fleet-flat-roster',
       className
     )}>
-      <span className="corner-bottom" />
+      {!mobileSheet && view === 'detail' && <span className="corner-bottom" />}
       <AnimatePresence mode="wait" initial={false}>
         {view === 'list' ? (
           <motion.div
@@ -980,6 +1036,10 @@ export function Sidebar({ nodes, loading, selectedNodeId, onSelectNode, onViewCh
               selectedNodeId={selectedNodeId}
               onSelectNode={handleSelectNode}
               mobileSheet={mobileSheet}
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              position={position}
+              onRestorePosition={clearPosition}
             />
           </motion.div>
         ) : (
@@ -996,11 +1056,12 @@ export function Sidebar({ nodes, loading, selectedNodeId, onSelectNode, onViewCh
                 node={selectedNode}
                 onBack={handleBack}
                 onViewCharts={onViewCharts}
+                onOpenPage={handleOpenPage}
               />
             ) : (
               <div className="flex items-center justify-center h-full text-xs font-mono text-muted-foreground">
-                <button onClick={handleBack} className="hover:text-primary cursor-pointer">
-                  <ArrowLeft className="h-4 w-4" />
+                <button type="button" onClick={handleBack} className="min-h-[44px] min-w-[44px] inline-grid place-items-center hover:text-primary cursor-pointer" aria-label={t('action.backToNodes')}>
+                  <ArrowLeft className="h-4 w-4" aria-hidden />
                 </button>
               </div>
             )}

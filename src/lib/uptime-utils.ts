@@ -4,6 +4,8 @@ export type SlotStatus = 'online' | 'offline' | 'partial' | 'unknown';
 export interface UptimeSlot {
   /** Slot start timestamp (ms) */
   start: number;
+  /** Stable alignment key when the first slot is clipped to the actual query window. */
+  bucketStart?: number;
   /** Slot end timestamp (ms) */
   end: number;
   status: SlotStatus;
@@ -24,6 +26,9 @@ export interface UptimeResult {
   totalSlots: number;
   offlineMs: number;
   lastIncident: number | null;
+  /** Time with no usable historical sample and therefore no verdict. */
+  unknownMs: number;
+  observedMs: number;
 }
 
 export interface UptimeMeasurement {
@@ -52,7 +57,7 @@ export function observableStart(createdAt: string | undefined, retentionHours: n
   return Math.max(Number.isFinite(created) ? created : -Infinity, now - retentionHours * 3600_000);
 }
 
-/** Align the grid inside the requested history window, clipping the current slot to now. */
+/** CPU history establishes reporting coverage, not an independent record of outages. */
 export function computeUptime(
   records: LoadRecord[],
   rangeHours: number,
@@ -61,71 +66,62 @@ export function computeUptime(
 ): UptimeResult {
   const rangeMs = rangeHours * 3600_000;
   const slotMs = slotHoursForRange(rangeHours) * 3600_000;
-  const rangeEnd = Math.ceil(now / slotMs) * slotMs;
-  const rangeStart = rangeEnd - rangeMs;
-  const slotCount = Math.ceil(rangeMs / slotMs);
-  const times = [...new Set(records.map(r => Date.parse(r.time)))]
-    .filter(t => Number.isFinite(t) && t <= now)
-    .sort((a, b) => a - b);
+  const rangeStart = now - rangeMs;
+  const anchor = Math.floor(rangeStart / slotMs) * slotMs;
+  const slotCount = Math.ceil((now - anchor) / slotMs);
+  const times = [...new Set(records.map(r => Date.parse(r.time)))].filter(t => Number.isFinite(t) && t <= now).sort((a, b) => a - b);
   const gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
-  const middle = Math.floor(gaps.length / 2);
-  const fallback = rangeHours <= 24 ? 300_000 : rangeHours <= 168 ? 3600_000 : 86400_000;
-  const interval = gaps.length === 0 ? fallback : gaps.length % 2
-    ? gaps[middle] : (gaps[middle - 1] + gaps[middle]) / 2;
+  const median = Math.floor(gaps.length / 2);
+  const nominal = rangeHours <= 24 ? 300_000 : rangeHours <= 168 ? 3600_000 : 86400_000;
+  // Sparse data must not infer a sampling interval longer than the historical tier.
+  const interval = gaps.length === 0 ? nominal : Math.min(nominal, gaps.length % 2
+    ? gaps[median] : (gaps[median - 1] + gaps[median]) / 2);
   const coverage = times.map((start, i) => {
     const next = times[i + 1];
-    // Small bucket jitter is not an outage; a real gap only gets one bucket of coverage.
     return { start, end: next !== undefined && next - start <= interval * 1.5 ? next : start + interval };
   });
   const newest = times.at(-1);
-  const tailStart = newest === undefined ? Infinity : newest + interval;
-  const tailEnd = newest === undefined ? Infinity : newest + interval * 1.5;
+  const latestCovered = newest === undefined ? -Infinity : newest + interval;
+  // Let a trailing bucket close before asking it for evidence. Older gaps stay unknown.
+  const observedUntil = now > latestCovered && now - latestCovered <= interval / 2 ? latestCovered : now;
   const slots: UptimeSlot[] = [];
-  let onlineMs = 0;
-  let offlineMs = 0;
+  let observedMs = 0;
+  let unknownMs = 0;
   let onlineSlots = 0;
-  let offlineSlots = 0;
-  let lastIncident: number | null = null;
   let cursor = 0;
   for (let i = 0; i < slotCount; i++) {
-    const start = rangeStart + i * slotMs;
-    const end = Math.min(start + slotMs, now);
-    const observedStart = Math.min(end, Math.max(start, observedFrom));
-    const unknownMs = Math.max(0, Math.min(end, tailEnd) - Math.max(observedStart, tailStart));
-    let coveredMs = 0;
-    let coveredUntil = observedStart;
-    while (cursor < coverage.length && coverage[cursor].end <= observedStart) cursor++;
-    for (let j = cursor; j < coverage.length && coverage[j].start < end; j++) {
-      const from = Math.max(observedStart, coverage[j].start, coveredUntil);
-      const to = Math.min(end, coverage[j].end);
-      if (to <= from) continue;
-      if (from > coveredUntil) lastIncident = from;
-      coveredMs += to - from;
-      coveredUntil = to;
+    const bucketStart = anchor + i * slotMs;
+    const start = Math.max(rangeStart, bucketStart);
+    const end = Math.min(bucketStart + slotMs, now);
+    const through = Math.min(end, observedUntil);
+    const from = Math.min(through, Math.max(start, observedFrom));
+    const eligible = Math.max(0, through - from);
+    let covered = 0;
+    let coveredUntil = from;
+    while (cursor < coverage.length && coverage[cursor].end <= from) cursor++;
+    for (let j = cursor; j < coverage.length && coverage[j].start < through; j++) {
+      const a = Math.max(from, coverage[j].start, coveredUntil);
+      const b = Math.min(through, coverage[j].end);
+      if (b <= a) continue;
+      covered += b - a;
+      coveredUntil = b;
     }
-    const downMs = Math.max(0, end - observedStart - unknownMs - coveredMs);
-    if (downMs > 0 && coveredUntil < end) {
-      if (end > Math.max(coveredUntil, tailEnd)) lastIncident = end;
-      else if (Math.min(end, tailStart) > coveredUntil) lastIncident = Math.min(end, tailStart);
-    }
-    const measuredMs = coveredMs + downMs;
-    const status: SlotStatus = measuredMs === 0 ? 'unknown' : downMs === 0 ? 'online'
-      : downMs > measuredMs / 2 ? 'offline' : 'partial';
-    slots.push({ start, end, status, onlineMs: coveredMs, offlineMs: downMs });
-    onlineMs += coveredMs;
-    offlineMs += downMs;
+    const status: SlotStatus = eligible > 0 && covered >= eligible ? 'online' : 'unknown';
+    slots.push({ start, end, bucketStart, status, onlineMs: covered, offlineMs: 0 });
     if (status === 'online') onlineSlots++;
-    if (downMs > 0) offlineSlots++;
+    observedMs += covered;
+    unknownMs += Math.max(0, eligible - covered);
   }
-  const measuredMs = onlineMs + offlineMs;
   return {
     slots,
-    uptimePercent: measuredMs > 0 ? onlineMs / measuredMs * 100 : null,
+    uptimePercent: observedMs > 0 && unknownMs === 0 ? 100 : null,
     onlineSlots,
-    offlineSlots,
-    totalSlots: onlineSlots + offlineSlots,
-    offlineMs,
-    lastIncident,
+    offlineSlots: 0,
+    totalSlots: onlineSlots,
+    offlineMs: 0,
+    lastIncident: null,
+    unknownMs,
+    observedMs,
   };
 }
 
@@ -141,6 +137,8 @@ export function summarizeUptime(
   let failed = 0;
   let atTarget = 0;
   let offlineMs = 0;
+  let observedMs = 0;
+  let unknownMs = 0;
   let lastIncident: number | null = null;
   const fleet = new Map<number, { start: number; down: number; total: number; partial: boolean }>();
   for (const uuid of uuids) {
@@ -159,13 +157,16 @@ export function summarizeUptime(
       if (r.uptimePercent >= sloThreshold) atTarget++;
     }
     offlineMs += r.offlineMs;
+    observedMs += r.observedMs;
+    unknownMs += r.unknownMs;
     if (r.lastIncident !== null) lastIncident = Math.max(lastIncident ?? -Infinity, r.lastIncident);
     for (const slot of r.slots) {
-      let cell = fleet.get(slot.start);
+      const bucket = slot.bucketStart ?? slot.start;
+      let cell = fleet.get(bucket);
       if (!cell) {
         cell = { start: slot.start, down: 0, total: 0, partial: false };
-        fleet.set(slot.start, cell);
-      }
+        fleet.set(bucket, cell);
+      } else cell.start = Math.max(cell.start, slot.start);
       if (slot.status === 'unknown') continue;
       cell.total++;
       if (slot.offlineMs > 0) cell.down++;
@@ -176,6 +177,7 @@ export function summarizeUptime(
     avg: measured > 0 ? sum / measured : null,
     measured, loaded, failed, atTarget,
     downtimeHours: offlineMs / 3600_000,
+    coverage: observedMs + unknownMs > 0 ? observedMs / (observedMs + unknownMs) * 100 : null,
     lastIncident,
     fleet: [...fleet.values()].sort((a, b) => a.start - b.start),
   };
@@ -184,7 +186,7 @@ export function summarizeUptime(
 /** Seed the summary before mount effects, recomputing cached records on the shared grid. */
 export function hydrateUptimeMeasurements(
   nodes: Array<{ uuid: string; created_at?: string }>,
-  histories: ReadonlyMap<string, { records: LoadRecord[]; failed: boolean }>,
+  histories: ReadonlyMap<string, { records: LoadRecord[]; failed: boolean; result?: UptimeResult }>,
   rangeHours: number,
   retentionHours: number,
   now: number,
@@ -194,7 +196,7 @@ export function hydrateUptimeMeasurements(
     const history = histories.get(node.uuid);
     if (!history) continue;
     measurements.set(node.uuid, {
-      result: computeUptime(history.records, rangeHours, observableStart(node.created_at, retentionHours, now), now),
+      result: history.result ?? computeUptime(history.records, rangeHours, observableStart(node.created_at, retentionHours, now), now),
       failed: history.failed,
     });
   }

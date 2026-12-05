@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiService, wsService, type PingStat } from '../services/api';
 import type { NodeWithStatus, NodeStats, WsMessage } from '../services/api';
+import { pushFleetRate, resetFleetRateHistory } from '@/lib/fleetRateHistory';
+import { readWireRate, retainTrafficCounters, type NodeSample } from '@/lib/liveTelemetry';
 
 /**
  * Compare a stored, normalised `NodeStats` to the *raw* stats payload coming
@@ -44,6 +46,11 @@ function rawStatsEqual(
     prev.swap.total === (raw.swap?.total || 0) &&
     prev.disk.used === (raw.disk?.used || 0) &&
     prev.disk.total === (raw.disk?.total || 0) &&
+    prev.liveRateFields?.up === raw.liveRateFields?.up &&
+    prev.liveRateFields?.down === raw.liveRateFields?.down &&
+    prev.liveTotals?.up === raw.liveTotals?.up && prev.liveTotals?.down === raw.liveTotals?.down &&
+    prev.liveMetricFields === raw.liveMetricFields &&
+    prev.lastTraffic?.up?.value === raw.lastTraffic?.up?.value && prev.lastTraffic?.down?.value === raw.lastTraffic?.down?.value &&
     prev.network.up === (raw.network?.up || 0) &&
     prev.network.down === (raw.network?.down || 0) &&
     prev.network.totalUp === (raw.network?.totalUp || 0) &&
@@ -77,6 +84,10 @@ function normalizeLiveStats(rawStats: NodeStats | undefined): NodeStats | undefi
       totalUp: rawStats.network?.totalUp || 0,
       totalDown: rawStats.network?.totalDown || 0,
     },
+    liveRateFields: rawStats.liveRateFields,
+    liveTotals: rawStats.liveTotals,
+    liveMetricFields: rawStats.liveMetricFields,
+    lastTraffic: rawStats.lastTraffic,
     load: {
       load1: rawStats.load?.load1 || 0,
       load5: rawStats.load?.load5 || 0,
@@ -86,37 +97,56 @@ function normalizeLiveStats(rawStats: NodeStats | undefined): NodeStats | undefi
     process: rawStats.process || 0,
     connections: { tcp: rawStats.connections?.tcp || 0, udp: rawStats.connections?.udp || 0 },
     message: rawStats.message || '',
-    updated_at: rawStats.updated_at || new Date().toISOString(),
+    updated_at: rawStats.updated_at || '',
     ping: rawStats.ping,
   };
 }
 
 export function useNodes() {
   const [nodes, setNodes] = useState<NodeWithStatus[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [rosterSource, setRosterSource] = useState<'live' | 'cache' | 'error' | null>(null);
+  const [sample, setSample] = useState({ at: 0, fromCache: false, unverifiable: false, ids: [] as string[],
+    nodeSamples: new Map() as ReadonlyMap<string, NodeSample> });
   const nodesRef = useRef<NodeWithStatus[]>([]);
+  const rosterRef = useRef('');
 
   // Fetch node list
   const fetchNodes = useCallback(async () => {
     // Background metadata refreshes must not replace the live list with skeletons.
     setLoading(nodesRef.current.length === 0);
-    setError(null);
-    
     try {
-      const nodeData = await apiService.getNodes();
+      const roster = await apiService.getNodeRoster();
+      const nodeData = roster.nodes;
+      const available = roster.source === 'live';
+      setError(available ? null : 'roster');
+      if (!available && nodesRef.current.length > 0) { setRosterSource('cache'); return; }
+      setRosterSource(roster.source);
+      if (roster.source === 'error') return;
+      const key = JSON.stringify(nodeData.map(n => n.uuid).sort());
+      const rosterChanged = key !== rosterRef.current;
+      if (rosterChanged) {
+        rosterRef.current = key;
+        resetFleetRateHistory();
+        setSample({ at: 0, fromCache: false, unverifiable: false, ids: [], nodeSamples: new Map() });
+      }
+      const observed = wsService.getSampledNodeIds();
+      const knownIds = nodeData.filter(n => observed.has(n.uuid)).map(n => n.uuid);
+      const wireOnline = new Set(wsService.getOnlineNodes());
 
       // Preserve the live snapshot while refreshing static node metadata. This
       // avoids throwing away the last-known state before the next WS tick.
       const previousByUuid = new Map(nodesRef.current.map(node => [node.uuid, node]));
       const nodesWithStatus: NodeWithStatus[] = nodeData.map(node => {
         const previous = previousByUuid.get(node.uuid);
-        const isOnline = previous?.status === 'online';
-        const lastStats = previous?.lastStats ?? (isOnline ? previous?.stats : undefined);
+        const known = observed.has(node.uuid);
+        const isOnline = known ? wireOnline.has(node.uuid) : previous?.status === 'online';
+        const lastStats = previous?.lastStats ?? wsService.getNodeData(node.uuid);
         return {
           ...node,
           status: isOnline ? 'online' : 'offline',
-          stats: isOnline ? previous?.stats : undefined,
+          stats: isOnline ? (known ? wsService.getNodeData(node.uuid) : previous?.stats) : undefined,
           lastStats,
           lastSeenAt: previous?.lastSeenAt ?? lastStats?.updated_at,
         };
@@ -124,8 +154,10 @@ export function useNodes() {
       
       nodesRef.current = nodesWithStatus;
       setNodes(nodesWithStatus);
+      if (rosterChanged && knownIds.length) setSample({ at: wsService.getLastUpdatedAt(), fromCache: !wsService.hasFreshData(), unverifiable: wsService.hasUnverifiableReports(), ids: knownIds, nodeSamples: wsService.getNodeSamples() });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch node data');
+      setRosterSource(nodesRef.current.length > 0 ? 'cache' : 'error');
     } finally {
       setLoading(false);
     }
@@ -154,11 +186,8 @@ export function useNodes() {
   }, [fetchNodes]);
 
   // Subset status polling to known nodes once the list is loaded
-  useEffect(() => {
-    if (nodes.length > 0) {
-      wsService.setPollUuids(nodes.map(node => node.uuid));
-    }
-  }, [nodes]);
+  const rosterKey = JSON.stringify(nodes.map(n => n.uuid).sort());
+  useEffect(() => { wsService.setPollUuids(JSON.parse(rosterKey)); }, [rosterKey]);
 
   // Set up WebSocket listener
   useEffect(() => {
@@ -166,8 +195,29 @@ export function useNodes() {
       if (data.online && data.data) {
         const prevNodes = nodesRef.current;
         const onlineSet = new Set(data.online);
+        const covered = new Set(data.sampledIds ?? Object.keys(data.data));
+        const ids = prevNodes.filter(n => covered.has(n.uuid)).map(n => n.uuid);
+        const complete = ids.length > 0 && ids.length === prevNodes.length;
+        if (ids.length > 0) {
+          const at = data.sampledAt ?? wsService.getLastUpdatedAt();
+          setSample(old => ({ at, fromCache: data.sampledAt === undefined, unverifiable: !!data.unverifiable, nodeSamples: data.nodeSamples ?? wsService.getNodeSamples(),
+            ids: old.ids.length === ids.length && old.ids.every((id, i) => id === ids[i]) ? old.ids : ids }));
+        }
+        if (data.trendAt && prevNodes.length > 0) {
+          const sum = (dir: 'up' | 'down') => {
+            if (!complete) return null;
+            const online = prevNodes.filter(n => onlineSet.has(n.uuid));
+            if (online.length === 0) return null;
+            return online.reduce<number | null>((acc, n) => {
+              const rate = readWireRate(data.data[n.uuid], dir);
+              return acc !== null && rate !== null ? acc + rate : null;
+            }, 0);
+          };
+          pushFleetRate(sum('up'), sum('down'), data.trendAt);
+        }
         let changed = false;
         const nextNodes = prevNodes.map(node => {
+          if (!covered.has(node.uuid)) return node;
           const isOnline = onlineSet.has(node.uuid);
           const newStatus: 'online' | 'offline' = isOnline ? 'online' : 'offline';
           const rawStats = data.data[node.uuid];
@@ -183,10 +233,11 @@ export function useNodes() {
 
           const newStats = normalizeLiveStats(rawStats);
           const previousLastStats = node.lastStats ?? (node.status === 'online' ? node.stats : undefined);
-          const nextLastStats = isOnline && newStats ? newStats : previousLastStats;
-          const nextLastSeenAt = isOnline && newStats
-            ? newStats.updated_at
-            : node.lastSeenAt ?? previousLastStats?.updated_at;
+          const reportAt = Date.parse(newStats?.updated_at ?? '');
+          const previousAt = Date.parse(previousLastStats?.updated_at ?? '');
+          const nextLastStats = newStats && reportAt > 0 && (!Number.isFinite(previousAt) || reportAt > previousAt)
+            ? retainTrafficCounters(newStats, previousLastStats) : previousLastStats;
+          const nextLastSeenAt = nextLastStats?.updated_at ?? node.lastSeenAt;
 
           changed = true;
           return {
@@ -275,6 +326,8 @@ export function useNodes() {
     nodes,
     loading,
     error,
+    rosterSource,
+    sample,
     refreshNodes,
     getNodeDetails,
     getNodesByGroup,

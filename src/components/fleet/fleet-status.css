@@ -1,0 +1,46 @@
+.fleet-status-title {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.fleet-status-counts,
+.fleet-status-count {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: 0;
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.fleet-status-counts {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.fleet-status-count {
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.fleet-status-count strong {
+  color: var(--foreground);
+  font-weight: 650;
+}
+
+.fleet-status-dot {
+  inline-size: 6px;
+  block-size: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+}
+
+.fleet-status-dot.is-online { background: var(--success); }
+.fleet-status-dot.is-offline { background: var(--destructive); }
+.fleet-status-count.is-offline { color: var(--destructive); }

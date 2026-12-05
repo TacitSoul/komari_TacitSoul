@@ -29,7 +29,23 @@ describe('modal shells', () => {
     expect(titleId).toBeTruthy();
     expect(html).toContain(`id="${titleId}">Test server</span>`);
     expect(html).toContain('z-[100]');
-    expect(html).toContain('h-svh sm:h-auto sm:rounded-lg');
+    expect(html).toContain('class="quick-chart-viewport ');
+    expect(html).toContain('aria-label="action.close"');
+  });
+
+  it('places the reachable close and range controls outside the named scroll region', () => {
+    const html = renderToStaticMarkup(createElement(ChartModal, {
+      nodeUuid: 'node-1', nodeName: 'Test server', onClose: vi.fn(),
+    }));
+    const region = 'role="region" aria-label="chart.nodeMonitor" tabindex="0"';
+    expect(html).toContain(region);
+    const scroll = html.indexOf(region);
+    const header = html.slice(0, scroll);
+    const body = html.slice(scroll);
+    expect(header).toContain('aria-label="chart.timeRange"');
+    expect(header).toContain('aria-label="action.close"');
+    expect(body).not.toContain('aria-label="action.close"');
+    expect(body).toContain('class="quick-chart-plot ');
   });
 
   it('associates AssetStatsPanel with its title and description', () => {

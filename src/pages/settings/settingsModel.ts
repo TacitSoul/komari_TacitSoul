@@ -90,7 +90,7 @@ export function draftFromSettings(raw: Record<string, unknown>): SettingsDraft {
     enable_asset_stats: bool(raw.enable_asset_stats, false),
     globe_hub_node: typeof raw.globe_hub_node === 'string' ? raw.globe_hub_node.trim() : '',
     globe_mode: oneOf(raw.globe_mode, ['dynamic', 'static'] as const, 'dynamic'),
-    globe_respect_reduced_motion: bool(raw.globe_respect_reduced_motion, false),
+    globe_respect_reduced_motion: bool(raw.globe_respect_reduced_motion, true),
     globe_marker_style: oneOf(raw.globe_marker_style, ['rich', 'calm', 'lite'] as const, 'rich'),
     cardProgressLayout: oneOf(raw.cardProgressLayout, ['2col', '1col'] as const, '2col'),
     trafficSplitColor: bool(raw.trafficSplitColor, true),

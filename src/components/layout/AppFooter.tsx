@@ -84,21 +84,17 @@ function FooterLocalClock() {
       <div
         className="flex md:hidden items-center gap-1 font-metric tabular-nums text-muted-foreground/80 shrink-0 leading-none"
         title={t('hud.local')}
-        aria-live="polite"
-        aria-atomic="true"
       >
         <Clock className="h-3 w-3 shrink-0 text-muted-foreground/55" aria-hidden />
         <span ref={mobileRef} className="text-foreground/75 leading-none" />
       </div>
       <div
         className="hidden md:flex items-center gap-1.5 font-metric tabular-nums text-muted-foreground/80 shrink-0 leading-none footer-pri-9"
-        aria-live="polite"
-        aria-atomic="true"
       >
         <Clock className="h-3 w-3 shrink-0 text-muted-foreground/55" aria-hidden />
         <span
           ref={tzRef}
-          className="font-mono uppercase tracking-wider text-muted-foreground/55 leading-none footer-pri-3"
+          className="font-mono uppercase tracking-wider text-muted-foreground leading-none footer-pri-3"
         >
           {t('hud.local')}
         </span>
@@ -110,18 +106,21 @@ function FooterLocalClock() {
 }
 
 interface FooterFleetMetricsProps {
-  avgCpu: number;
-  totalUp: number;
-  totalDown: number;
+  avgCpu: number | null;
+  totalUp: number | null;
+  totalDown: number | null;
   className?: string;
 }
 
 function FooterFleetMetrics({ avgCpu, totalUp, totalDown, className }: FooterFleetMetricsProps) {
   const { t } = useTranslation();
   const cpuTone =
-    avgCpu < 60 ? 'text-success' : avgCpu < 85 ? 'text-warning' : 'text-destructive';
+    avgCpu === null ? 'text-muted-foreground' : avgCpu < 60 ? 'text-success' : avgCpu < 85 ? 'text-warning' : 'text-destructive';
+  const cpuText = avgCpu === null ? '—' : `${avgCpu.toFixed(0)}%`;
   const upLabel = t('label.netUp');
   const downLabel = t('label.netDown');
+  const upText = totalUp === null ? '—' : formatSpeed(totalUp);
+  const downText = totalDown === null ? '—' : formatSpeed(totalDown);
 
   return (
     <div
@@ -129,24 +128,24 @@ function FooterFleetMetrics({ avgCpu, totalUp, totalDown, className }: FooterFle
         'flex items-center gap-x-2 sm:gap-x-3 min-w-0 flex-nowrap leading-none',
         className,
       )}
-      aria-label={`${t('hud.avgCpu')} ${avgCpu.toFixed(0)}%, ${upLabel} ${formatSpeed(totalUp)}, ${downLabel} ${formatSpeed(totalDown)}`}
+      aria-label={`${t('hud.avgCpu')} ${cpuText}, ${upLabel} ${upText}, ${downLabel} ${downText}`}
     >
       <div className="flex items-center gap-1 sm:gap-1.5 shrink-0" title={t('hud.avgCpu')}>
         <Cpu className={cn('h-3 w-3 shrink-0 opacity-70', cpuTone)} aria-hidden />
         <span className={cn('font-metric tracking-normal normal-case', cpuTone)}>
-          {avgCpu.toFixed(0)}%
+          {cpuText}
         </span>
       </div>
       <div className="flex items-center gap-1 shrink-0 min-w-0 footer-pri-7" title={upLabel}>
         <ArrowUp className="h-3 w-3 text-success/80 shrink-0" aria-hidden />
         <span className="font-metric text-success tracking-normal normal-case">
-          {formatSpeed(totalUp)}
+          {upText}
         </span>
       </div>
       <div className="flex items-center gap-1 shrink-0 min-w-0 footer-pri-6" title={downLabel}>
         <ArrowDown className="h-3 w-3 text-primary/80 shrink-0" aria-hidden />
         <span className="font-metric text-primary tracking-normal normal-case">
-          {formatSpeed(totalDown)}
+          {downText}
         </span>
       </div>
     </div>
@@ -156,8 +155,8 @@ function FooterFleetMetrics({ avgCpu, totalUp, totalDown, className }: FooterFle
 interface AppFooterProps {
   avgCpu: number;
   cpuSampled: number;
-  totalUp: number;
-  totalDown: number;
+  totalUp: number | null;
+  totalDown: number | null;
   version: string;
   customFooter?: string;
   /** Hide the whole credit line — Powered by Komari Monitor, version, theme — leaving only the custom footer text. */
@@ -254,17 +253,17 @@ export function AppFooter({
     <footer className="app-footer sticky bottom-0 z-40 border-t border-border/50 bg-background/85 backdrop-blur-xl relative pb-safe">
       <div className="footer-neon-line" />
       <div className="site-footer-bar container mx-auto px-3 sm:px-4 py-1.5 sm:py-2">
-        <div className="flex min-h-9 w-full items-center justify-between gap-x-3 flex-nowrap overflow-hidden text-xxs sm:text-xs font-mono leading-none text-muted-foreground">
+        <div data-footer-bar className="flex min-h-9 w-full items-center justify-between gap-x-3 flex-nowrap overflow-hidden font-mono leading-none text-muted-foreground">
           <div className="footer-status flex min-w-0 items-center gap-x-2 sm:gap-x-3 flex-nowrap overflow-hidden">
             <WebSocketStatus />
             <FooterSep />
             <FooterLocalClock />
-            {cpuSampled > 0 && (
+            {(cpuSampled > 0 || totalUp !== null || totalDown !== null) && (
               <>
                 <FooterSep className="footer-pri-8" />
                 <FooterFleetMetrics
                   className="footer-pri-8 min-w-0 overflow-hidden"
-                  avgCpu={avgCpu}
+                  avgCpu={cpuSampled > 0 ? avgCpu : null}
                   totalUp={totalUp}
                   totalDown={totalDown}
                 />

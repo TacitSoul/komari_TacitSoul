@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useId } from 'react';
+import { useRovingMenu } from '@/hooks/useRovingMenu';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useTheme, type Theme, type VisualTheme } from '../hooks/useTheme';
@@ -31,8 +32,8 @@ export function ThemeSwitcher() {
   const reduceMotion = useReducedMotion();
   const menuId = useId();
 
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const menu = useRovingMenu();
+  const dropdownOpen = menu.open;
 
   // Cycle is based on the resolved (actually displayed) theme
   const currentIndex = themeOrder.indexOf(resolvedTheme);
@@ -47,23 +48,7 @@ export function ThemeSwitcher() {
     setTheme(nextTheme);
   }, [nextTheme, setTheme]);
 
-  useEffect(() => {
-    if (!dropdownOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setDropdownOpen(false);
-      }
-    };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDropdownOpen(false);
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKey);
-    };
-  }, [dropdownOpen]);
+
 
   const iconMotion = reduceMotion
     ? { initial: false, animate: { rotate: 0, opacity: 1 }, exit: { opacity: 1 } }
@@ -74,7 +59,7 @@ export function ThemeSwitcher() {
       };
 
   return (
-    <div ref={containerRef} className="relative inline-flex items-stretch">
+    <div ref={menu.rootRef} onBlur={e => menu.onBlur(e.relatedTarget)} className="relative inline-flex items-stretch">
       {/* === Primary action: cycle to next theme === */}
       <Tooltip>
         <TooltipTrigger asChild>
@@ -132,13 +117,13 @@ export function ThemeSwitcher() {
         <TooltipTrigger asChild>
           <button
             type="button"
-            onClick={() => setDropdownOpen((v) => !v)}
+            ref={menu.triggerRef} onClick={menu.toggle} onKeyDown={menu.onTriggerKey}
             aria-haspopup="menu"
             aria-expanded={dropdownOpen}
-            aria-controls={menuId}
+            aria-controls={dropdownOpen ? menuId : undefined}
             aria-label={t('theme.select')}
             className={cn(
-              'h-9 w-8 sm:h-7 sm:w-5 inline-flex items-center justify-center',
+              'h-9 w-8 sm:h-7 sm:w-7 inline-flex items-center justify-center',
               'rounded-r-md rounded-l-none',
               'text-muted-foreground hover:text-foreground hover:bg-muted/60',
               'transition-colors duration-200 ease-out cursor-pointer',
@@ -164,7 +149,7 @@ export function ThemeSwitcher() {
       <AnimatePresence>
         {dropdownOpen && (
           <motion.div
-            id={menuId}
+            id={menuId} ref={menu.menuRef} onKeyDown={menu.onMenuKey}
             role="menu"
             aria-label={t('theme.title')}
             initial={reduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: -4 }}
@@ -187,11 +172,11 @@ export function ThemeSwitcher() {
                   <button
                     key={th}
                     type="button"
-                    role="menuitemradio"
+                    role="menuitemradio" tabIndex={-1}
                     aria-checked={isActive}
                     onClick={() => {
                       setTheme(th);
-                      setDropdownOpen(false);
+                      menu.close();
                     }}
                     className={cn(
                       menuItemClass,

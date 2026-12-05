@@ -51,3 +51,13 @@ describe('earth data', () => {
     expect(arcs.every((a) => a.endLat === regionCoords('SG')![0])).toBe(true);
   });
 });
+
+it('does not make a partial region healthy or aggregate a missing direction as zero', () => {
+  const a = node('a', 'US', 'online', 0, 37);
+  const missingUp = { ...a, stats: { ...a.stats!, liveRateFields: { up: false, down: true } } };
+  const unsampled = { ...a, uuid: 'b', status: 'unknown' as const, stats: undefined };
+  expect(buildEarthRegions([a])[0]).toMatchObject({ online: 1, unknown: 0, up: 0, down: 37 });
+  expect(buildEarthRegions([missingUp])[0]).toMatchObject({ online: 1, unknown: 0, up: null, down: 37 });
+  expect(buildEarthRegions([a, unsampled])[0]).toMatchObject({ offline: 0, unknown: 1, status: 'unknown', up: null, down: null });
+  expect(buildHubArcs(buildEarthRegions([unsampled, node('hub', 'SG', 'online')]), 'hub')).toEqual([]);
+});

@@ -63,7 +63,7 @@ it('distinguishes missing samples from an actually reported zero without changin
   expect(history().up.map(p => p.value)).toEqual([0]);
 });
 
-it('keeps the actual recorded points and peak when a node disconnects', () => {
+it('keeps recorded peaks and totals but withholds current CPU after disconnect', () => {
   render({ status: 'online', stats: reading });
   const lastStats = { ...reading, updated_at: '2025-01-15T12:15:02Z', network: { ...reading.network, up: 128, down: 1024 } };
   render({ status: 'online', stats: lastStats });
@@ -73,7 +73,8 @@ it('keeps the actual recorded points and peak when a node disconnects', () => {
   expect(rates(html)).toEqual(['—', '—']);
   expect(html).not.toContain('data-live="true"');
   expect(html).toContain('Peak speed: 2.00 KB/s');
-  expect(text(html)).toContain('37.25 %');
+  expect(text(html)).not.toContain('37.25 %');
+  expect(text(html)).toContain('4.00 KB');
 });
 
 it('does not turn an online node without a report into measured idle traffic', () => {

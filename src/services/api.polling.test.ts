@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readNodeTotal } from '@/lib/liveTelemetry';
 import { offlineCache } from '@/lib/offlineCache';
 import { rpc2Client } from '@/lib/rpc2';
 import { WebSocketService } from './api';
@@ -11,7 +12,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-const snapshot = (cpu: number) => ({ a: { online: true, cpu, time: '2026-01-01T00:00:00Z' } });
+const snapshot = (cpu: number, time = new Date(Date.now() + (cpu === 20 ? 1 : 0)).toISOString()) => ({ a: { online: true, cpu, time } });
 const rpc = vi.mocked(rpc2Client.call);
 
 beforeEach(() => {
@@ -24,6 +25,28 @@ afterEach(() => {
 });
 
 describe('live status polling', () => {
+  it('does not renew the sample clock or chart for a replay and resumes for a newer source record', async () => {
+    const at = Date.now();
+    const service = new WebSocketService();
+    const listened = vi.fn();
+    service.subscribe(listened);
+    rpc.mockResolvedValue(snapshot(10, new Date(at).toISOString()));
+    service.send('get');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(listened.mock.lastCall?.[0]).toMatchObject({ sampledAt: at, trendAt: at });
+    await vi.advanceTimersByTimeAsync(38_400);
+    rpc.mockResolvedValue(snapshot(99, new Date(at).toISOString()));
+    service.send('get');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.getLastUpdatedAt()).toBe(at);
+    expect(listened.mock.lastCall?.[0].trendAt).toBeUndefined();
+    expect(service.getNodeData('a')?.cpu.usage).toBe(10);
+    rpc.mockResolvedValue(snapshot(18));
+    service.send('get');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(listened.mock.lastCall?.[0]).toMatchObject({ sampledAt: Date.now(), trendAt: Date.now() });
+  });
+
   it('skips overlapping ticks but accepts a new snapshot on the next free tick', async () => {
     const slow = deferred<unknown>();
     rpc.mockReturnValueOnce(slow.promise).mockResolvedValue(snapshot(20));
@@ -120,4 +143,30 @@ describe('live status polling', () => {
       { uuids: ['c'] }, undefined,       // New target set can try subset polling again.
     ]);
   });
+});
+
+it('rejects invalid reports and a replay after offline without resetting a known counter or creating a live point', async () => {
+  const service = new WebSocketService();
+  const listen = vi.fn();
+  service.subscribe(listen);
+  const poll = async (result: unknown) => {
+    rpc.mockResolvedValue(result);
+    service.send('get');
+    await vi.advanceTimersByTimeAsync(0);
+    return listen.mock.lastCall?.[0];
+  };
+  const at = new Date(Date.now()).toISOString();
+  await poll({ a: { online: true, time: at, net_total_up: 8, net_total_down: 19 } });
+  expect((await poll({ a: { online: false, time: at } })).nodeSamples.get('a').online).toBe(false);
+  const replay = await poll({ a: { online: true, time: at, net_total_up: 100 } });
+  expect(replay.nodeSamples.get('a')).toMatchObject({ unverifiable: true });
+  expect(replay.trendAt).toBeUndefined();
+  const malformed = await poll({ a: { online: true, time: 'now', net_total_down: 99 }, b: { online: false } });
+  expect(malformed.data.b).toBeUndefined();
+  expect(readNodeTotal({ lastStats: malformed.data.a }, 'down')).toBe(19);
+  await vi.advanceTimersByTimeAsync(2_000);
+  const fresh = await poll({ a: { online: true, time: new Date(Date.now()).toISOString(), net_total_up: 0 } });
+  expect(fresh.trendAt).toBe(Date.now());
+  expect(readNodeTotal({ lastStats: fresh.data.a }, 'up')).toBe(0);
+  expect(readNodeTotal({ lastStats: fresh.data.a }, 'down')).toBe(19);
 });

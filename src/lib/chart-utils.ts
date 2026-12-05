@@ -4,7 +4,9 @@
  */
 
 import type { NodeStats } from '@/services/api';
-import { splitReportedConnections } from '@/lib/komari-rpc-normalizers';
+import { readConnectionCounts } from '@/lib/komari-rpc-normalizers';
+import { LIVE_LINE_GAP_MS, readMetric, readWireRate, reportedNumber } from './liveTelemetry';
+import { resourceUsage } from './resourceUsage';
 
 /** Each request gets a predicate invalidated by a newer request or effect cleanup. */
 export function createChartRequestGuard() {
@@ -39,20 +41,20 @@ export const chartColors = [
 
 export interface LoadRecord {
   time: string;
-  cpu: number;
-  ram: number;
-  ram_total: number;
-  swap: number;
-  swap_total: number;
-  disk: number;
-  disk_total: number;
-  load: number;
-  process: number;
+  cpu: number | null;
+  ram: number | null;
+  ram_total: number | null;
+  swap: number | null;
+  swap_total: number | null;
+  disk: number | null;
+  disk_total: number | null;
+  load: number | null;
+  process: number | null;
   /** Wire total (TCP + UDP), including records converted from live stats. */
-  connections: number;
-  connections_udp: number;
-  net_in: number;
-  net_out: number;
+  connections: number | null;
+  connections_udp: number | null;
+  net_in: number | null;
+  net_out: number | null;
 }
 
 export interface PingRecord {
@@ -80,35 +82,37 @@ export interface TaskInfo {
 
 export interface ChartDataPoint {
   time: string;
-  cpu: number;
-  ram: number;
-  swap: number;
-  disk: number;
-  load: number;
-  process: number;
-  connections: number;
-  connections_udp: number;
-  network_in: number;
-  network_out: number;
+  cpu: number | null;
+  ram: number | null;
+  swap: number | null;
+  disk: number | null;
+  load: number | null;
+  process: number | null;
+  connections: number | null;
+  connections_udp: number | null;
+  network_in: number | null;
+  network_out: number | null;
 }
 
 /** Convert nested NodeStats (WS / recent API) into flat LoadRecord for charts */
 export function nodeStatsToLoadRecord(stats: NodeStats): LoadRecord {
+  const tcp = readMetric(stats, 'tcp');
+  const udp = readMetric(stats, 'udp');
   return {
     time: stats.updated_at,
-    cpu: stats.cpu.usage,
-    ram: stats.ram.used,
-    ram_total: stats.ram.total,
-    swap: stats.swap.used,
-    swap_total: stats.swap.total,
-    disk: stats.disk.used,
-    disk_total: stats.disk.total,
-    load: stats.load.load1,
-    process: stats.process,
-    connections: stats.connections.tcp + stats.connections.udp,
-    connections_udp: stats.connections.udp,
-    net_in: stats.network.down,
-    net_out: stats.network.up,
+    cpu: readMetric(stats, 'cpu'),
+    ram: readMetric(stats, 'ramUsed'),
+    ram_total: readMetric(stats, 'ramTotal'),
+    swap: readMetric(stats, 'swapUsed'),
+    swap_total: readMetric(stats, 'swapTotal'),
+    disk: readMetric(stats, 'diskUsed'),
+    disk_total: readMetric(stats, 'diskTotal'),
+    load: readMetric(stats, 'load1'),
+    process: readMetric(stats, 'process'),
+    connections: tcp === null || udp === null ? null : tcp + udp,
+    connections_udp: udp,
+    net_in: readWireRate(stats, 'down'),
+    net_out: readWireRate(stats, 'up'),
   };
 }
 
@@ -131,26 +135,44 @@ export function mergeLoadRecords(history: LoadRecord[], live: LoadRecord[], maxP
     .map(([, record]) => record);
 }
 
-/** Transform raw load records into chart-ready data */
-export function transformLoadRecords(records: LoadRecord[]): ChartDataPoint[] {
-  return records
-    .filter((r) => r && typeof r.time === 'string' && !isNaN(new Date(r.time).getTime()))
-    .map((r) => {
-      const connections = splitReportedConnections(r.connections, r.connections_udp);
-      return {
-        time: new Date(r.time).toISOString(),
-        cpu: Math.min(Math.max(r.cpu || 0, 0), 100),
-        ram: Math.min(Math.max(r.ram_total ? (r.ram / r.ram_total) * 100 : 0, 0), 100),
-        swap: Math.min(Math.max(r.swap_total ? (r.swap / r.swap_total) * 100 : 0, 0), 100),
-        disk: Math.min(Math.max(r.disk_total ? (r.disk / r.disk_total) * 100 : 0, 0), 100),
-        load: r.load,
-        process: r.process || 0,
-        connections: connections.tcp,
-        connections_udp: connections.udp,
-        network_in: r.net_in / 1024,
-        network_out: r.net_out / 1024,
-      };
-    });
+const gaugePercent = (value: number | null) => value === null ? null : Math.min(value, 100);
+const usedPercent = (used: unknown, total: unknown) => {
+  const u = reportedNumber(used);
+  const t = reportedNumber(total);
+  return u === null || t === null ? null : gaugePercent(resourceUsage(u, t));
+};
+const kibPerSecond = (raw: unknown) => {
+  const rate = reportedNumber(raw);
+  return rate === null ? null : rate / 1024;
+};
+
+/** Missing fields are gaps, including in otherwise valid live snapshots. */
+export function transformLoadRecords(records: LoadRecord[], breakLiveGaps = false): ChartDataPoint[] {
+  const data = records.flatMap((r): ChartDataPoint[] => {
+    const at = Date.parse(r?.time ?? '');
+    if (!Number.isFinite(at)) return [];
+    const connections = readConnectionCounts(r.connections, r.connections_udp);
+    return [{
+      time: new Date(at).toISOString(),
+      cpu: gaugePercent(reportedNumber(r.cpu)),
+      ram: usedPercent(r.ram, r.ram_total),
+      swap: usedPercent(r.swap, r.swap_total),
+      disk: usedPercent(r.disk, r.disk_total),
+      load: reportedNumber(r.load),
+      process: reportedNumber(r.process),
+      connections: connections.tcp,
+      connections_udp: connections.udp,
+      network_in: kibPerSecond(r.net_in),
+      network_out: kibPerSecond(r.net_out),
+    }];
+  });
+  if (!breakLiveGaps) return data;
+  return data.flatMap((row, i) => {
+    const prev = Date.parse(data[i - 1]?.time ?? '');
+    if (!(Date.parse(row.time) - prev > LIVE_LINE_GAP_MS)) return [row];
+    return [{ time: new Date(prev + LIVE_LINE_GAP_MS).toISOString(), cpu: null, ram: null, swap: null, disk: null,
+      load: null, process: null, connections: null, connections_udp: null, network_in: null, network_out: null }, row];
+  });
 }
 
 /** Format tooltip label with date + time */

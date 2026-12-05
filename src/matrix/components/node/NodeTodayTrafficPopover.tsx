@@ -14,6 +14,7 @@ import {
   useNodeTodayTraffic,
   type NodeTodayTrafficView,
 } from "@/matrix/hooks/useTodayTrafficStats";
+import { formatReading } from "@/lib/liveTelemetry";
 import { useFineHover } from "@/matrix/hooks/useMediaQuery";
 import { formatBytes, formatByteRateLabel, formatClockTime } from "@/matrix/utils/format";
 import {
@@ -320,12 +321,12 @@ function TodayTrafficPopoverBody({ traffic }: { traffic: NodeTodayTrafficView })
         <PopoverRow
           icon={<ArrowUp size={12} strokeWidth={2.4} />}
           label={tsText("上行")}
-          value={formatBytes(stat.trafficUp)}
+          value={formatReading(stat.trafficUp, formatBytes)}
         />
         <PopoverRow
           icon={<ArrowDown size={12} strokeWidth={2.4} />}
           label={tsText("下行")}
-          value={formatBytes(stat.trafficDown)}
+          value={formatReading(stat.trafficDown, formatBytes)}
         />
       </div>
       <div className="node-traffic-popover-head is-peak">{tsText("峰值速度")}</div>
@@ -333,9 +334,9 @@ function TodayTrafficPopoverBody({ traffic }: { traffic: NodeTodayTrafficView })
         <PopoverRow
           icon={<ArrowUp size={12} strokeWidth={2.4} />}
           label={tsText("上行")}
-          value={formatByteRateLabel(stat.peakUp)}
+          value={formatReading(stat.peakUp, formatByteRateLabel)}
           note={
-            stat.peakUp > 0 && stat.peakUpAt != null
+            stat.peakUpAt !== null
               ? formatClockTime(stat.peakUpAt)
               : undefined
           }
@@ -343,9 +344,9 @@ function TodayTrafficPopoverBody({ traffic }: { traffic: NodeTodayTrafficView })
         <PopoverRow
           icon={<ArrowDown size={12} strokeWidth={2.4} />}
           label={tsText("下行")}
-          value={formatByteRateLabel(stat.peakDown)}
+          value={formatReading(stat.peakDown, formatByteRateLabel)}
           note={
-            stat.peakDown > 0 && stat.peakDownAt != null
+            stat.peakDownAt !== null
               ? formatClockTime(stat.peakDownAt)
               : undefined
           }

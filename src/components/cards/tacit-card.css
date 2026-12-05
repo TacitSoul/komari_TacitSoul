@@ -202,19 +202,19 @@
 }
 
 .mcard-res-head {
-  font-size: 14px;
+  font-size: var(--monitor-type-row);
   font-weight: 600;
-  line-height: 20px;
-  letter-spacing: 0.25px;
+  line-height: 1.35;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  row-gap: 2px;
 }
 
 .mcard-label {
   color: var(--tc-on-surface-variant);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 16px;
-  letter-spacing: 0.5px;
-  white-space: nowrap;
+  font-size: var(--monitor-type-meta);
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .mcard-num {
@@ -227,14 +227,11 @@
 }
 
 .mcard-hint {
-  overflow: hidden;
   color: var(--tc-on-surface-variant);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-  letter-spacing: 0.4px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--monitor-type-meta);
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .mcard-hint .is-up {
@@ -355,11 +352,18 @@
 
 .mcard-ping-head {
   position: relative;
-  display: flex;
+  display: grid;
   min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  align-content: start;
+  gap: 2px;
+}
+
+.mcard-ping-label {
+  color: var(--tc-on-surface-variant);
+  font-size: var(--monitor-type-meta);
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .mcard-ping-icon {
@@ -377,16 +381,13 @@
 .mcard-ping-value,
 .mcard-speed strong {
   min-width: 0;
-  overflow: hidden;
   color: var(--tc-on-surface);
   font-family: var(--ts-font-numeric);
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 16px;
-  letter-spacing: 0.5px;
+  font-size: var(--monitor-type-label);
+  font-weight: 650;
+  line-height: 1.35;
   font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .mcard-spark {
@@ -603,20 +604,18 @@
     gap: 4px;
   }
 
-  .mcard-speed .mcard-ping-icon,
-  .mcard-ping-head .mcard-ping-icon {
+  .mcard-speed .mcard-ping-icon {
     width: 18px;
     height: 18px;
   }
 
   .mcard-speed strong {
-    font-size: 11px;
-    letter-spacing: 0.2px;
+    font-size: var(--monitor-type-meta);
   }
 }
 
 /* very small phones (≈320 px): drop the speed icons, keep the numbers whole */
-@container (max-width: 310px) {
+@container (max-width: 19.375rem) {
   .mcard-speed {
     grid-template-columns: 1fr;
   }
@@ -636,6 +635,12 @@
   }
 }
 
+/* Let enlarged labels and readings wind onto separate lines, not under each other. */
+@container (width < 16rem) {
+  .mcard-ping { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mcard-ping-panel.is-speed { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mcard,
   .mcard-bar-fill,
@@ -645,3 +650,6 @@
     transition: none;
   }
 }
+
+html[data-appearance="light"] .mcard-hint .is-up { color: var(--ts-readable-up, #174d92); }
+html[data-appearance="light"] .mcard-hint .is-down { color: var(--ts-readable-down, #155b3d); }

@@ -1,48 +1,17 @@
 import type { NodeWithStatus } from '@/services/api';
-import { nodeRegionCode } from '@/components/earth/earthRegions';
+import { readCapacity, readMetric } from '@/lib/liveTelemetry';
 
-export interface GlobeFleetStats {
-  avgCpu: number;
-  critical: number;
-  offline: number;
-  sampled: number;
-  totalUp: number;
-  totalDown: number;
-  regionCount: number;
+export function isResourceCritical(node: NodeWithStatus) {
+  return node.status === 'online' && ((readMetric(node.stats, 'cpu') ?? 0) > 90 ||
+    (readCapacity(node.stats, 'ram', node.mem_total).percent ?? 0) > 95);
 }
 
-export function computeGlobeFleetStats(nodes: NodeWithStatus[]): GlobeFleetStats {
-  let cpuSum = 0;
-  let cpuCount = 0;
-  let critical = 0;
+export function computeGlobeFleetStats(nodes: readonly NodeWithStatus[]) {
   let offline = 0;
-  let totalUp = 0;
-  let totalDown = 0;
-  const zones = new Set<string>();
-
-  for (const n of nodes) {
-    if (n.status === 'offline') offline++;
-
-    const code = nodeRegionCode(n);
-    if (code) zones.add(code);
-
-    if (n.status === 'online' && n.stats) {
-      cpuSum += n.stats.cpu.usage;
-      cpuCount++;
-      totalUp += n.stats.network.up;
-      totalDown += n.stats.network.down;
-      const ramPct = n.stats.ram.total > 0 ? (n.stats.ram.used / n.stats.ram.total) * 100 : 0;
-      if (n.stats.cpu.usage > 90 || ramPct > 95) critical++;
-    }
+  let critical = 0;
+  for (const node of nodes) {
+    if (node.status === 'offline') offline++;
+    if (isResourceCritical(node)) critical++;
   }
-
-  return {
-    avgCpu: cpuCount > 0 ? cpuSum / cpuCount : 0,
-    critical,
-    offline,
-    sampled: cpuCount,
-    totalUp,
-    totalDown,
-    regionCount: zones.size,
-  };
+  return { offline, critical };
 }

@@ -46,12 +46,12 @@ import { formatHealthBucketTooltip } from "./pingBucketText";
 import { clsx } from "clsx";
 import type { NodeInfo, NodeMetrics, PingOverviewBucket, PingOverviewItem, TrafficTrendSample } from "@/matrix/types/komari";
 import type { ByteRateDisplay } from "@/matrix/utils/format";
+import { formatReading } from "@/lib/liveTelemetry";
 import { tsText } from "@/matrix/i18n/tsText";
 
 type NodeCardNode = NodeInfo & NodeMetrics;
 type DisplayStat = { value: string; unit: string };
 type DisplayTag = { label: string; color: string };
-const validReading = (value: number) => Number.isFinite(value) && value >= 0;
 
 export const NodeCard = memo(function NodeCard({
   uuid,
@@ -107,16 +107,12 @@ export const NodeCard = memo(function NodeCard({
     osName,
   } = model;
   const showConnections = themeSettings.isReady && themeSettings.showConnections;
-  const hasSample = node.updatedAt > 0;
-  const quotaMode = node.traffic_limit_type?.trim().toLowerCase();
-  const hasCounters = hasSample || (
-    (quotaMode === "down" || node.trafficUp > 0) && (quotaMode === "up" || node.trafficDown > 0)
-  );
   const limited = node.traffic_limit > 0;
 
   return (
     <article
       className={clsx("server-card", isOffline && "is-offline")}
+      data-node-uuid={uuid}
     >
       <div className="server-card-content">
         <NodeCardHeader
@@ -145,9 +141,9 @@ export const NodeCard = memo(function NodeCard({
           />
 
           <NodeTrafficQuota
-            litCount={hasCounters && limited ? trafficQuotaLitCount(traffic.fraction) : 0}
-            remainingLabel={hasCounters || !limited ? traffic.remainingLabel : "—"}
-            detail={hasCounters ? traffic.detail : `— / ${limited ? formatBytes(node.traffic_limit) : "∞"}`}
+            litCount={limited ? trafficQuotaLitCount(traffic.fraction) : 0}
+            remainingLabel={traffic.remainingLabel}
+            detail={traffic.detail}
             typeLabel={traffic.typeLabel}
             reset={trafficReset}
           />
@@ -157,13 +153,13 @@ export const NodeCard = memo(function NodeCard({
               <FooterStat
                 icon={<Network size={13} strokeWidth={2} />}
                 label={tsText("TCP 连接")}
-                value={hasSample ? node.connectionsTcp.toLocaleString() : "—"}
+                value={node.connectionsTcp?.toLocaleString() ?? "—"}
                 color="var(--ts-progress-network)"
               />
               <FooterStat
                 icon={<Network size={13} strokeWidth={2} />}
                 label={tsText("UDP 连接")}
-                value={hasSample ? node.connectionsUdp.toLocaleString() : "—"}
+                value={node.connectionsUdp?.toLocaleString() ?? "—"}
                 color="var(--ts-progress-network)"
               />
             </div>
@@ -259,49 +255,44 @@ function NodeMetricSection({
   loadFraction: number;
   redrawKey: string;
 }) {
-  const hasSample = node.updatedAt > 0;
-  const cpuKnown = hasSample && validReading(node.cpuPct);
-  const ramKnown = hasSample && validReading(node.ramPct) && node.ramTotal > 0;
-  const diskKnown = hasSample && validReading(node.diskPct) && node.diskTotal > 0;
-  const loadKnown = hasSample && validReading(node.load1);
-  const capacity = (used: number, total: number) => `${hasSample && validReading(used) ? formatBytes(used) : "—"} / ${Number.isFinite(total) && total > 0 ? formatBytes(total) : "—"}`;
+  const capacity = (used: number | null, total: number | null) => `${formatReading(used, formatBytes)} / ${formatReading(total, formatBytes)}`;
   return (
     <div className="card-metric-section server-metric-grid">
       <MetricBar
         icon={<Cpu size={13} strokeWidth={2} />}
         label="CPU"
-        valueText={cpuKnown ? node.cpuPct.toFixed(2) : "—"}
-        unit={cpuKnown ? "%" : undefined}
+        valueText={node.cpuPct?.toFixed(2) ?? "—"}
+        unit={node.cpuPct === null ? undefined : "%"}
         detailText={node.cpu_cores > 0 ? tsText("{0} 核", node.cpu_cores) : "—"}
-        fraction={cpuKnown ? node.cpuPct / 100 : 0}
+        fraction={(node.cpuPct ?? 0) / 100}
         redrawKey={redrawKey}
         paint="var(--ts-progress-cpu)"
       />
       <MetricBar
         icon={<MemoryStick size={13} strokeWidth={2} />}
         label={tsText("内存")}
-        valueText={ramKnown ? node.ramPct.toFixed(2) : "—"}
-        unit={ramKnown ? "%" : undefined}
+        valueText={node.ramPct?.toFixed(2) ?? "—"}
+        unit={node.ramPct === null ? undefined : "%"}
         detailText={capacity(node.ramUsed, node.ramTotal)}
-        fraction={ramKnown ? node.ramPct / 100 : 0}
+        fraction={(node.ramPct ?? 0) / 100}
         redrawKey={redrawKey}
         paint="var(--ts-progress-memory)"
       />
       <MetricBar
         icon={<HardDrive size={13} strokeWidth={2} />}
         label={tsText("磁盘")}
-        valueText={diskKnown ? node.diskPct.toFixed(1) : "—"}
-        unit={diskKnown ? "%" : undefined}
+        valueText={node.diskPct?.toFixed(1) ?? "—"}
+        unit={node.diskPct === null ? undefined : "%"}
         detailText={capacity(node.diskUsed, node.diskTotal)}
-        fraction={diskKnown ? node.diskPct / 100 : 0}
+        fraction={(node.diskPct ?? 0) / 100}
         redrawKey={redrawKey}
         paint="var(--ts-progress-disk)"
       />
       <MetricBar
         icon={<Gauge size={13} strokeWidth={2} />}
         label={tsText("负载")}
-        valueText={loadKnown ? node.load1.toFixed(2) : "—"}
-        fraction={loadKnown && node.cpu_cores > 0 ? loadFraction : 0}
+        valueText={node.load1?.toFixed(2) ?? "—"}
+        fraction={node.load1 !== null && node.cpu_cores > 0 ? loadFraction : 0}
         redrawKey={redrawKey}
         paint="var(--ts-progress-load)"
       />
@@ -324,18 +315,17 @@ function NodeTrafficSection({
   isOnline: boolean;
   redrawKey: string;
 }) {
-  const hasSample = node.updatedAt > 0;
-  const total = (value: number) => (hasSample || value > 0) && validReading(value) ? formatBytes(value) : "—";
   return (
     <div className="card-metric-section server-traffic-section">
       <TrafficStat
         direction="上行"
         totalLabel="出站"
-        rate={isOnline && hasSample && validReading(node.netUp) ? upRate : null}
-        total={total(node.trafficUp)}
+        rate={isOnline && node.netUp !== null ? upRate : null}
+        total={formatReading(node.trafficUp, formatBytes)}
         samples={trafficTrend.up}
         live={isOnline}
-        active={node.netUp > 0}
+        offline={node.online === false}
+        active={(node.netUp ?? 0) > 0}
         redrawKey={redrawKey}
         color="var(--ts-traffic-up)"
         icon={<ArrowUp size={15} strokeWidth={2.4} />}
@@ -343,11 +333,12 @@ function NodeTrafficSection({
       <TrafficStat
         direction="下行"
         totalLabel="入站"
-        rate={isOnline && hasSample && validReading(node.netDown) ? downRate : null}
-        total={total(node.trafficDown)}
+        rate={isOnline && node.netDown !== null ? downRate : null}
+        total={formatReading(node.trafficDown, formatBytes)}
         samples={trafficTrend.down}
         live={isOnline}
-        active={node.netDown > 0}
+        offline={node.online === false}
+        active={(node.netDown ?? 0) > 0}
         redrawKey={redrawKey}
         color="var(--ts-traffic-down)"
         icon={<ArrowDown size={15} strokeWidth={2.4} />}
@@ -526,7 +517,7 @@ const NodeHealthSection = memo(function NodeHealthSection({
         <div className="server-health-head">
           <div className="server-health-label">
             <Unplug size={13} strokeWidth={2} />
-            <span>{tsText("丢包率")}</span>
+            <span>{tsText("探测失败率")}</span>
           </div>
           <span
             className="server-health-value tabular"
@@ -608,6 +599,7 @@ function TrafficStat({
   total,
   samples,
   live,
+  offline,
   active,
   redrawKey,
   color,
@@ -619,26 +611,28 @@ function TrafficStat({
   total: string;
   samples: TrafficTrendSample[];
   live: boolean;
+  offline: boolean;
   active: boolean;
   redrawKey: string;
   color: string;
   icon: ReactNode;
 }) {
-  // 按当前速率单位档取热力色:文字/圆点/实时点都随速度量级变色,图标仍用方向色(color)区分上下行。
+  // Keep the rate-dependent hues for the plot and current marker, not for functional text.
   const hasRate = live && rate !== null;
   const speedColor = rate ? speedRateColor(rate.unit) : "var(--ts-text-tertiary)";
+  const readableColor = direction === "上行" ? "var(--ts-readable-up)" : "var(--ts-readable-down)";
   const last = samples[samples.length - 1];
   const historyColor = rate ? speedColor : last ? speedRateColor(formatByteRate(last.value).unit) : speedColor;
-  const markerLabel = hasRate ? tsText(active ? "实时" : "空闲") : tsText(live ? "无样本" : "离线");
+  const markerLabel = hasRate ? tsText(active ? "实时" : "空闲") : tsText(offline ? "离线" : "无样本");
   const peak = samples.length ? `${tsText("峰值速度")}: ${formatByteRateLabel(Math.max(...samples.map(s => s.value)))}` : undefined;
   return (
     <div className="traffic-stat">
       <div className="traffic-stat-head">
         <div className="traffic-stat-label">
           <span style={{ color }}>{icon}</span>
-          <span style={{ color: speedColor }}>{tsText(direction)}</span>
+          <span style={{ color: readableColor }}>{tsText(direction)}</span>
         </div>
-        <span className="traffic-stat-value tabular" style={{ color: speedColor }}>
+        <span className="traffic-stat-value tabular" style={{ color: hasRate ? readableColor : 'var(--muted-foreground)' }}>
           {rate?.value ?? "—"}
           <span className="traffic-stat-unit">{rate?.unit}</span>
         </span>
@@ -781,7 +775,7 @@ function FooterStat({
         {icon}
         <span>{label}</span>
       </div>
-      <span className="server-card-meta-value tabular" style={{ color }}>
+      <span className="server-card-meta-value tabular" style={{ color: `color-mix(in srgb, ${color} var(--ts-signal-ink, 100%), var(--foreground))` }}>
         {value}
         {unit && <span className="server-card-meta-unit">{unit}</span>}
       </span>

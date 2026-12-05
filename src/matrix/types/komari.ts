@@ -86,26 +86,26 @@ export interface NodeRealtime {
 /** 展示用模型:扁平化的节点信息 + 实时指标 + 在线标志。 */
 export interface NodeMetrics {
   online: boolean | null;
-  cpuPct: number;
-  ramUsed: number;
-  ramTotal: number;
-  ramPct: number;
-  swapUsed: number;
-  swapTotal: number;
-  diskUsed: number;
-  diskTotal: number;
-  diskPct: number;
-  netUp: number;
-  netDown: number;
-  trafficUp: number;
-  trafficDown: number;
-  uptime: number;
-  load1: number;
-  load5: number;
-  load15: number;
-  process: number;
-  connectionsTcp: number;
-  connectionsUdp: number;
+  cpuPct: number | null;
+  ramUsed: number | null;
+  ramTotal: number | null;
+  ramPct: number | null;
+  swapUsed: number | null;
+  swapTotal: number | null;
+  diskUsed: number | null;
+  diskTotal: number | null;
+  diskPct: number | null;
+  netUp: number | null;
+  netDown: number | null;
+  trafficUp: number | null;
+  trafficDown: number | null;
+  uptime: number | null;
+  load1: number | null;
+  load5: number | null;
+  load15: number | null;
+  process: number | null;
+  connectionsTcp: number | null;
+  connectionsUdp: number | null;
   updatedAt: number;
 }
 
@@ -229,10 +229,10 @@ export const LoadRecordSchema = z
     temp: z.number().default(0),
     disk: z.number().default(0),
     disk_total: z.number().default(0),
-    net_in: z.number().default(0),
-    net_out: z.number().default(0),
-    net_total_up: z.number().default(0),
-    net_total_down: z.number().default(0),
+    net_in: z.number().nullable().catch(null).default(null),
+    net_out: z.number().nullable().catch(null).default(null),
+    net_total_up: z.number().nullable().catch(null).default(null),
+    net_total_down: z.number().nullable().catch(null).default(null),
     process: z.number().default(0),
     connections: z.number().default(0),
     connections_udp: z.number().default(0),

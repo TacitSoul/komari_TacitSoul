@@ -16,6 +16,8 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { NodeData, NodeStats } from '@/services/api';
 import { cn, formatBytes } from '@/lib/utils';
+import { readCapacity, readMetric } from '@/lib/liveTelemetry';
+import { formatResourceUsage } from '@/lib/resourceUsage';
 import { Progress } from './ui/progress';
 
 type OfflineNodeStateProps = {
@@ -32,11 +34,6 @@ function formatSnapshotTime(value?: string): string | null {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toLocaleString();
-}
-
-function formatPercent(used: number, total: number): string {
-  if (total <= 0) return '—';
-  return `${((used / total) * 100).toFixed(1)}%`;
 }
 
 function SnapshotMetric({ label, value }: { label: string; value: string }) {
@@ -353,7 +350,7 @@ function OfflineSidebarResource({
         <span className="type-metric-md shrink-0 text-muted-foreground/45">—</span>
       </div>
       <Progress
-        value={0}
+        value={null}
         className="h-1.5 bg-muted-foreground/12"
         indicatorClassName="bg-muted-foreground/10"
       />
@@ -456,9 +453,9 @@ export function OfflineNodeState({
             {t('telemetry.lastSnapshot')}
           </div>
           <div className="grid grid-cols-3 divide-x divide-border/20">
-            <SnapshotMetric label="CPU" value={`${lastStats.cpu.usage.toFixed(1)}%`} />
-            <SnapshotMetric label={t('label.ram')} value={formatPercent(lastStats.ram.used, lastStats.ram.total)} />
-            <SnapshotMetric label={t('label.disk')} value={formatPercent(lastStats.disk.used, lastStats.disk.total)} />
+            <SnapshotMetric label="CPU" value={formatResourceUsage(readMetric(lastStats, 'cpu'), 1)} />
+            <SnapshotMetric label={t('label.ram')} value={formatResourceUsage(readCapacity(lastStats, 'ram', node.mem_total).percent, 1)} />
+            <SnapshotMetric label={t('label.disk')} value={formatResourceUsage(readCapacity(lastStats, 'disk', node.disk_total).percent, 1)} />
           </div>
         </div>
       )}

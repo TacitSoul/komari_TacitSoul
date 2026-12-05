@@ -5,6 +5,7 @@ import { geoOrthographic, geoPath } from 'd3-geo';
 import type { NodeWithStatus } from '@/services/api';
 import type { VisualTheme } from '@/hooks/useTheme';
 import { formatCompactRate } from '@/components/cards/cardFormat';
+import { formatReading } from '@/lib/liveTelemetry';
 import { buildEarthRegions, buildHubArcs, hubRegionCode, type EarthRegion } from '@/components/earth/earthRegions';
 import { buildEarthPolygons } from '@/components/earth/earthPolygons';
 import { earthSpinFps, type EarthMarkerStyle } from '@/components/earth/earthPerformance';
@@ -150,7 +151,7 @@ export function DotGlobe({
   onSelectNode,
   onClearSelection,
   hubNodeUuid = null,
-  respectReducedMotion = false,
+  respectReducedMotion = true,
   autoRotate = true,
   markerStyle = 'rich',
 }: DotGlobeProps) {
@@ -308,8 +309,16 @@ export function DotGlobe({
     const projection = geoOrthographic().clipAngle(90).precision(0.3);
     const path = geoPath(projection, ctx);
 
-    /* flag markers (HTML), rebuilt when the region set changes */
+    /* Keep a region's button (and keyboard focus) stable across status/style updates. */
     const markerEls = new Map<string, HTMLButtonElement>();
+    const stage = host.closest<HTMLElement>('.globe-stage');
+    const returnMarkerFocus = (button: HTMLButtonElement) => {
+      if (document.activeElement === button) stage?.focus({ preventScroll: true });
+    };
+    const markerHasKeyboardFocus = () => {
+      const active = document.activeElement;
+      return active !== null && markerLayer.contains(active) && active.matches(':focus-visible');
+    };
     let builtRegions: readonly EarthRegion[] | null = null;
     let builtStyle: EarthMarkerStyle | null = null;
     const buildMarkers = () => {
@@ -317,33 +326,54 @@ export function DotGlobe({
       if (s.regions === builtRegions && s.markerStyle === builtStyle) return;
       builtRegions = s.regions;
       builtStyle = s.markerStyle;
-      markerLayer.replaceChildren();
-      markerEls.clear();
+      const codes = new Set(s.regions.map(region => region.code));
+      for (const [code, button] of markerEls) {
+        if (codes.has(code)) continue;
+        returnMarkerFocus(button);
+        button.remove();
+        markerEls.delete(code);
+      }
       for (const region of s.regions) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = markerClassName(region, s.markerStyle, s.selected, s.hubCode);
-        button.setAttribute('aria-label', `${region.code} · ${region.online}/${region.nodes.length}`);
-        if (s.markerStyle !== 'lite') {
-          const img = document.createElement('img');
-          img.src = `/assets/flags/${region.code}.svg`;
-          img.alt = '';
-          img.draggable = false;
-          button.appendChild(img);
+        let button = markerEls.get(region.code);
+        if (!button) {
+          button = document.createElement('button');
+          button.type = 'button';
+          button.tabIndex = -1;
+          button.inert = true;
+          button.setAttribute('aria-hidden', 'true');
+          const code = region.code;
+          button.addEventListener('pointerdown', (event) => event.stopPropagation());
+          button.addEventListener('click', (event) => {
+            event.stopPropagation();
+            selectRegion(code);
+          });
+          markerLayer.appendChild(button);
+          markerEls.set(code, button);
         }
-        if (region.nodes.length > 1 && s.markerStyle !== 'lite') {
-          const count = document.createElement('span');
-          count.className = 'dot-marker-count';
-          count.textContent = String(region.nodes.length);
-          button.appendChild(count);
+        button.className = `${markerClassName(region, s.markerStyle, s.selected, s.hubCode)}${button.inert ? ' is-hidden' : ''}`;
+        button.setAttribute('aria-label', region.unknown === region.nodes.length ? region.code : `${region.code} · ${region.online}/${region.nodes.length}`);
+        const image = button.querySelector('img');
+        const badge = button.querySelector('.dot-marker-count');
+        if (s.markerStyle === 'lite') {
+          image?.remove();
+          badge?.remove();
+        } else {
+          if (!image) {
+            const img = document.createElement('img');
+            img.src = `/assets/flags/${region.code}.svg`;
+            img.alt = '';
+            img.draggable = false;
+            button.prepend(img);
+          }
+          if (region.nodes.length > 1) {
+            const count = badge ?? document.createElement('span');
+            count.className = 'dot-marker-count';
+            count.textContent = String(region.nodes.length);
+            if (!badge) button.appendChild(count);
+          } else {
+            badge?.remove();
+          }
         }
-        button.addEventListener('pointerdown', (event) => event.stopPropagation());
-        button.addEventListener('click', (event) => {
-          event.stopPropagation();
-          selectRegion(region.code);
-        });
-        markerLayer.appendChild(button);
-        markerEls.set(region.code, button);
       }
     };
 
@@ -494,7 +524,14 @@ export function DotGlobe({
         if (region.code === s.selected) selectedPoint = p;
         const front = p.z > 0.08;
         el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) scale(var(--dm-scale, 1)) translate(-50%, -50%)`;
-        el.classList.toggle('is-hidden', !front);
+        if (front === el.inert) {
+          if (!front) returnMarkerFocus(el);
+          el.inert = !front;
+          el.tabIndex = front ? 0 : -1;
+          if (front) el.removeAttribute('aria-hidden');
+          else el.setAttribute('aria-hidden', 'true');
+          el.classList.toggle('is-hidden', !front);
+        }
         if (classesChanged) {
           el.classList.toggle('is-selected', region.code === s.selected);
           el.classList.toggle('is-hub', region.code === s.hubCode);
@@ -521,7 +558,7 @@ export function DotGlobe({
       const now = performance.now();
       if (dragging || live.current.targetPhi !== null || now < fullRateUntil) return 1000 / INTERACTION_FPS;
       if (slow) return 1000;
-      if (live.current.spinning) return 1000 / live.current.spinFps;
+      if (live.current.spinning && !markerHasKeyboardFocus()) return 1000 / live.current.spinFps;
       if (live.current.animateArcs) return 1000 / 20;
       return Number.POSITIVE_INFINITY; // idle: no frames until something changes
     };
@@ -546,7 +583,7 @@ export function DotGlobe({
           s.targetPhi = null;
           s.targetTheta = null;
         }
-      } else if (!dragging && s.spinning) {
+      } else if (!dragging && s.spinning && !markerHasKeyboardFocus()) {
         s.phi += SPIN_RATE * dt;
       }
       probe.frame();
@@ -634,6 +671,11 @@ export function DotGlobe({
     host.addEventListener('pointerup', onPointerUp);
     host.addEventListener('pointercancel', onPointerUp);
 
+    // A keyboard user can inspect a visible marker without the planet rotating it away.
+    const onMarkerFocusChange = () => wake();
+    markerLayer.addEventListener('focusin', onMarkerFocusChange);
+    markerLayer.addEventListener('focusout', onMarkerFocusChange);
+
     /* pause while hidden / off screen */
     const syncRunning = () => {
       stopped = document.hidden;
@@ -668,6 +710,8 @@ export function DotGlobe({
       host.removeEventListener('pointermove', onPointerMove);
       host.removeEventListener('pointerup', onPointerUp);
       host.removeEventListener('pointercancel', onPointerUp);
+      markerLayer.removeEventListener('focusin', onMarkerFocusChange);
+      markerLayer.removeEventListener('focusout', onMarkerFocusChange);
       markerLayer.replaceChildren();
       globe.destroy();
     };
@@ -697,7 +741,9 @@ export function DotGlobe({
   useEffect(() => {
     if (!selectedNodeId) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClearRef.current?.();
+      // Escape belongs to the top modal, not the globe preview behind it.
+      if (event.key === 'Escape' && !event.defaultPrevented &&
+          !document.querySelector('[role="dialog"][aria-modal="true"]')) onClearRef.current?.();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -733,7 +779,7 @@ export function DotGlobe({
               {tipRegion.code}
             </span>
             <span className="earth-tooltip-status">
-              {t('earth.onlineOf', { online: tipRegion.online, total: tipRegion.nodes.length })}
+              {tipRegion.unknown === tipRegion.nodes.length ? '—' : t('earth.onlineOf', { online: tipRegion.online, total: tipRegion.nodes.length })}
             </span>
           </div>
           <ul className="earth-tooltip-list">
@@ -741,20 +787,21 @@ export function DotGlobe({
               <li key={node.uuid}>
                 <button
                   type="button"
-                  className={`earth-tooltip-item${node.status === 'offline' ? ' is-offline' : ''}${
+                  className={`earth-tooltip-item is-${node.status}${
                     node.uuid === selectedNodeId ? ' is-selected' : ''
                   }`}
                   onClick={() => onSelectRef.current?.(node.uuid)}
                 >
                   <span>{node.name}</span>
+                  {node.status !== 'unknown' && <span className="sr-only">{t(`status.${node.status}`)}</span>}
                 </button>
               </li>
             ))}
           </ul>
-          {tipRegion.online > 0 && (
+          {(tipRegion.online > 0 || tipRegion.unknown > 0) && (
             <div className="earth-tooltip-speed">
-              <span>↑ {formatCompactRate(tipRegion.up)}</span>
-              <span>↓ {formatCompactRate(tipRegion.down)}</span>
+              <span>↑ {formatReading(tipRegion.up, formatCompactRate)}</span>
+              <span>↓ {formatReading(tipRegion.down, formatCompactRate)}</span>
             </div>
           )}
         </div>

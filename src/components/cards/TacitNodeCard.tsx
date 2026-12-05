@@ -18,13 +18,13 @@ import {
   expireStatus,
   expireTone,
   normalizeLimitType,
-  percentOf,
   trafficBar,
-  trafficUsed,
   usageStatus,
   type UsageStatus,
 } from './cardFormat';
 import { PingSummary } from './PingSummary';
+import { formatReading, measuredTrafficUsed, readCapacity, readMetric, readNodeTotal, readWireRate } from '@/lib/liveTelemetry';
+import { formatResourceUsage } from '@/lib/resourceUsage';
 
 /*
  *   header      flag + name · latency-chart button + OS logo
@@ -59,9 +59,9 @@ const TAG_TONE: Record<TagColor, string> = {
 };
 
 const EXPIRE_TONE = {
-  bad: 'var(--ts-status-error)',
-  warn: 'var(--ts-status-warning)',
-  ok: 'var(--ts-status-success)',
+  bad: 'var(--ts-readable-error)',
+  warn: 'var(--ts-readable-warning)',
+  ok: 'var(--ts-readable-success)',
   muted: 'var(--muted-foreground)',
 } as const;
 
@@ -73,13 +73,15 @@ interface Chip {
   title?: string;
 }
 
-function Bar({ pct, status }: { pct: number; status: UsageStatus }) {
+const bytes = (value: number | null) => formatReading(value, formatBytes);
+
+function Bar({ pct, status }: { pct: number | null; status: UsageStatus }) {
   return (
     <div className="mcard-bar" role="presentation">
-      <div
+      {pct !== null && <div
         className={`mcard-bar-fill is-end is-${status}${pct > 0 ? ' is-min' : ''}`}
         style={{ width: `${Math.min(Math.max(pct, 0), 100)}%` }}
-      />
+      />}
     </div>
   );
 }
@@ -117,22 +119,20 @@ export const TacitNodeCard = memo(function TacitNodeCard({
   const now = useMinuteClock();
   const latency = useNodeLatency(node.uuid);
 
-  const online = node.status === 'online';
-  // Offline nodes show their last snapshot (behind the overlay) — never fabricated numbers.
-  const stats = online ? node.stats : node.lastStats;
-
-  const cpu = stats?.cpu.usage ?? 0;
-  const memTotal = stats?.ram.total || node.mem_total;
-  const diskTotal = stats?.disk.total || node.disk_total;
-  const memPct = percentOf(stats?.ram.used ?? 0, memTotal);
-  const diskPct = percentOf(stats?.disk.used ?? 0, diskTotal);
-
-  const up = stats?.network.totalUp ?? 0;
-  const down = stats?.network.totalDown ?? 0;
+  const offline = node.status === 'offline';
+  const stats = node.status === 'online' ? node.stats : undefined;
+  const cpu = readMetric(stats, 'cpu');
+  const ram = readCapacity(stats, 'ram', node.mem_total);
+  const disk = readCapacity(stats, 'disk', node.disk_total);
+  const uptime = readMetric(stats, 'uptime');
+  const load = (['load1', 'load5', 'load15'] as const).map(field => readMetric(stats, field));
+  const up = readNodeTotal(node, 'up');
+  const down = readNodeTotal(node, 'down');
   const limit = node.traffic_limit ?? 0;
-  const limitType = normalizeLimitType(node.traffic_limit_type);
-  const bar = trafficBar(up, down, limit, limitType);
+  const limitType = normalizeLimitType(node.traffic_limit_type, limit > 0 ? 'max' : 'sum');
+  const used = measuredTrafficUsed(up, down, limitType);
   const hasLimit = limit > 0;
+  const bar = used !== null && hasLimit ? trafficBar(up ?? 0, down ?? 0, limit, limitType) : null;
 
   const chips = useMemo<Chip[]>(() => {
     const list: Chip[] = parseTagList(node.tags).map((tag, index) => ({
@@ -163,7 +163,7 @@ export const TacitNodeCard = memo(function TacitNodeCard({
   const detailLines = [
     `${os.name}${node.arch ? ` / ${node.arch}` : ''}${node.virtualization ? ` · ${node.virtualization}` : ''}`,
     node.cpu_name ? `${node.cpu_name}${node.cpu_cores ? ` (${node.cpu_cores}C)` : ''}` : null,
-    online && stats ? `${t('label.uptime')}: ${formatUptime(stats.uptime, 'minute')}` : null,
+    uptime !== null ? `${t('label.uptime')}: ${formatUptime(uptime, 'minute')}` : null,
     node.public_remark ? `${t('label.remark')}: ${node.public_remark}` : null,
     options.isLoggedIn && node.remark ? `${t('label.privateRemark')}: ${node.remark}` : null,
   ].filter((line): line is string => Boolean(line));
@@ -193,7 +193,7 @@ export const TacitNodeCard = memo(function TacitNodeCard({
   return (
     <article
       data-node-uuid={node.uuid}
-      className={`mcard ${online ? 'is-online' : 'is-offline'}`}
+      className={`mcard is-${node.status}`}
       role="link"
       tabIndex={0}
       aria-label={node.name}
@@ -236,7 +236,7 @@ export const TacitNodeCard = memo(function TacitNodeCard({
       </header>
 
       <div className="mcard-content">
-        {!online && (
+        {offline && (
           <div className="mcard-offline" aria-hidden>
             <div className="mcard-offline-content">
               <div className="mcard-offline-title">
@@ -259,45 +259,43 @@ export const TacitNodeCard = memo(function TacitNodeCard({
             <div className="mcard-res">
               <div className="mcard-res-head">
                 <span className="mcard-label">CPU</span>
-                <span className="mcard-num">{cpu.toFixed(1)}%</span>
+                <span className="mcard-num">{formatResourceUsage(cpu, 1)}</span>
               </div>
-              <Bar pct={cpu} status={usageStatus(cpu)} />
+              <Bar pct={cpu} status={usageStatus(cpu ?? 0)} />
               <span className="mcard-hint mcard-num" title={t('mcard.loadTitle')}>
-                {stats
-                  ? `${stats.load.load1.toFixed(2)}, ${stats.load.load5.toFixed(2)}, ${stats.load.load15.toFixed(2)}`
-                  : '—'}
+                {load.every(value => value === null) ? '—' : load.map(value => formatReading(value, n => n.toFixed(2))).join(', ')}
               </span>
             </div>
 
             <div className="mcard-res">
               <div className="mcard-res-head">
                 <span className="mcard-label">{t('mcard.memory')}</span>
-                <span className="mcard-num">{memPct.toFixed(1)}%</span>
+                <span className="mcard-num">{formatResourceUsage(ram.percent, 1)}</span>
               </div>
-              <Bar pct={memPct} status={usageStatus(memPct)} />
+              <Bar pct={ram.percent} status={usageStatus(ram.percent ?? 0)} />
               <span className="mcard-hint mcard-num">
-                {formatBytes(stats?.ram.used ?? 0)} / {formatBytes(memTotal)}
+                {bytes(ram.used)} / {bytes(ram.total)}
               </span>
             </div>
 
             <div className="mcard-res">
               <div className="mcard-res-head">
                 <span className="mcard-label">{t('mcard.disk')}</span>
-                <span className="mcard-num">{diskPct.toFixed(1)}%</span>
+                <span className="mcard-num">{formatResourceUsage(disk.percent, 1)}</span>
               </div>
-              <Bar pct={diskPct} status={usageStatus(diskPct)} />
+              <Bar pct={disk.percent} status={usageStatus(disk.percent ?? 0)} />
               <span className="mcard-hint mcard-num">
-                {formatBytes(stats?.disk.used ?? 0)} / {formatBytes(diskTotal)}
+                {bytes(disk.used)} / {bytes(disk.total)}
               </span>
             </div>
 
             <div className="mcard-res">
               <div className="mcard-res-head">
                 <span className="mcard-label">{t('mcard.traffic')}</span>
-                <span className="mcard-num">{hasLimit ? `${bar.totalPct.toFixed(1)}%` : '∞'}</span>
+                <span className="mcard-num">{hasLimit ? bar ? `${bar.totalPct.toFixed(1)}%` : '—' : '∞'}</span>
               </div>
               <div className="mcard-bar" role="presentation">
-                {bar.dual ? (
+                {bar && (bar.dual ? (
                   <>
                     <div className={`mcard-bar-fill is-up${bar.upPct > 0 ? ' is-min' : ''}`} style={{ width: `${bar.upPct}%` }} />
                     <div
@@ -310,23 +308,23 @@ export const TacitNodeCard = memo(function TacitNodeCard({
                     className={`mcard-bar-fill is-end is-${bar.singleColor}${bar.totalPct > 0 ? ' is-min' : ''}`}
                     style={{ width: `${bar.totalPct}%` }}
                   />
-                )}
+                ))}
               </div>
               <span className="mcard-hint mcard-num">
                 {hasLimit ? (
-                  `${formatBytes(trafficUsed(up, down, limitType))} / ${formatBytes(limit)}`
+                  `${bytes(used)} / ${formatBytes(limit)}`
                 ) : (
                   <>
-                    <span className={options.splitTrafficColor ? 'is-up' : undefined}>↑ {formatBytes(up)}</span>
+                    <span className={options.splitTrafficColor ? 'is-up' : undefined}>↑ {bytes(up)}</span>
                     <span className="mcard-split" />
-                    <span className={options.splitTrafficColor ? 'is-down' : undefined}>↓ {formatBytes(down)}</span>
+                    <span className={options.splitTrafficColor ? 'is-down' : undefined}>↓ {bytes(down)}</span>
                   </>
                 )}
               </span>
             </div>
           </div>
 
-          <PingSummary latency={latency} up={online ? stats?.network.up ?? 0 : 0} down={online ? stats?.network.down ?? 0 : 0} />
+          <PingSummary latency={latency} up={readWireRate(stats, 'up')} down={readWireRate(stats, 'down')} />
 
           {chips.length > 0 && (
             <div className="mcard-row is-tags" aria-label={t('mcard.tags')}>

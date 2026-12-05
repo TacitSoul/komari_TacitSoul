@@ -7,6 +7,7 @@
  * traffic trend — and notifies per-node subscribers only when their slice changed.
  */
 import type { NodeWithStatus } from "@/services/api";
+import { LIVE_LINE_GAP_MS, readCapacity, readMetric, readNodeTotal, readWireRate } from '@/lib/liveTelemetry';
 import { NodeInfoSchema, type NodeInfo, type NodeMetrics, type TrafficTrendSample } from "@/matrix/types/komari";
 
 type Listener = () => void;
@@ -19,17 +20,18 @@ export interface HomeNodeSummary {
   hidden: boolean;
   weight: number;
   online: boolean | null;
-  trafficUp: number;
-  trafficDown: number;
-  netUp: number;
-  netDown: number;
+  trafficUp: number | null;
+  trafficDown: number | null;
+  netUp: number | null;
+  netDown: number | null;
 }
 
 interface TrafficTrendSeries {
   buffer: TrafficTrendSample[];
   start: number;
   size: number;
-  signature: string;
+  at: number;
+  interrupted?: boolean;
   snapshot: TrafficTrendSample[];
 }
 
@@ -46,7 +48,7 @@ const EMPTY_TRAFFIC_TREND_SERIES: TrafficTrendSeries = {
   buffer: [],
   start: 0,
   size: 0,
-  signature: "",
+  at: 0,
   snapshot: EMPTY_TRAFFIC_TREND_SNAPSHOT,
 };
 const EMPTY_NODE_TRAFFIC_TREND_SNAPSHOT = {
@@ -61,11 +63,6 @@ const EMPTY_TRAFFIC_TREND: NodeTrafficTrend = {
 const EMPTY_UUIDS: string[] = [];
 const EMPTY_META: NodeInfo[] = [];
 
-/** Cumulative traffic follows the backend counter; 0 means "no sample this frame", not a reset. */
-export function resolveTrafficTotal(previous: number, raw: number): number {
-  return Number.isFinite(raw) && raw > 0 ? raw : previous;
-}
-
 function materializeTrafficTrendSnapshot(buffer: TrafficTrendSample[], start: number, size: number) {
   if (size <= 0) return EMPTY_TRAFFIC_TREND_SNAPSHOT;
   const snapshot = new Array<TrafficTrendSample>(size);
@@ -77,14 +74,14 @@ function materializeTrafficTrendSnapshot(buffer: TrafficTrendSample[], start: nu
 
 function updateTrafficTrendSeries(
   prevSeries: TrafficTrendSeries,
-  value: number | undefined,
+  value: number | null,
   updatedAt: number,
 ) {
   if (value == null || !Number.isFinite(value) || value < 0 || !Number.isFinite(updatedAt) || updatedAt <= 0) {
-    return { series: prevSeries, changed: false };
+    return { series: prevSeries.size && !prevSeries.interrupted ? { ...prevSeries, interrupted: true } : prevSeries, changed: false };
   }
-  const signature = `${updatedAt}:${value}`;
-  if (signature === prevSeries.signature) return { series: prevSeries, changed: false };
+  if (updatedAt <= prevSeries.at) return { series: prevSeries, changed: false };
+  if (prevSeries.interrupted || updatedAt - prevSeries.at > LIVE_LINE_GAP_MS) prevSeries = EMPTY_TRAFFIC_TREND_SERIES;
 
   let visibleMax = value > 0 ? value : 1;
   for (let i = 0; i < prevSeries.size; i++) {
@@ -118,7 +115,7 @@ function updateTrafficTrendSeries(
       buffer,
       start: nextStart,
       size: nextSize,
-      signature,
+      at: updatedAt,
       snapshot: materializeTrafficTrendSnapshot(buffer, nextStart, nextSize),
     },
     changed: true,
@@ -178,61 +175,30 @@ function metaSignature(node: NodeWithStatus): string {
   ].join("\u0001");
 }
 
-/** Offline snapshots retain reported figures but never publish a current network rate. */
-function toMetrics(online: boolean, stats: NodeWithStatus["stats"], info: NodeInfo, previous: NodeMetrics | undefined): NodeMetrics {
-  if (!stats) {
-    return {
-      online,
-      cpuPct: 0,
-      ramUsed: 0,
-      ramTotal: info.mem_total,
-      ramPct: 0,
-      swapUsed: 0,
-      swapTotal: info.swap_total,
-      diskUsed: 0,
-      diskTotal: info.disk_total,
-      diskPct: 0,
-      netUp: 0,
-      netDown: 0,
-      trafficUp: previous?.trafficUp ?? 0,
-      trafficDown: previous?.trafficDown ?? 0,
-      uptime: 0,
-      load1: 0,
-      load5: 0,
-      load15: 0,
-      process: 0,
-      connectionsTcp: 0,
-      connectionsUdp: 0,
-      updatedAt: 0,
-    };
-  }
-
-  const ramTotal = stats.ram.total || info.mem_total;
-  const swapTotal = stats.swap.total || info.swap_total;
-  const diskTotal = stats.disk.total || info.disk_total;
+/** Current fields are withheld independently; lifetime counters are not live readings. */
+function toMetrics(node: NodeWithStatus, info: NodeInfo): NodeMetrics {
+  const stats = node.status === 'online' ? node.stats : undefined;
+  const ram = readCapacity(stats, 'ram', info.mem_total);
+  const swap = readCapacity(stats, 'swap', info.swap_total);
+  const disk = readCapacity(stats, 'disk', info.disk_total);
   return {
-    online,
-    cpuPct: stats.cpu.usage,
-    ramUsed: stats.ram.used,
-    ramTotal,
-    ramPct: ramTotal > 0 ? (stats.ram.used / ramTotal) * 100 : 0,
-    swapUsed: stats.swap.used,
-    swapTotal,
-    diskUsed: stats.disk.used,
-    diskTotal,
-    diskPct: diskTotal > 0 ? (stats.disk.used / diskTotal) * 100 : 0,
-    netUp: online ? stats.network.up : 0,
-    netDown: online ? stats.network.down : 0,
-    trafficUp: resolveTrafficTotal(previous?.trafficUp ?? 0, stats.network.totalUp),
-    trafficDown: resolveTrafficTotal(previous?.trafficDown ?? 0, stats.network.totalDown),
-    uptime: stats.uptime,
-    load1: stats.load.load1,
-    load5: stats.load.load5,
-    load15: stats.load.load15,
-    process: stats.process,
-    connectionsTcp: stats.connections.tcp,
-    connectionsUdp: stats.connections.udp,
-    updatedAt: toTimestamp(stats.updated_at),
+    online: node.status === 'unknown' ? null : node.status === 'online',
+    cpuPct: readMetric(stats, 'cpu'),
+    ramUsed: ram.used, ramTotal: ram.total, ramPct: ram.percent,
+    swapUsed: swap.used, swapTotal: swap.total,
+    diskUsed: disk.used, diskTotal: disk.total, diskPct: disk.percent,
+    netUp: readWireRate(stats, 'up'),
+    netDown: readWireRate(stats, 'down'),
+    trafficUp: readNodeTotal(node, 'up'),
+    trafficDown: readNodeTotal(node, 'down'),
+    uptime: readMetric(stats, 'uptime'),
+    load1: readMetric(stats, 'load1'),
+    load5: readMetric(stats, 'load5'),
+    load15: readMetric(stats, 'load15'),
+    process: readMetric(stats, 'process'),
+    connectionsTcp: readMetric(stats, 'tcp'),
+    connectionsUdp: readMetric(stats, 'udp'),
+    updatedAt: toTimestamp(stats?.updated_at),
   };
 }
 
@@ -290,21 +256,18 @@ export function syncMatrixNodes(nodes: readonly NodeWithStatus[]) {
       summaryChanged = true;
     }
 
-    const online = node.status === "online";
-    const report = online ? node.stats : node.lastStats;
-    const metrics = toMetrics(online, report, info, previous?.metrics);
+    const metrics = toMetrics(node, info);
     const prevTrend = previous?.trend ?? EMPTY_TRAFFIC_TREND;
-    // Use the report, never the offline zeroes in the live metrics. Replays deduplicate.
-    const up = updateTrafficTrendSeries(prevTrend.up, report?.network.up, metrics.updatedAt);
-    const down = updateTrafficTrendSeries(prevTrend.down, report?.network.down, metrics.updatedAt);
+    const up = updateTrafficTrendSeries(prevTrend.up, metrics.netUp, metrics.updatedAt);
+    const down = updateTrafficTrendSeries(prevTrend.down, metrics.netDown, metrics.updatedAt);
     let trend = prevTrend;
-    if (up.changed || down.changed) {
+    if (up.series !== prevTrend.up || down.series !== prevTrend.down) {
       trend = {
         up: up.series,
         down: down.series,
-        snapshot: { up: up.series.snapshot, down: down.series.snapshot },
+        snapshot: up.changed || down.changed ? { up: up.series.snapshot, down: down.series.snapshot } : prevTrend.snapshot,
       };
-      touchedTrend.push(node.uuid);
+      if (up.changed || down.changed) touchedTrend.push(node.uuid);
     }
 
     touchedMetrics.push(node.uuid);

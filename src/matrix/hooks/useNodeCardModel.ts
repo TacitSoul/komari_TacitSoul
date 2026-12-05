@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { formatReading, measuredTrafficUsed } from "@/lib/liveTelemetry";
 import { useHourlyClock, useMinuteClock } from "@/matrix/hooks/useClock";
 import { useNodeCardSnapshots } from "@/matrix/hooks/useNode";
 import {
@@ -25,7 +26,7 @@ import {
   lossHeatColor,
   trafficUsageColor,
 } from "@/matrix/utils/metricTone";
-import { resolveTrafficUsage, trafficTypeLabel, type TrafficDisplay } from "@/matrix/utils/traffic";
+import { trafficTypeLabel, type TrafficDisplay } from "@/matrix/utils/traffic";
 import { resolveOsInfo } from "@/matrix/components/ui/OsLogo";
 import {
   hasHomepagePingTaskBinding,
@@ -202,24 +203,15 @@ export function useNodeCardModel(
 
     // 流量配额：按节点的 traffic_limit_type（与后端一致）把累计上/下行算成"已用"，
     // 在这里一次性算出剩余和使用占比，让两种卡片布局共用这套计算。
-    const trafficUsage = resolveTrafficUsage(
-      meta.traffic_limit_type,
-      metrics.trafficUp,
-      metrics.trafficDown,
-      meta.traffic_limit,
-    );
-    const trafficUsedLabel = formatBytes(trafficUsage.used);
-    // 不限量时渲染成 ∞，让剩余值和"已用/上限"那行与限量情况保持一致
-    //（"剩余 ∞" + "2.73 GB / ∞"）。
-    const trafficLimitLabel = trafficUsage.unlimited ? "∞" : formatBytes(trafficUsage.limit);
-    const trafficColor = trafficUsage.unlimited
-      ? "var(--ts-status-success)"
-      : trafficUsageColor(trafficUsage.fraction);
+    const limit = meta.traffic_limit;
+    const used = measuredTrafficUsed(metrics.trafficUp, metrics.trafficDown, meta.traffic_limit_type, limit > 0 ? 'max' : 'sum');
+    const unlimited = !(limit > 0);
+    const fraction = unlimited || used === null ? 0 : Math.min(1, used / limit);
     const traffic: TrafficDisplay = {
-      fraction: trafficUsage.fraction,
-      color: trafficColor,
-      remainingLabel: trafficUsage.unlimited ? "∞" : formatBytes(trafficUsage.remaining),
-      detail: `${trafficUsedLabel} / ${trafficLimitLabel}`,
+      fraction,
+      color: unlimited ? "var(--ts-status-success)" : trafficUsageColor(fraction),
+      remainingLabel: unlimited ? "∞" : used === null ? "—" : formatBytes(Math.max(0, limit - used)),
+      detail: `${formatReading(used, formatBytes)} / ${unlimited ? "∞" : formatBytes(limit)}`,
       typeLabel: trafficTypeLabel(meta.traffic_limit_type),
     };
 
@@ -232,8 +224,8 @@ export function useNodeCardModel(
       traffic,
       ...metaModel,
       ...pingModel,
-      uptime: formatUptimeDays(metrics.uptime),
-      loadFraction: Math.max(0, Math.min(1, metrics.load1 / loadBaseline)),
+      uptime: metrics.uptime === null ? { value: "—", unit: "" } : formatUptimeDays(metrics.uptime),
+      loadFraction: Math.max(0, Math.min(1, (metrics.load1 ?? 0) / loadBaseline)),
       upRate: formatByteRate(metrics.netUp),
       downRate: formatByteRate(metrics.netDown),
       isOnline: metrics.online === true,

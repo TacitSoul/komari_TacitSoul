@@ -26,10 +26,6 @@
 [data-fleet-sheet="half"] .fleet-panel-head {
   padding-block: 6px;
 }
-[data-fleet-sheet="half"] .fleet-panel-title,
-[data-fleet-compact] .fleet-panel-title {
-  display: none;
-}
 [data-fleet-compact] .fleet-panel-head {
   padding-block: 4px;
 }
@@ -47,10 +43,10 @@
   gap: 8px;
 }
 [data-fleet-sheet] .fleet-panel-search {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  min-block-size: 44px;
+  min-block-size: 46px;
+  padding-inline-end: 0;
 }
+[data-fleet-sheet] .fleet-panel-clear-btn { inline-size: 44px; block-size: 44px; }
 [data-fleet-sheet] .fleet-panel-sort-btn {
   display: inline-flex;
   justify-content: center;

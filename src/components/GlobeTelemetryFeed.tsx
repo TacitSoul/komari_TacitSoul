@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback, memo } from 'react';
 import { formatSpeedCompact } from '@/lib/utils';
+import { formatReading, readCapacity, readMetric, readWireRate } from '@/lib/liveTelemetry';
 import { useTranslation } from 'react-i18next';
 import { ArrowUp, ArrowDown, AlertTriangle, WifiOff, Link2, Minus } from 'lucide-react';
 import type { NodeWithStatus } from '@/services/api';
@@ -28,22 +29,22 @@ const QUEUE_LIMIT = 12;          // backpressure cap on pending items
 type LogKind = 'signal-lost' | 'link-established' | 'delta' | 'critical';
 
 interface DeltaPayload {
-  cpu: number;
-  cpuDelta: number;
-  ramPct: number;
-  ramDelta: number;
-  netUp: number;
-  netDown: number;
+  cpu: number | null;
+  cpuDelta: number | null;
+  ramPct: number | null;
+  ramDelta: number | null;
+  netUp: number | null;
+  netDown: number | null;
 }
 
 interface LinkPayload {
-  cpu: number;
-  ramPct: number;
+  cpu: number | null;
+  ramPct: number | null;
 }
 
 interface CriticalPayload {
-  cpu: number;
-  ramPct: number;
+  cpu: number | null;
+  ramPct: number | null;
 }
 
 interface FeedItem {
@@ -68,7 +69,7 @@ export function GlobeTelemetryFeed({ nodes, enabled }: GlobeTelemetryFeedProps) 
 
   // ─── Diff state (refs — they shouldn't trigger re-renders) ───────────────
   const prevSnapshotRef = useRef<
-    Map<string, { status: string; cpu: number; ramPct: number }>
+    Map<string, { status: 'online' | 'offline'; cpu: number | null; ramPct: number | null }>
   >(new Map());
   const idRef = useRef(0);
   // Suppresses the very first diff pass: we record the snapshot but don't emit
@@ -178,9 +179,10 @@ export function GlobeTelemetryFeed({ nodes, enabled }: GlobeTelemetryFeedProps) 
       // never overflows on extreme names. Casing intentionally preserved.
       const tag = node.name.length > 16 ? `${node.name.slice(0, 15)}…` : node.name;
       const old = prev.get(node.uuid);
+      if (node.status === 'unknown') { prev.delete(node.uuid); continue; }
 
       if (node.status === 'offline') {
-        if (!isFirstPass && (!old || old.status !== 'offline')) {
+        if (!isFirstPass && old?.status === 'online') {
           newItems.push({
             id: ++idRef.current,
             ts,
@@ -189,19 +191,21 @@ export function GlobeTelemetryFeed({ nodes, enabled }: GlobeTelemetryFeedProps) 
             critical: true,
           });
         }
-        prev.set(node.uuid, { status: 'offline', cpu: 0, ramPct: 0 });
+        prev.set(node.uuid, { status: 'offline', cpu: null, ramPct: null });
         continue;
       }
 
       if (!node.stats) continue;
       const s = node.stats;
-      const cpu = Math.round(s.cpu.usage);
-      const ramPct = s.ram.total > 0 ? Math.round((s.ram.used / s.ram.total) * 100) : 0;
-      const netUp = s.network.up;
-      const netDown = s.network.down;
+      const cpuValue = readMetric(s, 'cpu');
+      const ramValue = readCapacity(s, 'ram', node.mem_total).percent;
+      const cpu = cpuValue === null ? null : Math.round(cpuValue);
+      const ramPct = ramValue === null ? null : Math.round(ramValue);
+      const netUp = readWireRate(s, 'up');
+      const netDown = readWireRate(s, 'down');
 
-      if (!isFirstPass) {
-        if (!old || old.status === 'offline') {
+      if (!isFirstPass && old) {
+        if (old.status === 'offline') {
           newItems.push({
             id: ++idRef.current,
             ts,
@@ -211,11 +215,11 @@ export function GlobeTelemetryFeed({ nodes, enabled }: GlobeTelemetryFeedProps) 
             payload: { cpu, ramPct } satisfies LinkPayload,
           });
         } else {
-          const cpuDelta = cpu - old.cpu;
-          const ramDelta = ramPct - old.ramPct;
-          const isCritical = cpu > 90 || ramPct > 95;
+          const cpuDelta = cpu === null || old.cpu === null ? null : cpu - old.cpu;
+          const ramDelta = ramPct === null || old.ramPct === null ? null : ramPct - old.ramPct;
+          const isCritical = (cpu ?? 0) > 90 || (ramPct ?? 0) > 95;
 
-          if (Math.abs(cpuDelta) >= 4 || Math.abs(ramDelta) >= 4) {
+          if (Math.abs(cpuDelta ?? 0) >= 4 || Math.abs(ramDelta ?? 0) >= 4) {
             newItems.push({
               id: ++idRef.current,
               ts,
@@ -231,7 +235,7 @@ export function GlobeTelemetryFeed({ nodes, enabled }: GlobeTelemetryFeedProps) 
                 netDown,
               } satisfies DeltaPayload,
             });
-          } else if (isCritical && !(old.cpu > 90 || old.ramPct > 95)) {
+          } else if (isCritical && !((old.cpu ?? 0) > 90 || (old.ramPct ?? 0) > 95)) {
             newItems.push({
               id: ++idRef.current,
               ts,
@@ -438,7 +442,8 @@ const FeedRow = memo(function FeedRow({ item, phase, t }: FeedRowProps) {
 
 /* ─────────── Body renderer (per-kind) ─────────── */
 
-function DeltaArrow({ delta }: { delta: number }) {
+function DeltaArrow({ delta }: { delta: number | null }) {
+  if (delta === null) return null;
   if (delta > 0)
     return (
       <ArrowUp
@@ -472,9 +477,9 @@ const LogBody = memo(function LogBody({ item, t }: { item: FeedItem; t: ReturnTy
           <Link2 className="h-2.5 w-2.5" style={{ color: 'var(--success)' }} />
           <span className="uppercase tracking-[0.12em]">{t('hud.feed.linkEstablished')}</span>
           <span className="text-muted-foreground/45">·</span>
-          <span className="font-metric tabular-nums">CPU {String(p.cpu).padStart(3)}%</span>
+          <span className="font-metric tabular-nums">CPU {formatReading(p.cpu, n => `${String(n).padStart(3)}%`)}</span>
           <span className="text-muted-foreground/45">·</span>
-          <span className="font-metric tabular-nums">RAM {String(p.ramPct).padStart(3)}%</span>
+          <span className="font-metric tabular-nums">RAM {formatReading(p.ramPct, n => `${String(n).padStart(3)}%`)}</span>
         </span>
       );
     }
@@ -484,22 +489,22 @@ const LogBody = memo(function LogBody({ item, t }: { item: FeedItem; t: ReturnTy
         <span className="inline-flex items-center gap-1 font-metric tabular-nums">
           <span>CPU</span>
           <DeltaArrow delta={p.cpuDelta} />
-          <span>{String(p.cpu).padStart(3)}%</span>
+          <span>{formatReading(p.cpu, n => `${String(n).padStart(3)}%`)}</span>
           <span className="text-muted-foreground/45">·</span>
           <span>RAM</span>
           <DeltaArrow delta={p.ramDelta} />
-          <span>{String(p.ramPct).padStart(3)}%</span>
+          <span>{formatReading(p.ramPct, n => `${String(n).padStart(3)}%`)}</span>
           <span className="text-muted-foreground/45">·</span>
           <ArrowUp
             className="inline h-2.5 w-2.5 -mt-px"
             style={{ color: 'var(--chart-2)' }}
           />
-          <span>{fmtSpeed(p.netUp)}</span>
+          <span>{formatReading(p.netUp, fmtSpeed)}</span>
           <ArrowDown
             className="inline h-2.5 w-2.5 -mt-px"
             style={{ color: 'var(--chart-1)' }}
           />
-          <span>{fmtSpeed(p.netDown)}</span>
+          <span>{formatReading(p.netDown, fmtSpeed)}</span>
         </span>
       );
     }
@@ -510,9 +515,9 @@ const LogBody = memo(function LogBody({ item, t }: { item: FeedItem; t: ReturnTy
           <AlertTriangle className="h-2.5 w-2.5 motion-safe:animate-pulse" />
           <span className="uppercase tracking-[0.12em]">{t('hud.feed.critical')}</span>
           <span className="text-muted-foreground/45">·</span>
-          <span className="font-metric tabular-nums">CPU {String(p.cpu).padStart(3)}%</span>
+          <span className="font-metric tabular-nums">CPU {formatReading(p.cpu, n => `${String(n).padStart(3)}%`)}</span>
           <span className="text-muted-foreground/45">·</span>
-          <span className="font-metric tabular-nums">RAM {String(p.ramPct).padStart(3)}%</span>
+          <span className="font-metric tabular-nums">RAM {formatReading(p.ramPct, n => `${String(n).padStart(3)}%`)}</span>
         </span>
       );
     }

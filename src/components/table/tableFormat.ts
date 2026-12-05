@@ -3,7 +3,9 @@
  * and the expiry / billing cell.
  */
 import { formatBytes } from '@/matrix/utils/format';
-import { normalizeLimitType, trafficUsed, type TrafficLimitType } from '@/components/cards/cardFormat';
+import { normalizeLimitType, type TrafficLimitType } from '@/components/cards/cardFormat';
+
+import { formatReading, measuredTrafficUsed } from '@/lib/liveTelemetry';
 
 export const SEGMENTS = 10;
 export const LATENCY_BLOCKS = SEGMENTS * 2;
@@ -69,24 +71,24 @@ export interface TrafficCell {
   badge: string | null;
   type: TrafficLimitType;
   /** Used share of the limit, for sorting; used bytes when unlimited. */
-  sortValue: number;
+  sortValue: number | undefined;
 }
 
 export function trafficCell(
-  totalUp: number,
-  totalDown: number,
+  totalUp: number | null,
+  totalDown: number | null,
   limit: number | null | undefined,
   limitType: string | null | undefined,
 ): TrafficCell {
-  const type = normalizeLimitType(limitType);
-  const used = trafficUsed(totalUp, totalDown, type);
+  const type = normalizeLimitType(limitType, limit && limit > 0 ? 'max' : 'sum');
+  const used = measuredTrafficUsed(totalUp, totalDown, type);
   if (!limit || limit <= 0) {
-    return { text: formatBytes(used), badge: null, type, sortValue: used };
+    return { text: formatReading(used, formatBytes), badge: null, type, sortValue: used ?? undefined };
   }
   return {
-    text: compactPair(used, limit),
+    text: used === null ? `— / ${formatBytes(limit)}` : compactPair(used, limit),
     badge: limitTypeShort(type),
     type,
-    sortValue: used / limit,
+    sortValue: used === null ? undefined : used / limit,
   };
 }

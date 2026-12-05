@@ -59,11 +59,13 @@ function MetricCell({
   label,
   value,
   hint,
+  hintLabel,
   accent,
 }: {
   label: string;
   value: React.ReactNode;
   hint?: string;
+  hintLabel?: string;
   accent?: 'default' | 'primary';
 }) {
   return (
@@ -71,12 +73,13 @@ function MetricCell({
       'flex flex-col gap-0.5 px-2.5 py-2 min-w-0 border-r border-border/30 last:border-r-0',
       accent === 'primary' && 'bg-primary/5',
     )}>
-      <div className="flex items-center gap-1">
-        <span className="text-xxs font-mono uppercase tracking-wider text-muted-foreground/60 truncate">{label}</span>
-        {hint && (
+      <div className="flex min-w-0 flex-wrap items-center gap-x-1">
+        <span className="min-w-0 text-xxs font-mono text-muted-foreground break-words">{label}</span>
+        {hint && hintLabel && (
           <Tooltip>
             <TooltipTrigger asChild>
-              <button type="button" className="text-muted-foreground/40 hover:text-muted-foreground/70 cursor-default">
+              <button type="button" aria-label={hintLabel}
+                className="inline-grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
                 <Info className="h-3 w-3" aria-hidden />
               </button>
             </TooltipTrigger>
@@ -181,7 +184,6 @@ export function AssetStatsPanel({ nodes, onClose }: AssetStatsPanelProps) {
               <span className="text-sm font-display font-bold text-muted-foreground/50 uppercase tracking-widest">
                 {t('assetStats.noBillable')}
               </span>
-              <p className="text-xs font-mono text-muted-foreground/60 max-w-xs">{t('assetStats.noBillableHint')}</p>
             </div>
           ) : (
             <>
@@ -213,14 +215,12 @@ export function AssetStatsPanel({ nodes, onClose }: AssetStatsPanelProps) {
                         label={t('assetStats.remaining')}
                         value={formatAssetAmount(bucket.remainingTotal, bucket.currency)}
                         hint={t('assetStats.remainingHint')}
+                        hintLabel={t('assetStats.remainingDetails', { currency: bucket.currency })}
                         accent="primary"
                       />
                     </div>
                   </div>
                 ))}
-                {stats.hasMixedCurrency && (
-                  <p className="text-xxs font-mono text-muted-foreground/50 px-1">{t('assetStats.mixedCurrencyNote')}</p>
-                )}
               </div>
 
               {/* Breakdown — independently scrollable when list is long */}

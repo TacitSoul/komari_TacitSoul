@@ -1,5 +1,5 @@
 /*
- * Globe view — node panel ("节点群状态").
+ * Globe view — node panel.
  *
  * Rows: status + flag + name + system on one line, group / tag chips, then a fixed-column
  * telemetry line (CPU and memory as mini bars with right-aligned values, speeds right-aligned)
@@ -21,84 +21,20 @@
 /* ── header ── */
 
 .fleet-panel-head {
-  display: flex;
   flex: 0 0 auto;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px var(--fp-pad) 12px;
-  border-bottom: 1px solid var(--fp-hair);
-  background: linear-gradient(180deg, color-mix(in oklch, var(--primary) 5%, transparent), transparent);
+  padding: 5px var(--fp-pad) 7px;
 }
 
-.fleet-panel-title {
+.fleet-panel-filter-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.fleet-panel-title-text {
-  color: var(--foreground);
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  line-height: 1.2;
-}
-
-.fleet-panel-count {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 10px;
-  border: 1px solid var(--fp-hair);
-  border-radius: 999px;
-  background: color-mix(in oklch, var(--muted) 55%, transparent);
-  color: var(--muted-foreground);
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-
-.fleet-panel-count-online {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--foreground);
-  font-weight: 700;
-}
-
-.fleet-panel-count-sep {
-  opacity: 0.45;
-}
-
-.fleet-panel-count-offline {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: 2px;
-  color: var(--fp-bad);
-  font-weight: 700;
-}
-
-.fleet-panel-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-}
-
-.fleet-panel-dot.is-online {
-  background: var(--fp-ok);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--fp-ok) 18%, transparent);
-}
-
-.fleet-panel-dot.is-offline {
-  background: var(--fp-bad);
+  gap: 8px;
 }
 
 .fleet-panel-search {
   display: flex;
+  flex: 1 1 auto;
+  min-inline-size: 0;
   align-items: center;
   gap: 2px;
   height: 32px;
@@ -134,7 +70,8 @@
 }
 
 .fleet-panel-search input::placeholder {
-  color: color-mix(in oklch, var(--muted-foreground) 75%, transparent);
+  color: var(--muted-foreground);
+  opacity: 1;
 }
 
 .fleet-panel-icon-btn {
@@ -166,10 +103,43 @@
   outline-offset: 1px;
 }
 
-.fleet-panel-matched {
+.fleet-panel-inline-status {
+  flex: 0 0 auto;
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fleet-panel-inline-status:empty { display: none; }
+
+.fleet-panel-empty {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 12px var(--fp-pad);
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.fleet-panel-empty button {
+  min-block-size: 44px;
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.fleet-panel-empty button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+@media (width < 380px) {
+  [data-fleet-sheet] .fleet-panel-inline-status {
+    position: absolute;
+    inset-inline-start: 0;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 /* ── rows ── */
@@ -223,9 +193,9 @@
 .fleet-row-head {
   display: grid;
   min-width: 0;
-  /* Reserve the same status/flag/system slots even when metadata is absent.
-     The 10.5rem allowance protects chips + system on narrow drawers. */
-  grid-template-columns: 7px 16px minmax(0, min(var(--fp-name-width, 8rem), max(0px, calc(100% - 10.5rem)))) minmax(0, 1fr) 4.5rem;
+  /* Give the name a fraction of the available space even with enlarged text;
+     fixed rem reservations can collapse this column to zero on a phone. */
+  grid-template-columns: 7px 16px minmax(min(48%, 7ch), min(var(--fp-name-width, 8rem), 55%)) minmax(0, 1fr) min(4.5rem, 18%);
   align-items: center;
   gap: 8px;
 }
@@ -253,7 +223,7 @@
   flex: 0 0 auto;
 }
 
-/* All names share the widest natural width; very long names can still ellipsize. */
+/* Share a name column; long names wrap before the neighboring indicators. */
 .fleet-row-name {
   grid-column: 3;
   min-width: 0;
@@ -366,19 +336,20 @@
    and bottoms line up; columns are the same on every row */
 .fleet-row-metrics {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 6px 10px;
   padding-left: 15px;
 }
 
 .fleet-row-metrics > .fleet-gauge {
-  width: 72px;
+  min-width: 72px;
   flex: 0 0 auto;
 }
 
 .fleet-row-metrics > .fleet-rate {
-  width: 48px;
+  min-width: 48px;
   flex: 0 0 auto;
 }
 
@@ -435,7 +406,7 @@
 
 .fleet-gauge-text {
   display: flex;
-  height: 28px;
+  min-height: 28px;
   min-width: 0;
   flex-direction: column;
   justify-content: space-between;
@@ -443,19 +414,19 @@
 
 .fleet-gauge-label {
   color: var(--muted-foreground);
-  font-size: 10.5px;
+  font-size: var(--monitor-type-meta);
   font-weight: 600;
-  line-height: 12px;
+  line-height: 1.15;
   white-space: nowrap;
 }
 
 .fleet-gauge-value {
   color: var(--foreground);
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: var(--monitor-type-label);
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  line-height: 15px;
+  font-weight: 650;
+  line-height: 1.25;
   white-space: nowrap;
 }
 
@@ -472,9 +443,9 @@
   column-gap: 3px;
   row-gap: 0;
   font-family: var(--font-sans);
-  font-size: 10.5px;
+  font-size: var(--monitor-type-meta);
   font-variant-numeric: tabular-nums;
-  line-height: 14px;
+  line-height: 1.25;
   white-space: nowrap;
 }
 
@@ -508,10 +479,6 @@
 }
 
 /* deepspace: a touch more glow on the live dot and selection */
-[data-theme="deepspace"] .fleet-panel-head {
-  background: linear-gradient(180deg, color-mix(in oklch, var(--primary) 9%, transparent), transparent);
-}
-
 [data-theme="deepspace"] .fleet-row.is-selected::before {
   box-shadow: 0 0 10px color-mix(in oklch, var(--primary) 70%, transparent);
 }
@@ -576,6 +543,9 @@
 .fleet-panel-fade.is-visible {
   opacity: 1;
 }
+
+.fleet-flat-roster .fleet-panel-fade { background: linear-gradient(to top, var(--background), transparent); }
+[data-fleet-sheet] .fleet-flat-roster .fleet-panel-fade { background: linear-gradient(to top, var(--card), transparent); }
 
 /* two-line rows: a little tighter than the three-line layout */
 .fleet-row {

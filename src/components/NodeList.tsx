@@ -9,6 +9,7 @@ import { ClusterStatusPanel } from './fleet/ClusterStatusPanel';
 import { FleetFilterBars } from './fleet/FleetFilterBars';
 import { filterByGroupAndRegion } from '@/lib/fleetFilterNodes';
 import { useFleetFilter } from '@/lib/fleetFilter';
+import { useThemeSettings } from '@/matrix/hooks/useThemeSettings';
 
 const MatrixGrid = lazy(() => import('@/matrix/MatrixGrid'));
 const TacitCardGrid = lazy(() => import('@/components/cards/TacitCardGrid'));
@@ -16,18 +17,20 @@ const TacitNodeTable = lazy(() => import('@/components/table/TacitNodeTable'));
 
 interface NodeListProps {
   nodes?: NodeWithStatus[];
+  fleetNodes?: NodeWithStatus[];
   loading?: boolean;
   defaultView?: 'grid' | 'matrix' | 'table';
   /** Opens the chart modal on the latency tab (card view's chart button). */
   onOpenChart?: (uuid: string, name: string) => void;
 }
 
-export function NodeList({ nodes = [], loading = false, defaultView = 'grid', onOpenChart }: NodeListProps) {
+export function NodeList({ nodes = [], fleetNodes = nodes, loading = false, defaultView = 'grid', onOpenChart }: NodeListProps) {
   const { t } = useTranslation();
   const { isLoggedIn, themeConfig } = useAppConfig();
   const showAssetStats = themeConfig.enable_asset_stats && isLoggedIn;
   const [assetStatsOpen, setAssetStatsOpen] = useState(false);
-  const fleetFilter = useFleetFilter();
+  const filterSettings = useThemeSettings();
+  const fleetFilter = useFleetFilter(nodes, filterSettings);
 
   // Group tabs + region bar only filter the canonical backend-ordered list.
   // Do not introduce a second tie-break after the API has restored admin order.
@@ -100,7 +103,7 @@ export function NodeList({ nodes = [], loading = false, defaultView = 'grid', on
   return (
     <div className="space-y-4 sm:space-y-5">
       {themeConfig.enable_cluster_panel && nodes.length > 0 && (
-        <ClusterStatusPanel nodes={nodes} onOpenAssetStats={showAssetStats ? () => setAssetStatsOpen(true) : undefined} />
+        <ClusterStatusPanel nodes={fleetNodes} onOpenAssetStats={showAssetStats ? () => setAssetStatsOpen(true) : undefined} />
       )}
       {!themeConfig.enable_cluster_panel && showAssetStats && (
         <div className="flex justify-end">
@@ -110,7 +113,7 @@ export function NodeList({ nodes = [], loading = false, defaultView = 'grid', on
           </button>
         </div>
       )}
-      <FleetFilterBars nodes={nodes} />
+      <FleetFilterBars nodes={nodes} selection={fleetFilter} settings={filterSettings} />
 
       {/* Node list content */}
       {nodes.length === 0 ? (
@@ -133,7 +136,7 @@ export function NodeList({ nodes = [], loading = false, defaultView = 'grid', on
         </Suspense>
       )}
       {assetStatsOpen && (
-        <AssetStatsPanel nodes={nodes} onClose={() => setAssetStatsOpen(false)} />
+        <AssetStatsPanel nodes={fleetNodes} onClose={() => setAssetStatsOpen(false)} />
       )}
     </div>
   );

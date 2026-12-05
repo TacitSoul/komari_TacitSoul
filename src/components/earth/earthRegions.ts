@@ -9,14 +9,15 @@
  */
 import countries from 'world-countries';
 import type { NodeWithStatus } from '@/services/api';
+import { countNodeStatuses, summarizeNetworkRates, type ObservedNodeStatus } from '@/lib/liveTelemetry';
 import { getCountryCodeFromRegion } from '@/matrix/utils/geo';
 
-export type RegionStatus = 'online' | 'mixed' | 'offline';
+export type RegionStatus = 'online' | 'mixed' | 'offline' | 'unknown';
 
 export interface EarthRegionNode {
   uuid: string;
   name: string;
-  status: 'online' | 'offline';
+  status: ObservedNodeStatus;
 }
 
 export interface EarthRegion {
@@ -27,10 +28,11 @@ export interface EarthRegion {
   nodes: EarthRegionNode[];
   online: number;
   offline: number;
+  unknown: number;
   status: RegionStatus;
   /** Live upload / download of the region's online nodes (bytes per second). */
-  up: number;
-  down: number;
+  up: number | null;
+  down: number | null;
 }
 
 export interface EarthArc {
@@ -97,36 +99,24 @@ export function nodeRegionCode(node: Pick<NodeWithStatus, 'region'>): string | n
   return code && getCountryIndex().has(code) ? code : null;
 }
 
-function statusOf(online: number, offline: number): RegionStatus {
-  if (online === 0) return 'offline';
-  if (offline === 0) return 'online';
-  return 'mixed';
-}
-
 /** One entry per region with at least one node, largest regions first. */
 export function buildEarthRegions(nodes: readonly NodeWithStatus[]): EarthRegion[] {
-  const groups = new Map<string, EarthRegion>();
+  const groups = new Map<string, NodeWithStatus[]>();
   for (const node of nodes) {
     const code = nodeRegionCode(node);
     if (!code) continue;
-    const coords = regionCoords(code)!;
-    let region = groups.get(code);
-    if (!region) {
-      region = { code, lat: coords[0], lng: coords[1], nodes: [], online: 0, offline: 0, status: 'offline', up: 0, down: 0 };
-      groups.set(code, region);
-    }
-    const online = node.status === 'online';
-    region.nodes.push({ uuid: node.uuid, name: node.name, status: node.status });
-    if (online) {
-      region.online += 1;
-      region.up += node.stats?.network.up ?? 0;
-      region.down += node.stats?.network.down ?? 0;
-    } else {
-      region.offline += 1;
-    }
+    const group = groups.get(code);
+    if (group) group.push(node);
+    else groups.set(code, [node]);
   }
-  const list = Array.from(groups.values());
-  for (const region of list) region.status = statusOf(region.online, region.offline);
+  const list = [...groups].map(([code, members]): EarthRegion => {
+    const [lat, lng] = regionCoords(code)!;
+    const counts = countNodeStatuses(members);
+    const { online, offline, unknown } = counts;
+    const status = offline > 0 ? (online > 0 || unknown > 0 ? 'mixed' : 'offline') : unknown > 0 ? 'unknown' : 'online';
+    return { code, lat, lng, nodes: members.map(({ uuid, name, status }) => ({ uuid, name, status })),
+      ...counts, status, ...summarizeNetworkRates(members) };
+  });
   return list.sort((a, b) => b.nodes.length - a.nodes.length || a.code.localeCompare(b.code));
 }
 
@@ -149,7 +139,7 @@ export function buildHubArcs(regions: readonly EarthRegion[], hubNodeUuid: strin
   if (!hub) return [];
   const arcs: EarthArc[] = [];
   for (const origin of regions) {
-    if (origin.code === hub.code || origin.status === 'offline') continue;
+    if (origin.code === hub.code || !origin.online) continue;
     arcs.push({ id: origin.code, startLat: origin.lat, startLng: origin.lng, endLat: hub.lat, endLng: hub.lng });
     if (arcs.length >= MAX_ARCS) break;
   }

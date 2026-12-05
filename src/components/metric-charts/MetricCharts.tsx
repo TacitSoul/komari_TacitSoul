@@ -73,7 +73,7 @@ export function CpuUsageLineChart({
   const showLegend = mode === 'detail';
   const cfg = { cpu: { label: t('label.cpu'), color: chartColors[0] } };
 
-  if (!chartData.length) {
+  if (!chartData.some(row => row.cpu !== null)) {
     return <EmptyChart>{emptyContent ?? <span className="text-xs font-mono text-muted-foreground">{t('chart.noData')}</span>}</EmptyChart>;
   }
 
@@ -118,7 +118,7 @@ export function SystemLoadLineChart({
   const showLegend = mode === 'detail';
   const cfg = { load: { label: t('label.load'), color: chartColors[1] } };
 
-  if (!chartData.length) {
+  if (!chartData.some(row => row.load !== null)) {
     return <EmptyChart>{emptyContent ?? <span className="text-xs font-mono text-muted-foreground">{t('chart.noData')}</span>}</EmptyChart>;
   }
 
@@ -164,7 +164,7 @@ export function MemoryLineChart({
     swap: { label: t('label.swap'), color: chartColors[8] },
   };
 
-  if (!chartData.length) {
+  if (!chartData.some(row => row.ram !== null || row.swap !== null)) {
     return <EmptyChart>{emptyContent ?? <span className="text-xs font-mono text-muted-foreground">{t('chart.noData')}</span>}</EmptyChart>;
   }
 
@@ -225,7 +225,7 @@ export function DiskUsageLineChart({
   const showLegend = mode === 'detail';
   const cfg = { disk: { label: t('label.disk'), color: chartColors[3] } };
 
-  if (!chartData.length) {
+  if (!chartData.some(row => row.disk !== null)) {
     return <EmptyChart>{emptyContent ?? <span className="text-xs font-mono text-muted-foreground">{t('chart.noData')}</span>}</EmptyChart>;
   }
 
@@ -265,7 +265,7 @@ export function ConnectionsLineChart({
     connections_udp: { label: t('label.udp'), color: chartColors[5] },
   };
 
-  if (!chartData.length) {
+  if (!chartData.some(row => row.connections !== null || row.connections_udp !== null)) {
     return <EmptyChart>{emptyContent ?? <span className="text-xs font-mono text-muted-foreground">{t('chart.noData')}</span>}</EmptyChart>;
   }
 
@@ -317,7 +317,7 @@ export function ProcessLineChart({
   const showLegend = mode === 'detail';
   const cfg = { process: { label: t('chart.process'), color: chartColors[8] } };
 
-  if (!chartData.length) {
+  if (!chartData.some(row => row.process !== null)) {
     return <EmptyChart>{emptyContent ?? <span className="text-xs font-mono text-muted-foreground">{t('chart.noData')}</span>}</EmptyChart>;
   }
 
@@ -383,7 +383,7 @@ export function NetworkTrafficAreaChart({
 
   const fillOpacity = mode === 'modal' ? 0.12 : 0.15;
 
-  if (!chartData.length) {
+  if (!chartData.some(row => row.network_in !== null || row.network_out !== null)) {
     return <EmptyChart>{emptyContent ?? <span className="text-xs font-mono text-muted-foreground">{t('chart.noData')}</span>}</EmptyChart>;
   }
 

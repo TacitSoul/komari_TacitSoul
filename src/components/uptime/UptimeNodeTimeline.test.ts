@@ -1,0 +1,29 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createInstance } from 'i18next';
+import { I18nextProvider } from 'react-i18next';
+import { expect, it } from 'vitest';
+import en from '@/locales/en.json';
+import { UptimeNodeTimeline } from './UptimeNodeTimeline';
+
+async function render(slots: Parameters<typeof UptimeNodeTimeline>[0]['slots']) {
+  const i18n = createInstance();
+  await i18n.init({ lng: 'en', resources: { en: { translation: en } } });
+  return renderToStaticMarkup(createElement(I18nextProvider, { i18n },
+    createElement(UptimeNodeTimeline, { slots, name: 'Lab' })));
+}
+
+it('offers one named input with a truthful reading when the latest bucket is unknown', async () => {
+  const html = await render([
+    { start: 0, end: 3600000, status: 'online', onlineMs: 3600000, offlineMs: 0 },
+    { start: 3600000, end: 7200000, status: 'unknown', onlineMs: 0, offlineMs: 0 },
+  ]);
+  expect(html.match(/tabindex="0"/g)).toHaveLength(1);
+  expect(html).toMatch(/role="slider"[^>]+aria-label="Availability for Lab"[^>]+aria-valuenow="2"/);
+  expect(html).toContain(en.uptime.slotNoData);
+  expect(html).not.toContain('role="img"');
+});
+
+it('does not render a focusable range for empty history', async () => {
+  expect(await render([])).toBe('');
+});

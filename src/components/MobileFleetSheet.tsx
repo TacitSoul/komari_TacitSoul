@@ -4,6 +4,7 @@ import { ChevronUp, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { NodeWithStatus } from '@/services/api';
 import { cn } from '@/lib/utils';
+import { countNodeStatuses } from '@/lib/liveTelemetry';
 
 interface MobileFleetSheetProps {
   nodes: NodeWithStatus[];
@@ -11,23 +12,26 @@ interface MobileFleetSheetProps {
   onClearSelection?: () => void;
   /** Whether a new roster selection should open the sheet. */
   autoExpandOnSelect?: boolean;
+  initiallyOpen?: boolean;
   children: ReactNode;
 }
 
 const SHEET_STATES = ['peek', 'half', 'open'] as const;
 type SheetState = typeof SHEET_STATES[number];
 const COMPACT_SHEET_STATES: readonly SheetState[] = ['peek', 'open'];
-const MIN_HALF_STAGE_HEIGHT = 285; // The 60% cap needs room for a ~170px half sheet.
+// Below this, the 60% cap cannot leave room for the handle, filters and
+// two standard roster rows. Skip the half stop instead of clipping the list.
+const MIN_HALF_STAGE_HEIGHT = 440;
 const SHEET_HEIGHT: Record<SheetState, string> = {
   peek: '8%',
-  half: 'min(60%, clamp(170px, 32%, 216px))',
+  half: 'min(60%, clamp(264px, 43%, 300px))',
   open: '100%',
 };
 
-export function MobileFleetSheet({ nodes, selectedNodeId, onClearSelection, autoExpandOnSelect = true, children }: MobileFleetSheetProps) {
+export function MobileFleetSheet({ nodes, selectedNodeId, onClearSelection, autoExpandOnSelect = true, initiallyOpen = false, children }: MobileFleetSheetProps) {
   const { t } = useTranslation();
   const contentId = useId();
-  const [{ state, compact }, setSheet] = useState<{ state: SheetState; compact: boolean }>({ state: 'peek', compact: false });
+  const [{ state, compact }, setSheet] = useState<{ state: SheetState; compact: boolean }>({ state: initiallyOpen ? 'open' : 'peek', compact: false });
   const lastSelectedRef = useRef<string | null>(null);
   const sheetRef = useRef<HTMLElement>(null);
   const handleRef = useRef<HTMLButtonElement>(null);
@@ -57,8 +61,7 @@ export function MobileFleetSheet({ nodes, selectedNodeId, onClearSelection, auto
     lastSelectedRef.current = selectedNodeId;
   }, [selectedNodeId, autoExpandOnSelect]);
 
-  const onlineCount = nodes.reduce((acc, n) => acc + (n.status === 'online' ? 1 : 0), 0);
-  const offlineCount = nodes.length - onlineCount;
+  const { online, offline, unknown } = countNodeStatuses(nodes);
 
   const clearRosterSelection = useCallback(() => {
     if (selectedNodeId) onClearSelection?.();
@@ -95,7 +98,7 @@ export function MobileFleetSheet({ nodes, selectedNodeId, onClearSelection, auto
   return (
     <section
       ref={sheetRef}
-      aria-label={t('fleet.status')}
+      aria-label={t('fleet.roster')}
       data-fleet-sheet={state}
       data-fleet-compact={compact || undefined}
       className={cn(
@@ -137,8 +140,9 @@ export function MobileFleetSheet({ nodes, selectedNodeId, onClearSelection, auto
             <span className="inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5">
               {!isOpen && (
                 <>
-                  <span className="tabular-nums text-success">{onlineCount} {t('status.on')}</span>
-                  <span className="tabular-nums text-destructive">{offlineCount} {t('status.off')}</span>
+                  {(online > 0 || !unknown) && <span className={cn('tabular-nums', online > 0 && 'text-success')} data-fleet-online={online}>{online} {t('status.on')}</span>}
+                  {(offline > 0 || !unknown) && <span className={cn('tabular-nums', offline > 0 && 'text-destructive')} data-fleet-offline={offline}>{offline} {t('status.off')}</span>}
+                  {unknown > 0 && <span data-fleet-unknown={unknown} aria-label={t('telemetry.unknownCount', { count: unknown })}>—</span>}
                 </>
               )}
               {isOpen

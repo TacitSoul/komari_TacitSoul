@@ -45,6 +45,7 @@ describe('parseThemeConfigFromPublicSettings', () => {
   it('returns defaults when publicSettings is null', () => {
     const tc = parseThemeConfigFromPublicSettings(null);
     expect(tc.globe_mode).toBe('dynamic');
+    expect(tc.globe_respect_reduced_motion).toBe(true);
     expect(tc.globe_marker_style).toBe('rich');
     expect(tc.default_view).toBe('globe');
   });

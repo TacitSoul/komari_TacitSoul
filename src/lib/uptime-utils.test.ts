@@ -18,7 +18,7 @@ import { apiService, type NodeWithStatus } from '@/services/api';
 import { rpc2Client } from '@/lib/rpc2';
 import { UptimeView } from '@/components/UptimeView';
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }));
 vi.mock('@/lib/rpc2', () => ({ rpc2Client: { call: vi.fn() } }));
 
 afterEach(() => {
@@ -54,9 +54,7 @@ describe('computeUptime', () => {
     const start = observableStart(new Date(NOW - 20 * DAY).toISOString(), 1.5, NOW);
     expect(start).toBe(NOW - 1.5 * HOUR);
     const result = computeUptime([], 24, start, NOW);
-    expect(result.offlineMs).toBe(1.5 * HOUR);
-    expect(result.offlineSlots).toBe(2);
-    expect(result.totalSlots).toBe(2);
+    expect(result).toMatchObject({ uptimePercent: null, offlineMs: 0, offlineSlots: 0, totalSlots: 0, unknownMs: 1.5 * HOUR });
     expect(observableStart('invalid', 744, NOW)).toBe(NOW - 744 * HOUR);
   });
 
@@ -66,18 +64,15 @@ describe('computeUptime', () => {
     expect(result.slots.every(s => s.status === 'unknown')).toBe(true);
   });
 
-  it('U2 measures a 30-minute outage inside an hour as partial and about 97.9% over 24 hours', () => {
+  it('U2 leaves a 30-minute reporting gap unknown rather than inventing downtime', () => {
     const gapStart = NOW - 12 * HOUR;
     const records = recordsBetween(NOW - DAY, NOW).filter(r => {
       const time = Date.parse(r.time);
       return time < gapStart || time >= gapStart + 30 * MINUTE;
     });
     const result = computeUptime(records, 24, -Infinity, NOW);
-    expect(result.uptimePercent).toBeCloseTo(97.9167, 3);
-    expect(result.slots[12]).toMatchObject({ status: 'partial', onlineMs: 30 * MINUTE, offlineMs: 30 * MINUTE });
-    expect(result.offlineMs).toBe(30 * MINUTE);
-    expect(result.offlineSlots).toBe(1);
-    expect(result.lastIncident).toBe(gapStart + 30 * MINUTE);
+    expect(result).toMatchObject({ uptimePercent: null, offlineMs: 0, offlineSlots: 0, lastIncident: null, unknownMs: 30 * MINUTE });
+    expect(result.slots[12]).toMatchObject({ status: 'unknown', onlineMs: 30 * MINUTE, offlineMs: 0 });
   });
 
   it('U2 does not let a single five-minute record make an hour fully online', () => {
@@ -87,8 +82,9 @@ describe('computeUptime', () => {
       return time <= start || time >= start + HOUR;
     });
     const result = computeUptime(records, 24, -Infinity, NOW);
-    expect(result.slots[12]).toMatchObject({ status: 'offline', onlineMs: 5 * MINUTE, offlineMs: 55 * MINUTE });
-    expect(result.uptimePercent).toBeCloseTo((1 - 55 / 1440) * 100);
+    expect(result.slots[12]).toMatchObject({ status: 'unknown', onlineMs: 5 * MINUTE, offlineMs: 0 });
+    expect(result.unknownMs).toBe(55 * MINUTE);
+    expect(result.uptimePercent).toBeNull();
   });
 
   it.each([
@@ -108,8 +104,7 @@ describe('computeUptime', () => {
     expect(result.slots[23].onlineMs).toBe(57.5 * MINUTE);
     expect(result.offlineMs).toBe(0);
     const overdue = computeUptime(recordsBetween(NOW - DAY, NOW - 20 * MINUTE), 24, -Infinity, NOW);
-    expect(overdue.offlineMs).toBe(12.5 * MINUTE);
-    expect(overdue.lastIncident).toBe(NOW);
+    expect(overdue).toMatchObject({ uptimePercent: null, offlineMs: 0, lastIncident: null, unknownMs: 15 * MINUTE });
   });
 
   it('U2 uses the tier fallback for a single daily bucket', () => {
@@ -122,8 +117,7 @@ describe('computeUptime', () => {
     const records = recordsBetween(NOW - DAY - MINUTE, NOW - HOUR - MINUTE);
     records.push({ time: new Date(NOW - 6 * MINUTE).toISOString() });
     const result = computeUptime(records, 24, -Infinity, NOW);
-    expect(result.offlineMs).toBe(50 * MINUTE);
-    expect(result.lastIncident).toBe(NOW - 6 * MINUTE);
+    expect(result).toMatchObject({ offlineMs: 0, lastIncident: null, unknownMs: 50 * MINUTE });
   });
 
   it('U1/U2 handles 22 daily bucket starts for a node created 21 days ago like Komari 1.6.1', () => {
@@ -133,7 +127,7 @@ describe('computeUptime', () => {
     const records = recordsBetween(newest - 21 * DAY, newest, DAY);
     expect(records).toHaveLength(22);
     const result = computeUptime(records, 720, observableStart(new Date(created).toISOString(), 744, now), now);
-    expect(result.slots).toHaveLength(30);
+    expect(result.slots).toHaveLength(31);
     expect(result.slots.some(s => s.status === 'unknown')).toBe(true);
     expect(result).toMatchObject({ uptimePercent: 100, offlineMs: 0, offlineSlots: 0, lastIncident: null });
   });
@@ -152,29 +146,31 @@ describe('computeUptime', () => {
       const time = Date.parse(r.time);
       return time < NOW - 10 * HOUR || time >= NOW - 8 * HOUR;
     });
-    expect(computeUptime(records, 24, -Infinity, NOW).offlineMs).toBe(2 * HOUR);
+    expect(computeUptime(records, 24, -Infinity, NOW)).toMatchObject({ offlineMs: 0, unknownMs: 2 * HOUR });
   });
 
   it('U9 aligns grids for rows loaded minutes apart', () => {
     const a = computeUptime([], 24, -Infinity, NOW + MINUTE);
     const b = computeUptime([], 24, -Infinity, NOW + 30 * MINUTE);
-    expect(a.slots.map(s => s.start)).toEqual(b.slots.map(s => s.start));
+    expect(a.slots.map(s => s.bucketStart)).toEqual(b.slots.map(s => s.bucketStart));
+    expect(a.slots[0].start).toBe(NOW + MINUTE - DAY);
+    expect(b.slots[0].start).toBe(NOW + 30 * MINUTE - DAY);
   });
 
   it('U1/U9 includes the current partial slot without inventing downtime before the API window', () => {
     const now = NOW + 23 * MINUTE;
     const records = recordsBetween(now - DAY, now);
     const result = computeUptime(records, 24, -Infinity, now);
-    expect(result.slots).toHaveLength(24);
-    expect(result.slots[0].start).toBe(NOW - DAY + HOUR);
-    expect(result.slots[23]).toMatchObject({ end: now, status: 'online', onlineMs: 23 * MINUTE });
+    expect(result.slots).toHaveLength(25);
+    expect(result.slots[0].start).toBe(now - DAY);
+    expect(result.slots.at(-1)).toMatchObject({ end: now, status: 'online', onlineMs: 23 * MINUTE });
     expect(result.uptimePercent).toBe(100);
     expect(result.offlineMs).toBe(0);
     const created = now - 10 * MINUTE;
     const fresh = computeUptime(records, 24, created, now);
     expect(fresh.uptimePercent).toBe(100);
     expect(fresh.totalSlots).toBe(1);
-    expect(fresh.slots[23].onlineMs).toBe(10 * MINUTE);
+    expect(fresh.slots.at(-1)?.onlineMs).toBe(10 * MINUTE);
   });
 });
 
@@ -195,7 +191,7 @@ describe('summarizeUptime', () => {
       ['failed', { result: null, failed: true }],
       ['stale', { result: healthy, failed: true }],
     ]);
-    expect(summarizeUptime(['empty', 'failed', 'stale'], data, 99.9)).toMatchObject({ avg: 0, measured: 1, loaded: 3, failed: 2, atTarget: 0, downtimeHours: 24 });
+    expect(summarizeUptime(['empty', 'failed', 'stale'], data, 99.9)).toMatchObject({ avg: null, measured: 0, loaded: 3, failed: 2, atTarget: 0, downtimeHours: 0, coverage: 0 });
     expect(summarizeUptime(['failed', 'stale'], data, 99.9)).toMatchObject({ avg: null, measured: 0, failed: 2, downtimeHours: 0, lastIncident: null, fleet: [] });
   });
 
@@ -217,20 +213,20 @@ describe('summarizeUptime', () => {
     b.slots.reverse();
     const stats = summarizeUptime(['a', 'b'], new Map([['a', success(a)], ['b', success(b)]]), 99.9);
     expect(stats.fleet).toHaveLength(25);
-    expect(stats.fleet[0]).toMatchObject({ start: NOW - DAY, total: 1, down: 1 });
-    expect(stats.fleet[1]).toMatchObject({ start: NOW - DAY + HOUR, total: 2, down: 1 });
-    expect(stats.fleet[24]).toMatchObject({ start: NOW, total: 1 });
+    expect(stats.fleet[0]).toMatchObject({ start: NOW - DAY, total: 0, down: 0 });
+    expect(stats.fleet[1]).toMatchObject({ start: NOW - DAY + HOUR, total: 1, down: 0 });
+    expect(stats.fleet[24]).toMatchObject({ start: NOW, total: 0 });
   });
 
-  it('U2 sums actual downtime and preserves partial fleet status', () => {
+  it('U2 keeps gaps out of fleet downtime and marks an unverified interval', () => {
     const records = recordsBetween(NOW - DAY, NOW).filter(r => {
       const time = Date.parse(r.time);
       return time < NOW - HOUR || time >= NOW - 30 * MINUTE;
     });
     const stats = summarizeUptime(['node'], new Map([['node', success(computeUptime(records, 24, -Infinity, NOW))]]), 99.9);
-    expect(stats.downtimeHours).toBe(0.5);
-    expect(stats.lastIncident).toBe(NOW - 30 * MINUTE);
-    expect(stats.fleet[23]).toMatchObject({ down: 1, total: 1, partial: true });
+    expect(stats.downtimeHours).toBe(0);
+    expect(stats.lastIncident).toBeNull();
+    expect(stats.fleet[23]).toMatchObject({ down: 0, total: 0, partial: false });
   });
 });
 
@@ -302,6 +298,12 @@ describe('uptime history requests', () => {
   it('U3 treats a successful empty history as success, not a transport failure', async () => {
     vi.spyOn(rpc2Client, 'call').mockResolvedValue({ records: [], count: 0, from: '', to: '' });
     await expect(apiService.getLoadHistory('node', 720, { loadType: 'cpu', throwOnError: true })).resolves.toMatchObject({ records: [], count: 0 });
+  });
+
+  it('rejects malformed records only for the availability consumer', async () => {
+    vi.spyOn(rpc2Client, 'call').mockResolvedValue({ records: 'broken', count: 0 });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(apiService.getLoadHistory('node', 24, { strictRecords: true, throwOnError: true })).rejects.toThrow('Invalid load history records');
   });
 
   it('U3 rejects a missing response rather than treating it as an empty history', async () => {

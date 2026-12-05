@@ -1,18 +1,21 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { AlertTriangle, Fingerprint, Globe, LayoutGrid, LayoutDashboard, List, Settings, Shield, SlidersHorizontal, User } from 'lucide-react';
+import { AlertTriangle, ChartNoAxesCombined, Check, Fingerprint, Globe, LayoutGrid, LayoutDashboard, List, PanelTop, Settings, Shield, SlidersHorizontal, Table2, User } from 'lucide-react';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { ViewTabs, type ViewTab } from '@/components/ViewTabs';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import {
+  homeViewPanelId,
+  isDashboardViewEnabled,
   prefetchDashboardView,
   useViewMode,
   type ViewMode,
 } from '@/contexts/ViewModeContext';
 import { useAppConfig } from '@/hooks/useAppConfig';
+import { useRovingMenu } from '@/hooks/useRovingMenu';
 import { usePrivacyMode } from '@/hooks/usePrivacyMode';
 import { cn } from '@/lib/utils';
 
@@ -22,6 +25,24 @@ interface AppHeaderProps {
   logoSrc: string;
   hasCriticalNode: boolean;
 }
+
+function ViewMatrixDots(props: { className?: string; 'aria-hidden'?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+      {[5, 12, 19].flatMap(y => [5, 12, 19].map(x => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r={1.6} />
+      )))}
+    </svg>
+  );
+}
+
+const desktopViewIcons: Record<ViewMode, ViewTab<ViewMode>['icon']> = {
+  globe: Globe,
+  matrix: ViewMatrixDots,
+  grid: PanelTop,
+  table: Table2,
+  uptime: ChartNoAxesCombined,
+};
 
 function CriticalLoadBanner({ compact }: { compact?: boolean }) {
   const { t } = useTranslation();
@@ -39,6 +60,59 @@ function CriticalLoadBanner({ compact }: { compact?: boolean }) {
           <span className="hidden lg:inline uppercase tracking-widest glitch-text">{t('hud.criticalLoadBanner')}</span>
           <span className="lg:hidden uppercase">{t('hud.criticalLoadShort')}</span>
         </>
+      )}
+    </div>
+  );
+}
+
+function MobileAccountTools({ loggedIn, privacyMode, onPrivacy }: {
+  loggedIn: boolean;
+  privacyMode: boolean;
+  onPrivacy: () => void;
+}) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const menu = useRovingMenu();
+  const menuId = useId();
+  const openAdmin = () => { window.location.href = '/admin'; };
+  const { open: menuOpen, close: closeMenu } = menu;
+  const open = loggedIn && menuOpen;
+  useEffect(() => {
+    if (!loggedIn && menuOpen) closeMenu(false);
+  }, [loggedIn, menuOpen, closeMenu]);
+  const itemClass = 'mobile-account-item flex w-full min-h-[44px] items-center gap-2 rounded-md px-2 py-1.5 text-left text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-2px]';
+
+  return (
+    <div className="relative shrink-0" ref={menu.rootRef} onBlur={e => menu.onBlur(e.relatedTarget)}>
+      <Button
+        ref={menu.triggerRef} type="button" variant="ghost" size="sm"
+        className="h-9 w-9 p-0 hover:bg-muted/50"
+        data-mobile-account-trigger="true"
+        aria-label={t(loggedIn ? 'action.accountTools' : 'action.admin')}
+        aria-haspopup={loggedIn ? 'menu' : undefined}
+        aria-expanded={loggedIn ? open : undefined}
+        aria-controls={open ? menuId : undefined}
+        onClick={loggedIn ? menu.toggle : openAdmin}
+        onKeyDown={loggedIn ? menu.onTriggerKey : undefined}
+      >
+        {loggedIn ? <User className="h-4 w-4" aria-hidden /> : <Settings className="h-4 w-4" aria-hidden />}
+      </Button>
+      {open && (
+        <div id={menuId} ref={menu.menuRef} role="menu" aria-label={t('action.accountTools')}
+          className="mobile-account-menu absolute right-0 top-full z-[65] mt-1 rounded-lg border border-border bg-popover shadow-lg"
+          onKeyDown={menu.onMenuKey}>
+          <button type="button" role="menuitem" tabIndex={-1} className={itemClass} onClick={openAdmin}>
+            <Settings size={16} aria-hidden className="shrink-0" /><span>{t('action.admin')}</span>
+          </button>
+          <button type="button" role="menuitem" tabIndex={-1} className={itemClass}
+            onClick={() => { menu.close(); navigate('/theme-settings'); }}>
+            <SlidersHorizontal size={16} aria-hidden className="shrink-0" /><span>{t('settings.title')}</span>
+          </button>
+          <button type="button" role="menuitemcheckbox" aria-checked={privacyMode} tabIndex={-1} className={itemClass} onClick={onPrivacy}>
+            <Fingerprint size={16} aria-hidden className="shrink-0" /><span>{t('privacy.label')}</span>
+            {privacyMode && <Check size={16} aria-hidden className="shrink-0 ms-auto" />}
+          </button>
+        </div>
       )}
     </div>
   );
@@ -104,25 +178,28 @@ function HeaderUtilityControls({ layout }: { layout: 'desktop' | 'mobile' }) {
 
   if (isDesktop) {
     return (
-      <div className="flex items-center gap-1">
+      <div className="header-desktop-utility flex shrink-0 items-center gap-1">
+        {/* Keep the read-only controls anchored even before the account check. */}
+        <div className="header-account-shortcuts flex items-center gap-1">
+          {appConfig.isLoggedIn && (
+            <Tooltip>
+              <TooltipTrigger asChild>{privacyButton}</TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs font-mono">
+                {privacyMode ? t('privacy.on') : t('privacy.off')}
+              </TooltipContent>
+            </Tooltip>
+          )}
+          {appConfig.isLoggedIn && (
+            <Tooltip>
+              <TooltipTrigger asChild>{themeSettingsButton}</TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs font-mono">
+                {t('settings.title')}
+              </TooltipContent>
+            </Tooltip>
+          )}
+        </div>
         <LanguageSwitcher />
         <ThemeSwitcher />
-        {appConfig.isLoggedIn && (
-          <Tooltip>
-            <TooltipTrigger asChild>{privacyButton}</TooltipTrigger>
-            <TooltipContent side="bottom" className="text-xs font-mono">
-              {privacyMode ? t('privacy.on') : t('privacy.off')}
-            </TooltipContent>
-          </Tooltip>
-        )}
-        {appConfig.isLoggedIn && (
-          <Tooltip>
-            <TooltipTrigger asChild>{themeSettingsButton}</TooltipTrigger>
-            <TooltipContent side="bottom" className="text-xs font-mono">
-              {t('settings.title')}
-            </TooltipContent>
-          </Tooltip>
-        )}
         <Tooltip>
           <TooltipTrigger asChild>{adminButton}</TooltipTrigger>
           <TooltipContent side="bottom" className="text-xs font-mono">
@@ -134,12 +211,10 @@ function HeaderUtilityControls({ layout }: { layout: 'desktop' | 'mobile' }) {
   }
 
   return (
-    <div className="flex items-center gap-1 shrink-0">
+    <div className="header-mobile-actions flex items-center gap-1 shrink-0">
       <LanguageSwitcher />
       <ThemeSwitcher />
-      {appConfig.isLoggedIn && privacyButton}
-      {appConfig.isLoggedIn && themeSettingsButton}
-      {adminButton}
+      <MobileAccountTools loggedIn={appConfig.isLoggedIn} privacyMode={privacyMode} onPrivacy={togglePrivacyMode} />
     </div>
   );
 }
@@ -162,13 +237,13 @@ export function AppHeader({ siteName, siteDescription, logoSrc, hasCriticalNode 
       { mode: 'table', icon: List, label: t('view.table') },
       { mode: 'uptime', icon: Shield, label: t('view.uptime') },
     ];
-    return all.filter(({ mode }) => {
-      if (mode === 'globe') return themeConfig.enable_globe;
-      if (mode === 'uptime') return themeConfig.enable_uptime;
-      if (mode === 'matrix') return themeConfig.enable_matrix;
-      return true;
-    });
+    return all.filter(({ mode }) => isDashboardViewEnabled(mode, themeConfig));
   }, [t, themeConfig]);
+
+  const desktopViewButtons = useMemo(() => viewButtons.map(tab => ({
+    ...tab,
+    icon: desktopViewIcons[tab.mode],
+  })), [viewButtons]);
 
   const handleViewTabChange = useCallback(
     (mode: ViewMode) => {
@@ -180,9 +255,9 @@ export function AppHeader({ siteName, siteDescription, logoSrc, hasCriticalNode 
 
   const handleViewTabHover = useCallback(
     (mode: ViewMode) => {
-      if (mode !== viewMode) prefetchDashboardView(mode);
+      if (appConfig.loaded && mode !== viewMode) prefetchDashboardView(mode);
     },
-    [viewMode],
+    [appConfig.loaded, viewMode],
   );
 
   return (
@@ -204,14 +279,15 @@ export function AppHeader({ siteName, siteDescription, logoSrc, hasCriticalNode 
             </button>
             {hasCriticalNode && <CriticalLoadBanner />}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <ViewTabs
-              tabs={viewButtons}
+              tabs={desktopViewButtons}
               value={viewMode}
               onChange={handleViewTabChange}
               onHoverIntent={handleViewTabHover}
+              panelId={isDashboard && appConfig.loaded ? homeViewPanelId : undefined}
               labelBreakpoint="sm"
-              className="header-desktop-view-tabs"
+              className="header-desktop-view-tabs overflow-x-auto scrollbar-none"
             />
             <HeaderUtilityControls layout="desktop" />
           </div>
@@ -236,6 +312,7 @@ export function AppHeader({ siteName, siteDescription, logoSrc, hasCriticalNode 
             value={viewMode}
             onChange={handleViewTabChange}
             onHoverIntent={handleViewTabHover}
+            panelId={isDashboard && appConfig.loaded ? homeViewPanelId : undefined}
             labelBreakpoint="always"
             className="min-w-0 max-w-full flex-1 overflow-x-auto scrollbar-none"
           />

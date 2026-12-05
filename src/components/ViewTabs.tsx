@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
@@ -16,6 +16,7 @@ interface ViewTabsProps<T extends string> {
   onChange: (mode: T) => void;
   /** Prefetch on hover/focus — used to warm async chunks before navigation. */
   onHoverIntent?: (mode: T) => void;
+  panelId?: (mode: T) => string;
   /** Label visibility. Breakpoint values keep labels hidden below that width. */
   labelBreakpoint?: 'sm' | 'md' | 'lg' | 'never' | 'always';
   className?: string;
@@ -40,12 +41,12 @@ export function ViewTabs<T extends string>({
   value,
   onChange,
   onHoverIntent,
+  panelId,
   labelBreakpoint = 'md',
   className,
 }: ViewTabsProps<T>) {
   const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
-  const groupId = useId();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Map<T, HTMLButtonElement>>(new Map());
@@ -76,7 +77,7 @@ export function ViewTabs<T extends string>({
   return (
     <div
       ref={containerRef}
-      role="tablist"
+      role={panelId ? 'tablist' : 'group'}
       aria-label={t('view.tablistLabel', { defaultValue: 'View mode' })}
       className={cn(
         'relative inline-flex max-w-full min-w-0 items-center rounded-md p-0.5',
@@ -112,14 +113,17 @@ export function ViewTabs<T extends string>({
               else tabRefs.current.delete(mode);
             }}
             type="button"
-            role="tab"
-            aria-selected={isActive}
-            aria-controls={`${groupId}-${mode}`}
-            tabIndex={isActive ? 0 : -1}
+            role={panelId ? 'tab' : undefined}
+            data-view-selected={isActive ? 'true' : undefined}
+            aria-label={label}
+            aria-selected={panelId ? isActive : undefined}
+            aria-controls={panelId?.(mode)}
+            tabIndex={panelId && !isActive ? -1 : undefined}
             onMouseEnter={() => { if (!isActive) onHoverIntent?.(mode); }}
             onFocus={() => { if (!isActive) onHoverIntent?.(mode); }}
             onClick={() => onChange(mode)}
             onKeyDown={event => {
+              if (!panelId) return;
               const nextIndex = getViewTabIndex(event.key, index, tabs.length);
               if (nextIndex === null) return;
               event.preventDefault();
@@ -129,13 +133,13 @@ export function ViewTabs<T extends string>({
             }}
             title={label}
             className={cn(
-              'relative z-10 inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded px-2.5 sm:h-7 sm:min-w-0 sm:px-2',
+              'view-tab relative z-10 inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded px-2.5 sm:h-7 sm:min-w-0 sm:px-2',
               'text-xxs font-mono font-bold uppercase tracking-[0.14em]',
               'transition-colors duration-200 ease-out cursor-pointer',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-1 focus-visible:ring-offset-background',
               isActive
                 ? 'text-foreground'
-                : 'text-muted-foreground/75 hover:text-foreground',
+                : 'text-muted-foreground hover:text-foreground',
             )}
           >
             <Icon

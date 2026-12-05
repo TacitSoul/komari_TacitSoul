@@ -237,8 +237,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   min-width: 0;
+  flex-wrap: wrap;
 }
 
 .traffic-stat-label,
@@ -255,7 +256,8 @@
 
 .traffic-stat-value {
   flex: 0 0 auto;
-  font-size: 20px;
+  font-size: var(--monitor-type-reading);
+  line-height: 1.25;
   font-weight: 700;
   letter-spacing: -0.03em;
 }
@@ -305,9 +307,9 @@
 .traffic-stat-unit,
 .server-health-unit,
 .server-card-meta-unit {
-  margin-left: 2px;
-  color: var(--ts-text-tertiary);
-  font-size: 11px;
+  margin-inline-start: .2em;
+  color: var(--ts-text-secondary);
+  font-size: var(--monitor-type-meta);
   font-weight: 500;
 }
 
@@ -422,86 +424,80 @@
   gap: 22px;
 }
 
-/* 三网模式沿用单线路“延迟 / 丢包”双图语义：左右按指标分组、每列三行线路，
-   分桶颜色表达真实延迟与丢包状态。 */
+/* Each target keeps both readings and their samples in the same row. */
 .multi-ping-status {
   min-width: 0;
+  container: probe-readings / inline-size;
 }
 
-.multi-ping-columns {
+.multi-ping-headings,
+.multi-ping-line {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: minmax(0, 1.15fr) repeat(2, minmax(0, 1fr));
+  gap: 5px 12px;
+  align-items: start;
 }
 
-.multi-ping-metric-column {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 7px;
+.multi-ping-headings {
+  padding-block-end: 4px;
+  color: var(--ts-text-secondary);
+  font-size: var(--monitor-type-meta);
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.multi-ping-line {
+  padding-block: 6px;
+  border-block-start: 1px solid var(--ts-hairline);
 }
 
 .multi-ping-metric-row {
-  display: flex;
+  display: grid;
   min-width: 0;
-  flex-direction: column;
   gap: 3px;
-}
-
-.multi-ping-metric-head {
-  display: flex;
-  min-width: 0;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.multi-ping-metric-head.is-value-only {
-  justify-content: flex-end;
 }
 
 .multi-ping-name-wrap {
   display: flex;
+  flex-wrap: wrap;
   min-width: 0;
-  align-items: center;
-  gap: 4px;
+  align-items: baseline;
+  gap: 2px 6px;
 }
 
 .multi-ping-name {
-  display: block;
   min-width: 0;
-  overflow: hidden;
   color: var(--ts-text-secondary);
-  font-size: 10.5px;
-  font-weight: 640;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--monitor-type-meta);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .multi-ping-unassigned {
-  flex: 0 0 auto;
-  padding: 1px 3px;
+  padding-inline: 3px;
   border-radius: 3px;
   background: color-mix(in srgb, var(--ts-status-warning) 14%, transparent);
-  color: color-mix(in srgb, var(--ts-status-warning) 84%, var(--ts-text-primary));
-  font-size: 8px;
-  font-weight: 680;
-  line-height: 1.25;
+  color: var(--ts-readable-warning);
+  font-size: var(--monitor-type-meta);
+  line-height: 1.3;
 }
 
 .multi-ping-value {
-  flex: 0 0 auto;
-  font-size: 11.5px;
-  font-weight: 720;
-  letter-spacing: 0;
-  white-space: nowrap;
+  font-size: var(--monitor-type-label);
+  font-weight: 650;
+  line-height: 1.3;
+  text-align: end;
+  overflow-wrap: anywhere;
 }
 
 .multi-ping-value small {
-  margin-left: 2px;
-  color: var(--ts-text-tertiary);
-  font-size: 8.5px;
-  font-weight: 540;
+  margin-inline-start: .2em;
+  color: var(--ts-text-secondary);
+  font-size: var(--monitor-type-meta);
+  font-weight: 500;
 }
 
 .multi-ping-buckets {
@@ -511,41 +507,14 @@
   height: 11px;
 }
 
-.multi-ping-buckets .health-bar-row {
-  height: 100%;
-}
+.multi-ping-buckets .health-bar-row { height: 100%; }
+.multi-ping-status.is-compact .multi-ping-buckets { height: 9px; }
 
-.multi-ping-status.is-compact {
-  display: block;
-}
-
-.multi-ping-status.is-compact .multi-ping-columns {
-  gap: 14px;
-}
-
-.multi-ping-status.is-compact .multi-ping-metric-column {
-  gap: 6px;
-}
-
-.multi-ping-status.is-compact .multi-ping-buckets {
-  height: 9px;
-}
-
-.multi-ping-column-label {
-  display: none;
-}
-
-@media (width < 640px) {
-  .multi-ping-status.is-large .multi-ping-metric-column { row-gap: 9px; }
-  .multi-ping-status.is-large .multi-ping-column-label {
-    display: block;
-    color: var(--ts-text-secondary);
-    font-size: 11px;
-    font-weight: 650;
-    line-height: 1.2;
-    text-align: end;
-  }
-  .multi-ping-status.is-large .multi-ping-value { font-size: 12px; }
+@container probe-readings (width < 15rem) {
+  .multi-ping-headings,
+  .multi-ping-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .multi-ping-name-wrap { grid-column: 1 / -1; }
+  .multi-ping-head-spacer { display: none; }
 }
 
 .server-health-block {
@@ -667,4 +636,9 @@
     grid-template-columns: 1fr;
     gap: 12px;
   }
+}
+
+html[data-appearance="light"] .matrix-grid {
+  /* Keep the original marker/bucket colors; darken only status text. */
+  --ts-signal-ink: 39%;
 }

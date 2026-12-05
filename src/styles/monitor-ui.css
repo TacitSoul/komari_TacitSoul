@@ -1,8 +1,17 @@
 /* Shared presentation only. Never targets globe canvas, markers or animation. */
 :root {
+  /* Descendants scale with the browser's preferred font size. */
+  --monitor-type-meta: .75rem;
+  --monitor-type-label: .8125rem;
+  --monitor-type-row: .875rem;
+  --monitor-type-title: 1rem;
+  --monitor-type-section: 1.0625rem;
+  --monitor-type-reading: 1.25rem;
   --monitor-panel-radius: 12px;
   --monitor-control-radius: 8px;
   --monitor-panel-line: color-mix(in oklch, var(--border) 85%, transparent);
+  /* Keep focus and programmatic scrolling clear of chrome that grows with text. */
+  scroll-padding-block: calc(var(--monitor-sticky-top, 0px) + 4px) calc(var(--monitor-sticky-bottom, 0px) + 4px);
 }
 
 body {
@@ -38,48 +47,48 @@ pre, code, kbd, samp {
   color: var(--muted-foreground);
 }
 [data-theme] :is(.type-hud-label-sm, .type-hud-column, .type-console-title) {
-  font-size: 11px;
-  line-height: 16px;
+  font-size: var(--monitor-type-meta);
+  line-height: 1.35;
 }
 
 /* A quiet application header; state and actions remain in the same components. */
-[data-theme] .app-header {
+.app-header {
   background: var(--background);
   border-bottom-color: var(--border);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
-[data-theme] .app-header :is(.hud-scanner-effect, .header-neon-line) {
+.app-header :is(.hud-scanner-effect, .header-neon-line) {
   display: none;
 }
-[data-theme] .app-header .view-tabs {
+.app-header .view-tabs {
   border-radius: var(--monitor-control-radius);
   background: transparent;
   border-color: transparent;
   box-shadow: none;
 }
-[data-theme] .app-header .view-tabs [role="tab"] {
-  font-size: 12px;
+.app-header .view-tabs .view-tab {
+  font-size: var(--monitor-type-meta);
   font-weight: 600;
   letter-spacing: normal;
   text-transform: none;
   color: var(--muted-foreground);
 }
-[data-theme] .app-header .view-tabs-indicator {
+.app-header .view-tabs-indicator {
   visibility: hidden;
 }
-[data-theme] .app-header .view-tabs [role="tab"] > svg {
+.app-header .view-tabs .view-tab > svg {
   color: currentColor;
   opacity: .76;
 }
-[data-theme] .app-header .view-tabs [role="tab"]:hover,
-[data-theme] .app-header .view-tabs [role="tab"][aria-selected="true"] {
+.app-header .view-tabs .view-tab:hover,
+.app-header .view-tabs .view-tab[data-view-selected="true"] {
   color: var(--foreground);
 }
-[data-theme] .app-header .view-tabs [role="tab"][aria-selected="true"] > svg {
+.app-header .view-tabs .view-tab[data-view-selected="true"] > svg {
   opacity: 1;
 }
-[data-theme] .app-header .view-tabs [role="tab"][aria-selected="true"]::after {
+.app-header .view-tabs .view-tab[data-view-selected="true"]::after {
   content: "";
   position: absolute;
   inset-block-end: 1px;
@@ -92,82 +101,125 @@ pre, code, kbd, samp {
   pointer-events: none;
 }
 @media (forced-colors: active) {
-  [data-theme] .app-header .view-tabs [role="tab"][aria-selected="true"]::after {
+  .app-header .view-tabs .view-tab[data-view-selected="true"]::after {
     forced-color-adjust: none;
     background: Highlight;
   }
 }
 
-/* At compact desktop widths the words are more distinct than the icons. */
-@media (640px <= width < 768px) {
-  [data-theme] .app-header .header-desktop-view-tabs [role="tab"] {
-    padding-inline: 6px;
-    white-space: nowrap;
+/* Use a stable class so resolving ARIA roles cannot resize a view control. */
+.app-header .header-desktop-view-tabs {
+  gap: 2px;
+  border-color: color-mix(in oklch, var(--border) 72%, transparent);
+  background: color-mix(in oklch, var(--muted) 65%, var(--background));
+}
+.app-header .header-desktop-view-tabs .view-tab {
+  min-block-size: 32px;
+  padding-inline: 10px;
+  font-family: var(--font-sans);
+  font-size: var(--monitor-type-label);
+  white-space: nowrap;
+}
+.app-header .header-desktop-view-tabs .view-tab:hover {
+  background-color: color-mix(in oklch, var(--foreground) 6%, transparent);
+}
+.app-header .header-desktop-view-tabs .view-tab[data-view-selected="true"] {
+  background-color: color-mix(in oklch, var(--primary) 14%, var(--background));
+  color: var(--foreground);
+}
+.app-header .header-desktop-view-tabs .view-tab[data-view-selected="true"] > svg {
+  color: var(--primary);
+}
+.app-header .header-desktop-view-tabs .view-tab[data-view-selected="true"]::after {
+  content: none;
+}
+.app-header .header-desktop-utility {
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: 12px;
+}
+/* Two desktop actions (1.75rem each) plus their gap. Nothing focusable is
+   mounted in these slots until the account response confirms access. */
+.app-header .header-account-shortcuts {
+  /* Include the reserved slots in the parent's intrinsic width in every engine. */
+  flex: none;
+  inline-size: 3.75rem;
+}
+@media (forced-colors: active) {
+  .app-header .header-desktop-view-tabs .view-tab[data-view-selected="true"] {
+    color: HighlightText;
+    background: Highlight;
+    forced-color-adjust: none;
   }
-  [data-theme] .app-header .header-desktop-view-tabs [role="tab"] > svg {
+  .app-header .header-desktop-view-tabs .view-tab[data-view-selected="true"] > svg {
+    color: currentColor;
+  }
+}
+
+/* At compact desktop widths the words are more distinct than the icons. */
+@media (40rem <= width < 64rem) {
+  .app-header .header-desktop-view-tabs .view-tab {
+    padding-inline: 7px;
+  }
+  .app-header .header-desktop-view-tabs .view-tab > svg {
     display: none;
+  }
+  .app-header .header-desktop-utility {
+    padding-inline-start: 8px;
   }
 }
 
 /* Align the five content surfaces without changing charts or data colours. */
-[data-theme] :is(.mcard, .server-card, .ztable, .uptime-summary) {
+[data-theme] :is(.mcard, .server-card, .ztable, .uptime-list) {
   border-radius: var(--monitor-panel-radius);
   border-color: var(--monitor-panel-line);
   box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
-[data-theme] .uptime-summary {
-  background: var(--card);
-}
 [data-theme] .fleet-panel {
   border-color: var(--monitor-panel-line);
 }
-[data-theme] .fleet-panel-head {
-  background: var(--card);
-}
-[data-theme] .fleet-panel-title-text {
+[data-theme] :is(.fleet-row-name, .ztable-name-text, .uptime-row .node-name) {
+  font-size: var(--monitor-type-row);
   font-weight: 600;
   letter-spacing: normal;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
-[data-theme] .fleet-row-name {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: normal;
-}
-[data-theme] :is(.fleet-gauge-value, .fleet-rate, .fleet-panel-count) {
+[data-theme] :is(.fleet-gauge-value, .fleet-rate) {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
 [data-theme] :is(.mcard-name, .server-card-title-link) {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--monitor-type-title);
+  font-weight: 650;
   letter-spacing: normal;
-  line-height: 22px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 [data-theme] .mcard-head {
   gap: 10px;
 }
 [data-theme] .ztable th {
-  font-size: 12px;
+  font-size: var(--monitor-type-meta);
   font-weight: 600;
 }
 [data-theme] :is(.ztable tbody, .ztable-list) {
-  font-size: 13px;
+  font-size: var(--monitor-type-label);
   line-height: 1.5;
 }
 [data-theme] .ztable-item {
   padding-top: 14px;
   padding-bottom: 14px;
 }
-[data-theme] :is(.uptime-verdict-title, .uptime-row-name) {
-  font-family: var(--font-sans);
-  font-weight: 600;
-  letter-spacing: normal;
+[data-theme] .app-footer [data-footer-bar] {
+  font-size: var(--monitor-type-meta);
 }
-[data-theme] .uptime-gauge-value {
-  font-weight: 700;
-  letter-spacing: -0.01em;
+[data-theme] .app-footer [data-sample-state] {
+  min-width: 0;
+  line-height: 1.3;
 }
 
 /* Filters look and behave like one control family instead of separate gadgets. */
@@ -180,7 +232,7 @@ pre, code, kbd, samp {
 [data-theme] .fleet-filter-bars :is(.home-group-tabs button, .home-region-chip) {
   min-height: 34px;
   border-radius: var(--monitor-control-radius);
-  font-size: 12px;
+  font-size: var(--monitor-type-meta);
   font-weight: 500;
   letter-spacing: normal;
 }
@@ -202,43 +254,60 @@ pre, code, kbd, samp {
   transform: none;
 }
 
-@media (width < 640px) {
+.mobile-account-menu {
+  inline-size: min(15rem, calc(100vw - 24px));
+  max-block-size: min(65dvh, 23rem);
+  overflow: auto;
+  padding: 4px;
+  font-size: var(--monitor-type-row);
+}
+.mobile-account-item span { min-inline-size: 0; overflow-wrap: anywhere; }
+
+@media (width < 40rem) {
   /* Only the mobile layout wrapper that owns the fleet drawer. Its old
      fixed header estimate cannot account for the larger touch controls. */
   [data-theme] main .globe-monitor-layout {
     height: calc(100dvh - var(--monitor-mobile-chrome, 9.5rem));
+    min-height: min(350px, 75dvh);
   }
-  [data-theme] .app-header [data-mobile-header] > button {
+  .app-header [data-mobile-header] > button {
     flex: 1 1 auto;
   }
-  [data-theme] .app-header [data-mobile-header] > div {
-    max-width: calc(100% - 64px);
+  .app-header .header-mobile-actions {
+    max-inline-size: calc(100% - 44px);
     flex-wrap: wrap;
     justify-content: flex-end;
   }
-  [data-theme] .app-header [data-mobile-header] > button {
+  .app-header [data-mobile-header] > button {
     min-height: 44px;
   }
-  [data-theme] .app-header [data-mobile-header] > div :is(button, a) {
+  .app-header .header-mobile-actions button:not([role^="menuitem"]) {
+    inline-size: 44px;
+    block-size: 44px;
     min-width: 44px;
     min-height: 44px;
   }
-  [data-theme] .app-header [data-mobile-toolbar] {
+  .app-header [data-mobile-toolbar] {
     flex-wrap: wrap;
   }
-  [data-theme] .app-header [data-mobile-toolbar] .view-tabs {
+  .app-header [data-mobile-toolbar] .view-tabs {
     flex-basis: 100%;
+    flex-wrap: wrap;
+    align-items: stretch;
   }
-  [data-theme] .app-header [data-mobile-toolbar] .view-tabs [role="tab"] {
-    flex: 1 1 0;
+  .app-header [data-mobile-toolbar] .view-tabs button {
+    flex: 1 1 max(44px, 3.5rem);
+    height: auto;
     flex-direction: column;
     gap: 2px;
     min-width: 44px;
     min-height: 44px;
-    padding-inline: 2px;
-    font-size: 11px;
-    line-height: 1.15;
-    white-space: nowrap;
+    padding: 5px 2px;
+    font-size: var(--monitor-type-meta);
+    line-height: 1.22;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
   }
   [data-theme] .fleet-filter-bars {
     min-width: 0;
@@ -294,7 +363,52 @@ pre, code, kbd, samp {
   }
   [data-theme] .uptime-range button,
   [data-theme] .uptime-icon-btn {
-    min-width: 44px;
-    min-height: 44px;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
+
+/* Large browser fonts can make the connection group wider than a phone. Keep its readings, not a cropped single line. */
+@media (width < 22rem) {
+  [data-theme] .app-footer :is([data-footer-bar], .footer-status, [data-sample-state]) {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  [data-theme] .app-footer [data-sample-state] {
+    flex-shrink: 1;
+    white-space: normal;
+  }
+}
+
+/* At large preferred text sizes, don't let sticky chrome occupy most of the
+   usable viewport. Rem media queries track the browser's preference, not zoom
+   forced by this theme. The icon-only controls keep their touch targets. */
+@media (width < 16rem) {
+  .app-header,
+  .app-footer {
+    position: relative;
+    inset-block: auto;
+  }
+  .app-header [data-mobile-header] {
+    position: relative;
+    min-block-size: 44px;
+    padding-block: 4px;
+  }
+  .app-header .header-mobile-actions > div {
+    position: static;
+  }
+  .app-header .header-mobile-actions [role="menu"] {
+    inset-inline-end: 0;
+    max-inline-size: 100%;
+  }
+  .app-footer :is([data-footer-bar], .footer-status, .footer-meta) {
+    overflow: visible;
+    column-gap: 8px;
+  }
+  .app-footer .footer-status {
+    flex-basis: 100%;
+  }
+  .app-footer [data-sample-state] {
+    overflow-wrap: anywhere;
   }
 }

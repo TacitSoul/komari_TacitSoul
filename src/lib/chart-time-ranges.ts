@@ -12,6 +12,11 @@ export interface ChartTimeRangeOption<T extends LoadTimeRangeId | PingTimeRangeI
 
 const LOAD_PRESETS = [4, 24, 168, 720] as const;
 const PING_PRESETS = [1, 6, 12, 24] as const;
+const MODAL_PRESETS = [1, 6, 24, 168] as const;
+
+function availableHours(configured: number | undefined, fallback: number) {
+  return configured !== undefined && Number.isFinite(configured) && configured > 0 ? configured : fallback;
+}
 
 function pushDynamicHourRange<T extends number>(
   ranges: ChartTimeRangeOption<T>[],
@@ -25,7 +30,7 @@ function pushDynamicHourRange<T extends number>(
 
 /** Load charts: realtime + 4h / 1d / 7d / 30d (filtered by record_preserve_time). */
 export function buildLoadChartTimeRanges(recordPreserveTime?: number): ChartTimeRangeOption<LoadTimeRangeId>[] {
-  const limit = recordPreserveTime && recordPreserveTime > 0 ? recordPreserveTime : 720;
+  const limit = availableHours(recordPreserveTime, 720);
   const historical: ChartTimeRangeOption<number>[] = [];
 
   for (const hours of LOAD_PRESETS) {
@@ -34,13 +39,14 @@ export function buildLoadChartTimeRanges(recordPreserveTime?: number): ChartTime
     }
   }
 
+  if (historical.length === 0) historical.push({ id: limit, hours: limit });
   pushDynamicHourRange(historical, limit, LOAD_PRESETS[LOAD_PRESETS.length - 1]);
   return [{ id: 'realtime' }, ...historical];
 }
 
 /** Ping charts: 1h / 6h / 12h / 1d — no realtime (filtered by ping_record_preserve_time). */
 export function buildPingChartTimeRanges(pingRecordPreserveTime?: number): ChartTimeRangeOption<PingTimeRangeId>[] {
-  const limit = pingRecordPreserveTime && pingRecordPreserveTime > 0 ? pingRecordPreserveTime : 48;
+  const limit = availableHours(pingRecordPreserveTime, 48);
   const ranges: ChartTimeRangeOption<PingTimeRangeId>[] = [];
 
   for (const hours of PING_PRESETS) {
@@ -50,7 +56,7 @@ export function buildPingChartTimeRanges(pingRecordPreserveTime?: number): Chart
   }
 
   pushDynamicHourRange(ranges, limit, PING_PRESETS[PING_PRESETS.length - 1]);
-  return ranges.length > 0 ? ranges : [{ id: 1, hours: 1 }];
+  return ranges.length > 0 ? ranges : [{ id: limit, hours: limit }];
 }
 
 /** Default ping range: 1 hour when available, else first option. */
@@ -64,5 +70,18 @@ export function defaultOfflineLoadTimeRange(recordPreserveTime?: number): LoadTi
   const ranges = buildLoadChartTimeRanges(recordPreserveTime);
   if (ranges.some(r => r.id === 4)) return 4;
   const firstHistorical = ranges.find(r => typeof r.id === 'number');
-  return firstHistorical?.id ?? 4;
+  return firstHistorical?.id ?? 'realtime';
+}
+
+/** Quick charts have independent retention for load and latency, with the original 7d ceiling. */
+export function buildModalHistoryRanges(retention?: number): number[] {
+  const limit = Math.min(availableHours(retention, 168), 168);
+  const choices: number[] = MODAL_PRESETS.filter(hours => hours <= limit);
+  if (!choices.includes(limit)) choices.push(limit);
+  return choices;
+}
+
+export function resolveModalHistoryRange(choices: readonly number[], selected?: number): number {
+  if (selected !== undefined && choices.includes(selected)) return selected;
+  return choices.includes(6) ? 6 : (choices.at(-1) ?? 6);
 }

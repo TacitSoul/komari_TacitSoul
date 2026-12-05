@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, LogIn, RotateCcw, Save, Search } from 'lucide-react';
@@ -26,6 +26,7 @@ import {
 } from './settingsModel';
 import '@/matrix/styles/settings.css';
 import './settings.css';
+import { clearSettingsDraft, keepSettingsDraft, readSettingsDraft, retireSavedDraft } from './settingsDraftMemory';
 
 type LoadState<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: T };
 
@@ -292,14 +293,36 @@ function TaskBindings({
 
 export default function ThemeSettingsPage() {
   const { t } = useTranslation();
+  const { isLoggedIn, loaded, username, serverTheme } = useAppConfig();
+  if (!loaded) return <div className="ts-settings-page"><p className="ts-settings-muted">{t('settings.loading')}</p></div>;
+  if (!isLoggedIn) {
+    return (
+      <div className="ts-settings-page">
+        <div className="ts-settings-gate">
+          <h1>{t('settings.title')}</h1>
+          <p>{t('settings.loginRequired')}</p>
+          <a className="ts-button is-primary" href="/admin">
+            <LogIn size={14} aria-hidden />
+            {t('settings.goLogin')}
+          </a>
+        </div>
+      </div>
+    );
+  }
+  return <ThemeSettingsEditor key={`${username}:${serverTheme}`} owner={serverTheme === THEME_SHORT ? username : ''} />;
+}
+
+function ThemeSettingsEditor({ owner }: { owner: string }) {
+  const { t } = useTranslation();
   const appConfig = useAppConfig();
-  const { isLoggedIn, loaded, serverTheme, themeSettingsRaw, refresh } = appConfig;
+  const { isLoggedIn, serverTheme, themeSettingsRaw, refresh } = appConfig;
   const canWrite = isLoggedIn && serverTheme === THEME_SHORT;
 
-  const [draft, setDraft] = useState<SettingsDraft>(() => draftFromSettings(themeSettingsRaw));
-  const [baseline, setBaseline] = useState<SettingsDraft>(() => draftFromSettings(themeSettingsRaw));
-  const [multiSlots, setMultiSlots] = useState(() => multiPingSlots(draft.homepageMultiPingTaskIds));
-  const [resetDayInputs, setResetDayInputs] = useState<Record<string, string>>({});
+  const [restored] = useState(() => readSettingsDraft(owner));
+  const [draft, setDraft] = useState<SettingsDraft>(() => restored?.draft ?? draftFromSettings(themeSettingsRaw));
+  const [baseline, setBaseline] = useState<SettingsDraft>(() => restored?.baseline ?? draftFromSettings(themeSettingsRaw));
+  const [multiSlots, setMultiSlots] = useState(() => restored?.multiSlots ?? multiPingSlots(draft.homepageMultiPingTaskIds));
+  const [resetDayInputs, setResetDayInputs] = useState<Record<string, string>>(() => restored?.resetDayInputs ?? {});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -312,6 +335,11 @@ export default function ThemeSettingsPage() {
   const dirty = draftSignature(draft) !== draftSignature(baseline)
     || JSON.stringify(multiSlots) !== JSON.stringify(multiPingSlots(baseline.homepageMultiPingTaskIds))
     || invalidResetDays;
+  useLayoutEffect(() => {
+    if (!owner || !canWrite) return;
+    if (dirty) keepSettingsDraft(owner, { draft, baseline, multiSlots, resetDayInputs });
+    else clearSettingsDraft(owner);
+  }, [owner, canWrite, dirty, draft, baseline, multiSlots, resetDayInputs]);
   useEffect(() => {
     if (dirty) return;
     const next = draftFromSettings(themeSettingsRaw);
@@ -359,6 +387,7 @@ export default function ThemeSettingsPage() {
       if (latest.theme !== THEME_SHORT) throw new Error(t('settings.errors.themeSwitched'));
       const merged = mergeDraftIntoSettings(latest.theme_settings ?? {}, draft, baseline);
       await saveThemeSettings(THEME_SHORT, merged.settings);
+      retireSavedDraft(owner, { draft, multiSlots, resetDayInputs });
       const savedDraft = draftFromSettings(merged.settings);
       setBaseline(savedDraft);
       // Preserve edits made while saving, but adopt untouched values from the latest record.
@@ -376,7 +405,7 @@ export default function ThemeSettingsPage() {
     } finally {
       setSaving(false);
     }
-  }, [baseline, canWrite, draft, multiSlots, problems.length, refresh, resetDayInputs, t]);
+  }, [baseline, canWrite, draft, multiSlots, owner, problems.length, refresh, resetDayInputs, t]);
 
   // The latency panel depends on callback identity; delegate to the latest save snapshot.
   const saveRef = useRef(save);
@@ -393,25 +422,6 @@ export default function ThemeSettingsPage() {
     setSavedAt(null);
     setSaveConflict(false);
   };
-
-  if (!loaded) {
-    return <div className="ts-settings-page"><p className="ts-settings-muted">{t('settings.loading')}</p></div>;
-  }
-
-  if (!isLoggedIn) {
-    return (
-      <div className="ts-settings-page">
-        <div className="ts-settings-gate">
-          <h1>{t('settings.title')}</h1>
-          <p>{t('settings.loginRequired')}</p>
-          <a className="ts-button is-primary" href="/admin">
-            <LogIn size={14} aria-hidden />
-            {t('settings.goLogin')}
-          </a>
-        </div>
-      </div>
-    );
-  }
 
   const multiTaskIds = draft.homepageMultiPingTaskIds;
   const multiConfigured = Object.keys(draft.homepageMultiPingNodeTaskIds).length;
@@ -654,7 +664,7 @@ export default function ThemeSettingsPage() {
 
       <div className="ts-settings-savebar" role="region" aria-label={t('settings.save')}>
         <span className={saveError ? 'ts-settings-error' : 'ts-settings-muted'} role={saveError ? 'alert' : 'status'}>
-          {saveError ?? (savedAt ? t(saveConflict ? 'settings.savedConflict' : 'settings.saved') : dirty ? t('settings.unsaved') : t('settings.noChanges'))}
+          {saveError ?? (savedAt ? t(saveConflict ? 'settings.savedConflict' : 'settings.saved') : dirty ? t(restored ? 'settings.draftRestored' : 'settings.unsaved') : t('settings.noChanges'))}
         </span>
         <div className="ts-settings-savebar-actions">
           <button type="button" className="ts-button is-ghost" disabled={!dirty || saving} onClick={reset}>

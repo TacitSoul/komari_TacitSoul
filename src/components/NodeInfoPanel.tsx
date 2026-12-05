@@ -1,3 +1,4 @@
+import { formatReading, measuredTrafficUsed, presentWireRate, readCapacity, readMetric, readNodeTotal } from '@/lib/liveTelemetry';
 import { CircularGauge } from '@/components/CircularGauge';
 import { OverflowTooltip } from '@/components/OverflowTooltip';
 import { RemarkNote } from '@/components/RemarkNote';
@@ -7,20 +8,17 @@ import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip
 import { useAppConfig } from '@/hooks/useAppConfig';
 import { useMediaQuery } from '@/matrix/hooks/useMediaQuery';
 import { parseTagList } from '@/lib/parseTags';
-import { resourceUsage } from '@/lib/resourceUsage';
 import { SystemIcon } from '@/lib/systemIcon';
 import {
   formatSpeed,
   formatBytes,
   formatUptime,
   getUsageStatus,
-  calcTrafficUsage,
   formatTrafficType,
   getExpiryStatus,
   formatExpiryRelative,
   cn,
 } from '@/lib/utils';
-import type { TrafficLimitType } from '@/lib/utils';
 import type { NodeWithStatus } from '@/services/api';
 import {
   ArrowUp,
@@ -29,17 +27,17 @@ import {
   MemoryStick,
   HardDrive,
   Activity,
-  Network,
   Clock,
-  ExternalLink,
   Calendar,
   Gauge,
   RefreshCw,
   ChevronDown,
 } from 'lucide-react';
 import dayjs from 'dayjs';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+
+const bytes = (value: number | null) => formatReading(value, formatBytes);
+const loadText = (value: number | null) => formatReading(value, n => n.toFixed(2));
 
 export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
   const { t } = useTranslation();
@@ -47,9 +45,17 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
   const mobile = useMediaQuery('(width < 640px)');
   const isOnline = node.status === 'online';
   const stats = isOnline ? node.stats : undefined;
-  const cpuUsage = stats?.cpu?.usage ?? 0;
-  const ramUsage = stats ? resourceUsage(stats.ram.used, stats.ram.total) : null;
-  const diskUsage = stats ? resourceUsage(stats.disk.used, stats.disk.total) : null;
+  const cpuUsage = readMetric(stats, 'cpu');
+  const ram = readCapacity(stats, 'ram', node.mem_total);
+  const disk = readCapacity(stats, 'disk', node.disk_total);
+  const swap = readCapacity(stats, 'swap', node.swap_total);
+  const ramUsage = ram.percent;
+  const diskUsage = disk.percent;
+  const load1 = readMetric(stats, 'load1');
+  const load5 = readMetric(stats, 'load5');
+  const load15 = readMetric(stats, 'load15');
+  const uptime = readMetric(stats, 'uptime');
+  const processes = readMetric(stats, 'process');
   const isFree = node.price === -1;
   const expiryStatus = getExpiryStatus(node.expired_at);
   const hasTraffic = !!(node.traffic_limit && node.traffic_limit > 0 && node.traffic_limit_type && node.traffic_limit_type !== 'no_limit');
@@ -59,7 +65,7 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
   const hasTagStrip = hasSystemTags || tagList.length > 0 || !!node.region;
   const priceLabel = isFree ? t('label.free') : node.price === 0 ? t('label.notSet') : `${node.currency}${node.price}`;
   const cores = node.cpu_cores || 1;
-  const loadRatio = stats ? stats.load.load1 / cores : 0;
+  const loadRatio = (load1 ?? 0) / cores;
   const loadStatusTone =
     loadRatio >= 1.5 ? 'text-destructive' : loadRatio >= 1 ? 'text-warning' : 'text-foreground';
 
@@ -166,7 +172,7 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
 
       {!mobile && hardware}
 
-      {stats ? (
+      {(stats || node.liveState === 'stale') ? (
         <>
           <div className="network-stats-panel telemetry-panel overflow-hidden">
             <div className="node-detail-gauges grid grid-cols-3 divide-x divide-border/20">
@@ -176,7 +182,7 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
                 label={t('label.cpu')}
                 value={cpuUsage}
                 icon={<Cpu className="h-3 w-3" />}
-                status={getUsageStatus(cpuUsage, { warning: 60, critical: 80 })}
+                status={getUsageStatus(cpuUsage ?? 0, { warning: 60, critical: 80 })}
                 detail={node.cpu_cores ? `${node.cpu_cores} ${t('label.cores')}` : undefined}
               />
               <CircularGauge
@@ -186,8 +192,8 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
                 value={ramUsage}
                 icon={<MemoryStick className="h-3 w-3" />}
                 status={getUsageStatus(ramUsage ?? 0, { warning: 70, critical: 85 })}
-                detail={`${formatBytes(stats.ram.used)} / ${formatBytes(stats.ram.total)}`}
-                subDetail={stats.swap.total > 0 ? `${t('label.swap')}: ${formatBytes(stats.swap.used)} / ${formatBytes(stats.swap.total)}` : undefined}
+                detail={`${bytes(ram.used)} / ${bytes(ram.total)}`}
+                subDetail={(swap.total ?? 0) > 0 ? `${t('label.swap')}: ${bytes(swap.used)} / ${bytes(swap.total)}` : undefined}
               />
               <CircularGauge
                 channel="disk"
@@ -196,45 +202,30 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
                 value={diskUsage}
                 icon={<HardDrive className="h-3 w-3" />}
                 status={getUsageStatus(diskUsage ?? 0, { warning: 75, critical: 90 })}
-                detail={`${formatBytes(stats.disk.used)} / ${formatBytes(stats.disk.total)}`}
+                detail={`${bytes(disk.used)} / ${bytes(disk.total)}`}
               />
             </div>
 
             <div className="node-detail-secondary grid grid-cols-1 divide-y divide-border/20 border-t border-border/20 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               <div className="stat-section flex flex-col gap-1.5 p-3 sm:p-4" data-accent="network">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Link
-                      to={`/node/${node.uuid}/network`}
-                      aria-label={t('label.networkDetailHint')}
-                      className="group inline-flex w-fit max-w-full items-center gap-1.5 rounded-md -ml-1 px-1 py-0.5 transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
-                    >
-                      <span className="stat-chip stat-chip--network"><Network className="h-3 w-3" /></span>
-                      <span className="type-hud-label transition-colors group-hover:text-primary">{t('label.network')}</span>
-                      <ExternalLink className="h-2.5 w-2.5 shrink-0 text-primary/50 transition-colors group-hover:text-primary" aria-hidden />
-                    </Link>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom" className="max-w-xs text-xs">
-                    {t('label.networkDetailHint')}
-                  </TooltipContent>
-                </Tooltip>
+                <span className="type-hud-label">{t('label.network')}</span>
                 <div className="flex flex-col gap-0.5">
                   <div className="flex items-center gap-1.5 type-metric-md tabular-nums">
                     <ArrowUp className="h-3 w-3 shrink-0 text-chart-7" aria-hidden />
-                    <span>{formatSpeed(stats.network.up)}</span>
+                    <span>{presentWireRate(stats, 'up', formatSpeed)}</span>
                   </div>
                   <div className="flex items-center gap-1.5 type-metric-md tabular-nums">
                     <ArrowDown className="h-3 w-3 shrink-0 text-chart-8" aria-hidden />
-                    <span>{formatSpeed(stats.network.down)}</span>
+                    <span>{presentWireRate(stats, 'down', formatSpeed)}</span>
                   </div>
                 </div>
                 {appConfig.isLoggedIn && (
                   <div className="node-detail-network-counts flex items-center gap-2 mt-auto pt-1.5 border-t border-border/15">
                     <span className="type-hud-label-sm">{t('label.tcp')}</span>
-                    <span className="text-xxs font-metric font-bold tabular-nums text-chart-5">{stats.connections.tcp}</span>
+                    <span className="text-xxs font-metric font-bold tabular-nums text-chart-5">{readMetric(stats, 'tcp') ?? '—'}</span>
                     <span className="text-xxs text-muted-foreground/20">|</span>
                     <span className="type-hud-label-sm">{t('label.udp')}</span>
-                    <span className="text-xxs font-metric font-bold tabular-nums text-chart-6">{stats.connections.udp}</span>
+                    <span className="text-xxs font-metric font-bold tabular-nums text-chart-6">{readMetric(stats, 'udp') ?? '—'}</span>
                   </div>
                 )}
               </div>
@@ -244,20 +235,20 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
                   <span className="type-hud-label">{t('label.load')}</span>
                 </div>
                 <div className={cn('node-detail-load-hero type-metric-hero tabular-nums', loadStatusTone)}>
-                  {stats.load.load1.toFixed(2)}
+                  {loadText(load1)}
                 </div>
                 <div className="node-detail-load-breakdown grid grid-cols-3 gap-1 mt-auto pt-1.5 border-t border-border/15">
                   <div>
                     <div className="type-hud-label-sm">{t('label.load1m')}</div>
-                    <div className={cn('type-metric-md tabular-nums', mobile && loadStatusTone)}>{stats.load.load1.toFixed(2)}</div>
+                    <div className={cn('type-metric-md tabular-nums', mobile && loadStatusTone)}>{loadText(load1)}</div>
                   </div>
                   <div>
                     <div className="type-hud-label-sm">{t('label.load5m')}</div>
-                    <div className="type-metric-md font-semibold tabular-nums text-foreground/85">{stats.load.load5.toFixed(2)}</div>
+                    <div className="type-metric-md font-semibold tabular-nums text-foreground/85">{loadText(load5)}</div>
                   </div>
                   <div>
                     <div className="type-hud-label-sm">{t('label.load15m')}</div>
-                    <div className="type-metric-md font-medium tabular-nums text-foreground/65">{stats.load.load15.toFixed(2)}</div>
+                    <div className="type-metric-md font-medium tabular-nums text-foreground/65">{loadText(load15)}</div>
                   </div>
                 </div>
               </div>
@@ -267,20 +258,20 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
                   <span className="type-hud-label">{t('label.uptime')}</span>
                 </div>
                 <div className="type-metric-hero tabular-nums text-foreground">
-                  {formatUptime(stats.uptime, 'minute', 5)}
+                  {formatReading(uptime, n => formatUptime(n, 'minute', 5))}
                 </div>
-                {stats.process > 0 && (
+                {processes !== null && (
                   <div className="flex items-center gap-2 mt-auto pt-1.5 border-t border-border/15">
                     <span className="type-hud-label-sm">{t('label.proc')}</span>
-                    <span className="text-xxs font-metric font-bold tabular-nums">{stats.process}</span>
+                    <span className="text-xxs font-metric font-bold tabular-nums">{processes}</span>
                   </div>
                 )}
               </div>
             </div>
 
             {hasTraffic && (() => {
-              const used = calcTrafficUsage(stats.network.totalUp, stats.network.totalDown, node.traffic_limit_type as TrafficLimitType);
-              const pct = (used / node.traffic_limit!) * 100;
+              const used = measuredTrafficUsed(readNodeTotal(node, 'up'), readNodeTotal(node, 'down'), node.traffic_limit_type, 'max');
+              const pct = used === null ? 0 : (used / node.traffic_limit!) * 100;
               const s = getUsageStatus(pct, { warning: 70, critical: 90 });
               const clamped = Math.min(Math.max(pct, 0), 100);
               return (
@@ -301,7 +292,7 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
                       'text-xs font-metric font-bold tabular-nums leading-none flex-shrink-0',
                       s === 'critical' ? 'text-destructive' : s === 'warning' ? 'text-warning' : '',
                     )}>
-                      {formatBytes(used)}
+                      {bytes(used)}
                       <span className="text-muted-foreground/60 mx-1">/</span>
                       <span className="text-muted-foreground/80">{formatBytes(node.traffic_limit!)}</span>
                     </span>
@@ -400,19 +391,12 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
             </div>
           )}
         </>
+      ) : node.liveState === 'offline' ? (
+        <OfflineNodeState node={node} lastStats={node.lastStats} lastSeenAt={node.lastSeenAt} variant="detail" />
       ) : (
-        isOnline ? (
-          <div className="flex items-center justify-center min-h-[4.5rem] text-muted-foreground text-xs leading-relaxed px-2 text-center">
-            {t('telemetry.waiting')}
-          </div>
-        ) : (
-          <OfflineNodeState
-            node={node}
-            lastStats={node.lastStats}
-            lastSeenAt={node.lastSeenAt}
-            variant="detail"
-          />
-        )
+        <div data-node-detail-signal="waiting" role="status" className="flex items-center justify-center min-h-[4.5rem] text-muted-foreground text-xs leading-relaxed px-2 text-center">
+          {t('telemetry.awaiting')}
+        </div>
       )}
       {mobile && hardware && (
         <details key={node.uuid} className="node-hardware-details">

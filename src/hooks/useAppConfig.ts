@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { createElement } from 'react';
+import { syncSettingsDraftOwner } from '@/pages/settings/settingsDraftMemory';
 import { apiService, type MetricDefinition, type UserInfo } from '@/services/api';
 import { parseStoredTheme } from '@/hooks/useTheme';
 import { clearOfflineCacheOnLogout } from '@/lib/offlineCache';
@@ -49,7 +50,7 @@ const defaultThemeConfig: ThemeConfig = {
   enable_privacy_mode: false,
   globe_hub_node: '',
   globe_mode: 'dynamic',
-  globe_respect_reduced_motion: false,
+  globe_respect_reduced_motion: true,
   globe_marker_style: 'rich',
 };
 
@@ -328,40 +329,31 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const configRequest = useRef(0);
+  const initObserved = useRef(false);
   const refreshThemeConfig = useCallback(async () => {
-    const [publicSettings, metricDefinitions, userInfo] = await Promise.all([
-      apiService.getPublicSettings().catch(() => null),
-      apiService.getMetricDefinitions().catch(() => []),
-      apiService.getUserInfo().catch(() => null),
-    ]);
-    // An unavailable /api/me is not evidence of logout; keep the known session.
-    const loginPatch = parseLoginState(userInfo);
-    if (!publicSettings) {
-      setConfig(prev => ({ ...prev, ...loginPatch }));
-      return;
-    }
-    applyPublicSettings(publicSettings, metricDefinitions, loginPatch);
+    const request = ++configRequest.current;
+    const settingsPromise = apiService.getPublicSettings().catch(() => null);
+    // Neither account lookup nor optional metric definitions are needed to choose the public home view.
+    void apiService.getUserInfo().then(userInfo => {
+      if (request === configRequest.current) setConfig(prev => ({ ...prev, ...parseLoginState(userInfo) }));
+    }).catch(() => {});
+    const metrics = apiService.getMetricDefinitions().catch(() => []);
+    const publicSettings = await settingsPromise;
+    if (request !== configRequest.current) return;
+    if (publicSettings || !initObserved.current) applyPublicSettings(publicSettings);
+    initObserved.current = true;
+    void metrics.then(definitions => {
+      if (request !== configRequest.current || !publicSettings || definitions.length === 0) return;
+      setConfig(prev => ({ ...prev, ...parseHistoryRetentionFromPublicSettings(publicSettings, definitions) }));
+    });
   }, [applyPublicSettings]);
 
   useEffect(() => {
-    const init = async () => {
-      try {
-        const [userInfo, publicSettings, metricDefinitions] = await Promise.all([
-          apiService.getUserInfo().catch(() => null),
-          apiService.getPublicSettings().catch(() => null),
-          apiService.getMetricDefinitions().catch(() => []),
-        ]);
-        applyPublicSettings(publicSettings, metricDefinitions, {
-          isLoggedIn: !!userInfo?.logged_in,
-          username: userInfo?.username || '',
-        });
-      } catch (e) {
-        console.error('Failed to load app config:', e);
-        setConfig(prev => ({ ...prev, loaded: true }));
-      }
-    };
-    init();
-  }, [applyPublicSettings]);
+    const request = configRequest;
+    void refreshThemeConfig();
+    return () => { request.current++; };
+  }, [refreshThemeConfig]);
 
   /* Re-fetch theme settings when the tab becomes visible again so admin
    * panel changes (globe_marker_style, globe_mode, etc.) apply without a
@@ -375,6 +367,10 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [refreshThemeConfig]);
+
+  useEffect(() => {
+    if (config.loaded) syncSettingsDraftOwner(config.isLoggedIn && config.serverTheme === THEME_SHORT ? config.username : '');
+  }, [config.loaded, config.isLoggedIn, config.serverTheme, config.username]);
 
   const value = useMemo(() => ({ ...config, refresh: refreshThemeConfig }), [config, refreshThemeConfig]);
 

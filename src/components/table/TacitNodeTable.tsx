@@ -1,7 +1,9 @@
+import { formatReading, presentWireRate, readCapacity, readMetric, readNodeTotal, readWireRate } from '@/lib/liveTelemetry';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { MessageSquareText } from 'lucide-react';
+import { Popover } from 'radix-ui';
 import {
   createColumnHelper,
   getCoreRowModel,
@@ -13,7 +15,7 @@ import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import dayjs from 'dayjs';
 import type { NodeWithStatus } from '@/services/api';
 import { FlagIcon } from '@/components/FlagIcon';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+
 import { useAppConfig } from '@/hooks/useAppConfig';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { formatUptime, getRegionDisplayName } from '@/lib/utils';
@@ -31,7 +33,7 @@ import { useThemeSettings } from '@/matrix/hooks/useThemeSettings';
 import { formatLatency, latencyHeatColor } from '@/matrix/utils/latencyScale';
 import { canViewCosts } from '@/matrix/utils/themeSettings';
 import { formatPriceLabel } from '@/components/cards/billing';
-import { daysUntil, expireStatus, formatCompactRate, percentOf } from '@/components/cards/cardFormat';
+import { daysUntil, expireStatus, formatCompactRate } from '@/components/cards/cardFormat';
 import {
   LATENCY_BLOCKS,
   SEGMENTS,
@@ -182,37 +184,38 @@ function Remark({ node, isLoggedIn }: { node: NodeWithStatus; isLoggedIn: boolea
   ].filter((line): line is string => Boolean(line));
   if (lines.length === 0) return null;
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
+    <Popover.Root>
+      <Popover.Trigger asChild>
+        <button
+          type="button"
           className="ztable-remark"
-          role="button"
-          tabIndex={0}
-          aria-label={t('label.remark')}
+          aria-label={t('ztable.openRemark', { name: node.name })}
           onClick={(event) => event.stopPropagation()}
-          onKeyDown={(event) => event.stopPropagation()}
         >
           <MessageSquareText size={14} aria-hidden />
-        </span>
-      </TooltipTrigger>
-      <TooltipContent side="top" className="max-w-xs whitespace-pre-line text-xs">
-        {lines.join('\n')}
-      </TooltipContent>
-    </Tooltip>
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content side="bottom" align="start" sideOffset={6} collisionPadding={12}
+          className="ztable-remark-popover" aria-label={t('ztable.openRemark', { name: node.name })}
+          onClick={event => event.stopPropagation()}>
+          <div className="ztable-remark-body">{lines.join('\n')}</div>
+          <Popover.Close className="ztable-remark-close">{t('ztable.closeRemark')}</Popover.Close>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 
-function NameCell({ node, isLoggedIn }: { node: NodeWithStatus; isLoggedIn: boolean }) {
+function NameCell({ node, isLoggedIn, linked = false }: { node: NodeWithStatus; isLoggedIn: boolean; linked?: boolean }) {
   const { t } = useTranslation();
-  const online = node.status === 'online';
   return (
     <div className="ztable-name">
       <div className="ztable-name-line">
         <FlagIcon region={node.region} size={14} className="ztable-flag" title={getRegionDisplayName(node.region) || undefined} />
-        <span className="ztable-name-text" title={node.name}>
-          {node.name}
-        </span>
-        {!online && <span className="ztable-offline-badge">▲ {t('mcard.offlineShort')}</span>}
+        {linked ? <Link className="ztable-name-text" to={`/node/${node.uuid}`} title={node.name} onClick={event => event.stopPropagation()}>{node.name}</Link>
+          : <span className="ztable-name-text" title={node.name}>{node.name}</span>}
+        {node.status === 'offline' && <span className="ztable-offline-badge">▲ {t('mcard.offlineShort')}</span>}
         <Remark node={node} isLoggedIn={isLoggedIn} />
       </div>
       <TagLine tags={node.tags} />
@@ -222,8 +225,7 @@ function NameCell({ node, isLoggedIn }: { node: NodeWithStatus; isLoggedIn: bool
 
 function SystemCell({ node }: { node: NodeWithStatus }) {
   const { t } = useTranslation();
-  const online = node.status === 'online';
-  const uptime = online && node.stats ? formatUptime(node.stats.uptime, 'minute') : '—';
+  const uptime = formatReading(readMetric(node.stats, 'uptime'), n => formatUptime(n, 'minute'));
   return (
     <div className="ztable-sys">
       <span className="ztable-sys-line">
@@ -237,9 +239,12 @@ function SystemCell({ node }: { node: NodeWithStatus }) {
   );
 }
 
+function nodeTrafficCell(node: NodeWithStatus) {
+  return trafficCell(readNodeTotal(node, 'up'), readNodeTotal(node, 'down'), node.traffic_limit, node.traffic_limit_type);
+}
+
 function TrafficValue({ node }: { node: NodeWithStatus }) {
-  const stats = node.status === 'online' ? node.stats : node.lastStats;
-  const cell = trafficCell(stats?.network.totalUp ?? 0, stats?.network.totalDown ?? 0, node.traffic_limit, node.traffic_limit_type);
+  const cell = nodeTrafficCell(node);
   return (
     <span className="ztable-traffic">
       <span>{cell.text}</span>
@@ -278,15 +283,14 @@ function BillingCell({ node, options }: { node: NodeWithStatus; options: RowOpti
 const columnHelper = createColumnHelper<NodeWithStatus>();
 
 function usage(node: NodeWithStatus, kind: 'cpu' | 'ram' | 'disk'): number | undefined {
-  if (node.status !== 'online' || !node.stats) return undefined;
-  if (kind === 'cpu') return node.stats.cpu.usage;
-  if (kind === 'ram') return percentOf(node.stats.ram.used, node.stats.ram.total || node.mem_total);
-  return percentOf(node.stats.disk.used, node.stats.disk.total || node.disk_total);
+  if (kind === 'cpu') return readMetric(node.stats, 'cpu') ?? undefined;
+  return readCapacity(node.stats, kind, kind === 'ram' ? node.mem_total : node.disk_total).percent ?? undefined;
 }
 
 function bandwidth(node: NodeWithStatus): number | undefined {
-  if (node.status !== 'online' || !node.stats) return undefined;
-  return node.stats.network.up + node.stats.network.down;
+  const up = readWireRate(node.stats, 'up');
+  const down = readWireRate(node.stats, 'down');
+  return up === null || down === null ? undefined : up + down;
 }
 
 function expirySortValue(node: NodeWithStatus): number | undefined {
@@ -319,7 +323,7 @@ const TableRow = memo(function TableRow({
   return (
     <tr
       data-node-uuid={node.uuid}
-      className={`ztable-row${online ? '' : ' is-offline'}`}
+      className={`ztable-row${node.status === 'offline' ? ' is-offline' : ''}`}
       tabIndex={0}
       onClick={open}
       onKeyDown={(event) => onRowKey(event, open)}
@@ -330,9 +334,9 @@ const TableRow = memo(function TableRow({
       <td>
         <SystemCell node={node} />
       </td>
-      <td>{cpu != null ? <MetricBar pct={cpu} tier={cpuTier(cpu)} /> : '---'}</td>
-      <td>{ram != null ? <MetricBar pct={ram} tier={capacityTier(ram)} /> : '---'}</td>
-      <td>{disk != null ? <MetricBar pct={disk} tier={capacityTier(disk)} /> : '---'}</td>
+      <td>{cpu != null ? <MetricBar pct={cpu} tier={cpuTier(cpu)} /> : '—'}</td>
+      <td>{ram != null ? <MetricBar pct={ram} tier={capacityTier(ram)} /> : '—'}</td>
+      <td>{disk != null ? <MetricBar pct={disk} tier={capacityTier(disk)} /> : '—'}</td>
       {options.showLatency && (
         <td>
           <LatencyCell uuid={node.uuid} online={online} />
@@ -341,14 +345,14 @@ const TableRow = memo(function TableRow({
       <td>
         {online && node.stats ? (
           <span className="ztable-bw">
-            <span>↓ {formatCompactRate(node.stats.network.down)}</span>
-            <span>↑ {formatCompactRate(node.stats.network.up)}</span>
+            <span>↓ {presentWireRate(node.stats, 'down', formatCompactRate)}</span>
+            <span>↑ {presentWireRate(node.stats, 'up', formatCompactRate)}</span>
           </span>
         ) : (
-          '---'
+          '—'
         )}
       </td>
-      <td>{online ? <TrafficValue node={node} /> : '---'}</td>
+      <td><TrafficValue node={node} /></td>
       <td>
         <BillingCell node={node} options={options} />
       </td>
@@ -374,29 +378,26 @@ const ListItem = memo(function ListItem({
   return (
     <div
       data-node-uuid={node.uuid}
-      className={`ztable-item${online ? '' : ' is-offline'}`}
-      role="link"
-      tabIndex={0}
+      className={`ztable-item${node.status === 'offline' ? ' is-offline' : ''}`}
       onClick={open}
-      onKeyDown={(event) => onRowKey(event, open)}
     >
       <div className="ztable-item-head">
-        <NameCell node={node} isLoggedIn={options.isLoggedIn} />
+        <NameCell node={node} isLoggedIn={options.isLoggedIn} linked />
         <BillingCell node={node} options={options} />
       </div>
       {online ? (
         <div className="ztable-item-metrics">
           <span className="ztable-item-metric">
             <span className="ztable-item-label">CPU</span>
-            {cpu != null ? <MetricBar pct={cpu} tier={cpuTier(cpu)} /> : '---'}
+            {cpu != null ? <MetricBar pct={cpu} tier={cpuTier(cpu)} /> : '—'}
           </span>
           <span className="ztable-item-metric">
             <span className="ztable-item-label">{t('mcard.memory')}</span>
-            {ram != null ? <MetricBar pct={ram} tier={capacityTier(ram)} /> : '---'}
+            {ram != null ? <MetricBar pct={ram} tier={capacityTier(ram)} /> : '—'}
           </span>
           <span className="ztable-item-metric">
             <span className="ztable-item-label">{t('mcard.disk')}</span>
-            {disk != null ? <MetricBar pct={disk} tier={capacityTier(disk)} /> : '---'}
+            {disk != null ? <MetricBar pct={disk} tier={capacityTier(disk)} /> : '—'}
           </span>
           {options.showLatency && (
             <span className="ztable-item-metric">
@@ -410,11 +411,11 @@ const ListItem = memo(function ListItem({
         <SystemCell node={node} />
         {online && node.stats && (
           <span className="ztable-bw">
-            <span>↓ {formatCompactRate(node.stats.network.down)}</span>
-            <span>↑ {formatCompactRate(node.stats.network.up)}</span>
+            <span>↓ {presentWireRate(node.stats, 'down', formatCompactRate)}</span>
+            <span>↑ {presentWireRate(node.stats, 'up', formatCompactRate)}</span>
           </span>
         )}
-        {online && <TrafficValue node={node} />}
+        <TrafficValue node={node} />
       </div>
     </div>
   );
@@ -484,12 +485,7 @@ export default function TacitNodeTable({ nodes, allNodes }: { nodes: NodeWithSta
         : []),
       columnHelper.accessor((node) => bandwidth(node), { id: 'bandwidth', header: () => t('ztable.bandwidth'), sortUndefined: 'last' }),
       columnHelper.accessor(
-        (node) => {
-          if (node.status !== 'online') return undefined;
-          const stats = node.stats;
-          return trafficCell(stats?.network.totalUp ?? 0, stats?.network.totalDown ?? 0, node.traffic_limit, node.traffic_limit_type)
-            .sortValue;
-        },
+        (node) => nodeTrafficCell(node).sortValue,
         { id: 'traffic', header: () => t('mcard.traffic'), sortUndefined: 'last' },
       ),
       columnHelper.accessor((node) => expirySortValue(node), { id: 'expiry', header: () => t('ztable.expiry'), sortUndefined: 'last' }),

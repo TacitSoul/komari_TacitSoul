@@ -1,4 +1,5 @@
 import { memo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { clsx } from "clsx";
 import { useMetricColorsVersion } from "@/matrix/hooks/useMetricColors";
 import { usePreferences } from "@/matrix/hooks/usePreferences";
@@ -13,50 +14,31 @@ import { tsText } from "@/matrix/i18n/tsText";
 type MultiPingStatusDensity = "large" | "compact";
 
 /** Visible task label: without a trailing protocol / port note in brackets. */
+const resolvedSignalColor = (color: string) => `color-mix(in srgb, ${color} var(--ts-signal-ink, 100%), var(--foreground))`;
+
 export function shortTaskName(name: string): string {
   const short = name.replace(/\s*[（(][^（）()]*(?:TCP|UDP|ICMP|HTTP|PING)[^（）()]*[）)]\s*$/i, "").trim();
   return short || name;
 }
 type MultiPingMetric = "latency" | "loss";
 
-const MultiPingMetricRow = memo(function MultiPingMetricRow({
+const MultiPingMetricCell = memo(function MultiPingMetricCell({
   line,
   metric,
   density,
+  label,
   redrawKey,
 }: {
   line: HomepagePingDisplayLine;
   metric: MultiPingMetric;
   density: MultiPingStatusDensity;
+  label: string;
   redrawKey: string;
 }) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const latencyColor = latencyHeatColor(line.lastValue);
-  const lossColor = lossHeatColor(line.loss);
   const isLoading = line.loadState === "pending";
   const isError = line.loadState === "error";
   const isUnassigned = line.isAssigned === false;
-  const staleError = isError && (line.lastValue != null || line.loss != null);
-  const latencyLabel =
-    isUnassigned
-      ? tsText("后台未绑定")
-      : isLoading && line.lastValue == null
-      ? tsText("加载中")
-      : isError && line.lastValue == null
-        ? tsText("加载失败")
-        : line.lastValue == null
-          ? tsText("无样本")
-          : `${Math.round(line.lastValue)}ms`;
-  const lossLabel =
-    isUnassigned
-      ? tsText("后台未绑定")
-      : isLoading && line.loss == null
-      ? tsText("加载中")
-      : isError && line.loss == null
-        ? tsText("加载失败")
-        : line.loss == null
-          ? "—"
-          : `${line.loss.toFixed(1)}%`;
   const hoveredBucket =
     hoveredIndex == null ? null : (line.buckets[hoveredIndex] ?? null);
   const tooltip = hoveredBucket
@@ -64,7 +46,7 @@ const MultiPingMetricRow = memo(function MultiPingMetricRow({
     : null;
   const chartHeight = density === "compact" ? 9 : 11;
   const value = metric === "latency" ? line.lastValue : line.loss;
-  const valueColor = metric === "latency" ? latencyColor : lossColor;
+  const valueColor = metric === "latency" ? latencyHeatColor(value) : lossHeatColor(value);
   const unit = metric === "latency" ? "ms" : "%";
   const waiting = isLoading && value == null;
   const displayValue =
@@ -77,39 +59,23 @@ const MultiPingMetricRow = memo(function MultiPingMetricRow({
           : metric === "latency"
             ? Math.round(value)
             : value.toFixed(1);
+  const unavailable = isUnassigned ? tsText("后台未绑定") : waiting ? tsText("加载中") : isError ? tsText("加载失败") : tsText("无样本");
+  const text = value === null ? unavailable : `${displayValue}${unit}`;
+  const lastValueNotice = isError && value !== null ? tsText(" · 刷新失败，显示上次数据") : "";
   return (
     <div
       className="multi-ping-metric-row"
       data-load-state={line.loadState ?? "ready"}
       data-assigned={line.isAssigned ? "true" : "false"}
-      title={
-        isUnassigned
-          ? tsText("{0} · 后台未绑定该服务器", line.taskName)
-          : tsText("{0} · 延迟 {1} · 丢包 {2}{3}", line.taskName, latencyLabel, lossLabel, staleError ? tsText(" · 刷新失败，显示上次数据") : "")
-      }
+      title={`${line.taskName} · ${label} ${text}${lastValueNotice}`}
     >
-      <div
-        className={clsx(
-          "multi-ping-metric-head",
-          metric === "loss" && "is-value-only",
-        )}
+      <strong
+        className="multi-ping-value tabular"
+        style={{ color: value == null ? "var(--ts-text-tertiary)" : resolvedSignalColor(valueColor) }}
       >
-        {metric === "latency" && (
-          <span className="multi-ping-name-wrap">
-            <span className="multi-ping-name">{shortTaskName(line.taskName)}</span>
-            {isUnassigned && <span className="multi-ping-unassigned">{tsText("未绑定")}</span>}
-          </span>
-        )}
-        <strong
-          className="multi-ping-value tabular"
-          style={{
-            color: value == null ? "var(--ts-text-tertiary)" : valueColor,
-          }}
-        >
-          {displayValue}
-          {value != null && <small>{unit}</small>}
-        </strong>
-      </div>
+        <span className="sr-only">{label}: {text}{lastValueNotice}</span>
+        <span aria-hidden>{displayValue}{value != null && <small>{unit}</small>}</span>
+      </strong>
       <span className="multi-ping-buckets">
         {metric === "latency" ? (
           <LatencyBars
@@ -136,37 +102,6 @@ const MultiPingMetricRow = memo(function MultiPingMetricRow({
   );
 });
 
-const MultiPingMetricColumn = memo(function MultiPingMetricColumn({
-  lines,
-  metric,
-  density,
-  redrawKey,
-}: {
-  lines: HomepagePingDisplayLine[];
-  metric: MultiPingMetric;
-  density: MultiPingStatusDensity;
-  redrawKey: string;
-}) {
-  const label = metric === "latency" ? tsText("延迟") : tsText("丢包");
-  return (
-    <div
-      className="multi-ping-metric-column"
-      aria-label={label}
-    >
-      {density === "large" && <span className="multi-ping-column-label" aria-hidden>{label}</span>}
-      {lines.map((line) => (
-        <MultiPingMetricRow
-          key={line.taskId}
-          line={line}
-          metric={metric}
-          density={density}
-          redrawKey={redrawKey}
-        />
-      ))}
-    </div>
-  );
-});
-
 export const MultiPingStatus = memo(function MultiPingStatus({
   lines,
   density,
@@ -176,29 +111,35 @@ export const MultiPingStatus = memo(function MultiPingStatus({
   density: MultiPingStatusDensity;
   className?: string;
 }) {
+  const { t } = useTranslation();
   const { resolvedAppearance } = usePreferences();
   const colorsVersion = useMetricColorsVersion();
   const redrawKey = `${resolvedAppearance}:${colorsVersion}`;
+  const latencyLabel = t("mcard.latencyLabel");
+  const failureLabel = t("mcard.probeFailureLabel");
 
   return (
     <div
       className={clsx("multi-ping-status", `is-${density}`, className)}
       role="group"
-      aria-label={tsText("三网延迟与丢包")}
+      aria-label={`${latencyLabel} · ${failureLabel}`}
     >
-      <div className="multi-ping-columns">
-        <MultiPingMetricColumn
-          lines={lines}
-          metric="latency"
-          density={density}
-          redrawKey={redrawKey}
-        />
-        <MultiPingMetricColumn
-          lines={lines}
-          metric="loss"
-          density={density}
-          redrawKey={redrawKey}
-        />
+      <div className="multi-ping-headings" aria-hidden>
+        <span className="multi-ping-head-spacer" />
+        <span>{latencyLabel}</span>
+        <span>{failureLabel}</span>
+      </div>
+      <div className="multi-ping-lines" role="list">
+        {lines.map(line => (
+          <div className="multi-ping-line" key={line.taskId} role="listitem">
+            <span className="multi-ping-name-wrap" title={line.taskName}>
+              <span className="multi-ping-name">{shortTaskName(line.taskName)}</span>
+              {line.isAssigned === false && <span className="multi-ping-unassigned">{tsText("未绑定")}</span>}
+            </span>
+            <MultiPingMetricCell line={line} metric="latency" label={latencyLabel} density={density} redrawKey={redrawKey} />
+            <MultiPingMetricCell line={line} metric="loss" label={failureLabel} density={density} redrawKey={redrawKey} />
+          </div>
+        ))}
       </div>
     </div>
   );

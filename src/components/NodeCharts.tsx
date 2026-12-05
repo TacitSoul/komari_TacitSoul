@@ -95,8 +95,8 @@ export function NodeCharts({ nodeUuid, timeRange, refreshKey = 0 }: NodeChartsPr
 
   const chartData: ChartDataPoint[] = useMemo(() => {
     if (!loadData?.length) return [];
-    return transformLoadRecords(loadData);
-  }, [loadData]);
+    return transformLoadRecords(loadData, isRealtime);
+  }, [loadData, isRealtime]);
 
   const retry = isRealtime ? refreshRealtime : fetchHistorical;
 

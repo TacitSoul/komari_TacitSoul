@@ -209,3 +209,16 @@ describe('realtime history merge', () => {
     expect(mergeLoadRecords([record(0, { time: 'invalid' })], [record(1)], 150)).toEqual([record(1)]);
   });
 });
+
+it('draws missing data as null and leaves a gap after an interruption in the live chart', () => {
+  const t = Date.parse(record(0).time);
+  const make = (at: number, extra: Partial<RPC2NodeStatus>) => nodeStatsToLoadRecord(adaptNodeStatus({
+    online: true, time: new Date(at).toISOString(), ...extra,
+  } as RPC2NodeStatus));
+  const [first, gap, last] = transformLoadRecords([
+    make(t, { cpu: 0, net_in: 1024 }), make(t + 20_000, { net_out: 0, cpu: 37, ram: 0, ram_total: 8192 }),
+  ], true);
+  expect(first).toMatchObject({ cpu: 0, ram: null, network_in: 1, network_out: null, connections: null });
+  expect(gap).toMatchObject({ cpu: null, network_in: null, network_out: null });
+  expect(last).toMatchObject({ cpu: 37, ram: 0, network_in: null, network_out: 0 });
+});

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, useEffect, useCallback, useMemo } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, useParams } from 'react-router-dom';
 import { EffectsOverlay } from '@/components/EffectsOverlay';
 import { Starfield } from '@/components/Starfield';
 import { AppHeader } from '@/components/layout/AppHeader';
@@ -7,7 +7,8 @@ import { AppFooter } from '@/components/layout/AppFooter';
 import { NodesContext } from '@/contexts/NodesContext';
 import {
   ViewModeContext,
-  getInitialViewMode,
+  readPreferredViewMode,
+  resolveDashboardView,
   type ViewMode,
 } from '@/contexts/ViewModeContext';
 import { useNodes } from '@/hooks/useNodes';
@@ -17,27 +18,47 @@ import { useTheme } from '@/hooks/useTheme';
 import { usePrivacyMode } from '@/hooks/usePrivacyMode';
 import { useSiteMeta } from '@/hooks/useSiteMeta';
 import { useFleetSummary } from '@/hooks/useFleetSummary';
-import { pushFleetRate } from '@/lib/fleetRateHistory';
+import { SAMPLE_FRESH_MS, samplePhase, projectNodeSample } from '@/lib/liveTelemetry';
+import { statusClockNow } from '@/lib/statusClock';
+import { useNodeRouteFocus } from '@/hooks/useNodeRouteFocus';
 import { safeStorage } from '@/lib/safeStorage';
-import { wsService } from '@/services/api';
 import { Dashboard } from '@/pages/Dashboard';
+import { ViewLoadingFallback } from '@/components/ViewLoadingFallback';
 import { NodeDetailPage } from '@/pages/NodeDetailPage';
 import { NodeNetworkPage } from '@/pages/NodeNetworkPage';
+import { RequireVisibleNode, RouteNotice } from '@/pages/RouteNotice';
 
 const ThemeSettingsPage = lazy(() => import('@/pages/settings/ThemeSettingsPage'));
 
-function App() {
-  const [viewMode, setViewMode] = useState<ViewMode>(getInitialViewMode);
+function PublicNodeRoute({ network = false }: { network?: boolean }) {
+  const { uuid } = useParams<{ uuid: string }>();
+  return <RequireVisibleNode uuid={uuid}>{network ? <NodeNetworkPage /> : <NodeDetailPage />}</RequireVisibleNode>;
+}
 
-  const { nodes, loading, refreshNodes } = useNodes();
+function App() {
+  const { mainRef, onFocusCapture } = useNodeRouteFocus();
+  const [preferredView, setPreferredView] = useState(readPreferredViewMode);
+
+  const { nodes, loading, refreshNodes, rosterSource, sample } = useNodes();
+  const [expiryTick, setExpiryTick] = useState(0);
+  const clockNow = statusClockNow();
+  useEffect(() => {
+    const now = statusClockNow();
+    const candidates = [sample, ...sample.nodeSamples.values()].filter(s => samplePhase(s, now) === 'fresh');
+    if (!candidates.length) return;
+    const next = candidates.reduce((soonest, s) => Math.min(soonest, s.at + SAMPLE_FRESH_MS), Infinity);
+    const timeout = setTimeout(() => setExpiryTick(n => n + 1), Math.max(1, next - now + 1));
+    return () => clearTimeout(timeout);
+  }, [sample, expiryTick]);
+  const telemetry = samplePhase(sample, clockNow);
   const { activeEffects } = useEffects();
   const appConfig = useAppConfig();
   const { setDefaultTheme } = useTheme();
   const { maskNodes, setDefaultPrivacyMode } = usePrivacyMode();
   const { siteName, siteDescription, version } = useSiteMeta();
-  const fleetSummary = useFleetSummary(nodes);
 
   const { themeConfig } = appConfig;
+  const viewMode = resolveDashboardView(preferredView, themeConfig);
   // Keep the page logo in sync with Komari's administrator-uploaded favicon.
   const logoSrc = '/favicon.ico?v=1.0.2';
 
@@ -51,7 +72,12 @@ function App() {
     setDefaultPrivacyMode(themeConfig.enable_privacy_mode);
   }, [appConfig.loaded, themeConfig.enable_privacy_mode, setDefaultPrivacyMode]);
 
-  const maskedNodes = useMemo(() => maskNodes(nodes), [maskNodes, nodes]);
+  const maskedNodes = useMemo(() => {
+    const now = statusClockNow();
+    return maskNodes(nodes.map(node => projectNodeSample(node, sample.nodeSamples.get(node.uuid), now)));
+  // expiryTick is also invalidation when the transport stops; no new node object arrives then.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [maskNodes, nodes, sample.nodeSamples, expiryTick]);
 
   const hubNodeUuid = useMemo<string | null>(() => {
     const target = themeConfig.globe_hub_node?.trim().toLowerCase();
@@ -61,46 +87,18 @@ function App() {
   }, [nodes, themeConfig.globe_hub_node]);
 
   const handleSetViewMode = useCallback((mode: ViewMode) => {
-    setViewMode(mode);
+    setPreferredView(mode);
     safeStorage.set('nodeViewMode', mode);
   }, []);
 
-  useEffect(() => {
-    if (!appConfig.loaded) return;
-    const savedView = safeStorage.get('nodeViewMode');
-    const isViewEnabled = (v: ViewMode) => {
-      if (v === 'globe') return themeConfig.enable_globe;
-      if (v === 'uptime') return themeConfig.enable_uptime;
-      if (v === 'matrix') return themeConfig.enable_matrix;
-      return true;
-    };
-    if (!savedView) {
-      setViewMode(themeConfig.default_view);
-    } else if (!isViewEnabled(viewMode)) {
-      handleSetViewMode(themeConfig.default_view);
-    }
-  }, [
-    appConfig.loaded,
-    themeConfig.default_view,
-    themeConfig.enable_globe,
-    themeConfig.enable_uptime,
-    themeConfig.enable_matrix,
-    viewMode,
-    handleSetViewMode,
-  ]);
 
-  const { networkStats, avgCpu, cpuSampled, hasCriticalNode } = fleetSummary;
 
-  // Cluster panel charts: one fleet-wide sample per live poll (never from the offline cache).
-  useEffect(() => {
-    if (!wsService.hasFreshData() || networkStats.sampled === 0) return;
-    pushFleetRate(networkStats.totalUp, networkStats.totalDown);
-  }, [networkStats.totalUp, networkStats.totalDown, networkStats.sampled]);
+  const { currentRates, avgCpu, cpuSampled, hasCriticalNode } = useFleetSummary(maskedNodes);
   const showFooterMetaOnMobile = Boolean(appConfig.isLoggedIn && version);
 
   const nodesContextValue = useMemo(
-    () => ({ nodes: maskedNodes, loading, refreshNodes, hubNodeUuid }),
-    [maskedNodes, loading, refreshNodes, hubNodeUuid],
+    () => ({ nodes: maskedNodes, loading, refreshNodes, rosterSource, telemetry, sampledAt: sample.unverifiable ? undefined : sample.at, sampledIds: sample.ids, hubNodeUuid }),
+    [maskedNodes, loading, refreshNodes, rosterSource, telemetry, sample.at, sample.unverifiable, sample.ids, hubNodeUuid],
   );
 
   const viewModeContextValue = useMemo(
@@ -116,14 +114,14 @@ function App() {
               siteName={siteName}
               siteDescription={siteDescription}
               logoSrc={logoSrc}
-              hasCriticalNode={hasCriticalNode}
+              hasCriticalNode={telemetry === 'fresh' && hasCriticalNode}
             />
 
-            <main className="flex-1 container mx-auto px-3 sm:px-4 py-5 sm:py-7">
+            <main ref={mainRef} onFocusCapture={onFocusCapture} className="flex-1 container mx-auto px-3 sm:px-4 py-5 sm:py-7">
               <Routes>
-                <Route path="/" element={<Dashboard />} />
-                <Route path="/node/:uuid" element={<NodeDetailPage />} />
-                <Route path="/node/:uuid/network" element={<NodeNetworkPage />} />
+                <Route path="/" element={appConfig.loaded ? <Dashboard /> : <ViewLoadingFallback />} />
+                <Route path="/node/:uuid" element={<PublicNodeRoute />} />
+                <Route path="/node/:uuid/network" element={<PublicNodeRoute network />} />
                 <Route
                   path="/theme-settings"
                   element={
@@ -132,14 +130,15 @@ function App() {
                     </Suspense>
                   }
                 />
+                <Route path="*" element={<RouteNotice />} />
               </Routes>
             </main>
 
             <AppFooter
               avgCpu={avgCpu}
               cpuSampled={cpuSampled}
-              totalUp={networkStats.totalUp}
-              totalDown={networkStats.totalDown}
+              totalUp={currentRates.up}
+              totalDown={currentRates.down}
               version={version}
               customFooter={themeConfig.custom_footer}
               hideCredit={themeConfig.hide_footer_credit}

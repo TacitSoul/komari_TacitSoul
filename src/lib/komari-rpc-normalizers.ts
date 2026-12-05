@@ -1,4 +1,5 @@
 import type { RPC2NodeData, RPC2PingRecord, RPC2StatusRecord } from '@/lib/rpc2';
+import { reportedNumber } from './liveTelemetry';
 
 type RecordWithTime = { time?: unknown; client?: unknown };
 
@@ -62,6 +63,15 @@ function flattenRecords<T extends RecordWithTime>(
   );
 }
 
+/** Be strict only for status inference; ordinary graph adapters remain tolerant. */
+export function validateLoadHistory(raw: unknown, count?: number): void {
+  if ((raw === null || raw === undefined) && count === 0) return;
+  if (!Array.isArray(raw) && !isRecord(raw)) throw new Error('Invalid load history records');
+  const rows = Array.isArray(raw) ? raw : Object.values(raw).flatMap(value => Array.isArray(value) ? value : [value]);
+  if ((typeof count === 'number' && count > 0 && rows.length === 0) ||
+      rows.some(row => !isRecord(row) || !normalizeRpcTimestamp(row.time))) throw new Error('Invalid load history samples');
+}
+
 export function normalizeLoadRecords(raw: unknown, uuid: string): RPC2StatusRecord[] {
   return flattenRecords<RPC2StatusRecord>(raw, uuid);
 }
@@ -90,6 +100,14 @@ export function splitReportedConnections(
   const safeTotal = Number.isFinite(total) && total > 0 ? total : 0;
   const safeUdp = Number.isFinite(udp) && udp > 0 ? Math.min(udp, safeTotal) : 0;
   return { tcp: Math.max(safeTotal - safeUdp, 0), udp: safeUdp };
+}
+
+/** A missing or inconsistent total does not prove a TCP count of zero. */
+export function readConnectionCounts(totalRaw: unknown, udpRaw: unknown) {
+  const total = reportedNumber(totalRaw);
+  const udp = reportedNumber(udpRaw);
+  if (total !== null && udp !== null && udp > total) return { tcp: null, udp: null };
+  return { tcp: total === null || udp === null ? null : total - udp, udp };
 }
 
 /** common:getNodes is normally UUID-keyed, but older and single-node forms exist. */

@@ -1,9 +1,14 @@
 import { createContext, useContext } from 'react';
 import type { NodeWithStatus } from '@/services/api';
+import type { samplePhase } from '@/lib/liveTelemetry';
 
 export interface NodesContextType {
   nodes: NodeWithStatus[];
   loading: boolean;
+  rosterSource: 'live' | 'cache' | 'error' | null;
+  telemetry?: ReturnType<typeof samplePhase>;
+  sampledAt?: number;
+  sampledIds?: readonly string[];
   refreshNodes: () => Promise<void>;
   /** UUID of the node configured as the globe-view "hub" (arcs anchor).
    *  Resolved from `themeConfig.globe_hub_node` against the *unmasked* node
@@ -16,6 +21,7 @@ export interface NodesContextType {
 export const NodesContext = createContext<NodesContextType>({
   nodes: [],
   loading: false,
+  rosterSource: null,
   refreshNodes: async () => {},
   hubNodeUuid: null,
 });

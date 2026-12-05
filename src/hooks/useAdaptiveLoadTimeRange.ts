@@ -1,42 +1,24 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
-import {
-  defaultOfflineLoadTimeRange,
-  type LoadTimeRangeId,
-} from '@/lib/chart-time-ranges';
+import { useState, useEffect, useMemo } from 'react';
+import { buildLoadChartTimeRanges, defaultOfflineLoadTimeRange, type LoadTimeRangeId } from '@/lib/chart-time-ranges';
 
-/**
- * Load chart time range with offline-aware defaults:
- * - Online → LIVE (realtime)
- * - Offline → 4h (or first available historical preset)
- * - Online again after offline fallback → restore LIVE if still on the offline preset
- */
+/** Compute the default from the most recent confirmed state. A deliberate choice is not a default. */
 export function useAdaptiveLoadTimeRange(
   isOnline: boolean | undefined,
   recordPreserveTime?: number,
+  nodeUuid?: string,
 ): [LoadTimeRangeId, (value: LoadTimeRangeId) => void] {
-  const offlineDefault = useMemo(
-    () => defaultOfflineLoadTimeRange(recordPreserveTime),
-    [recordPreserveTime],
-  );
-
-  const [timeRange, setTimeRange] = useState<LoadTimeRangeId>('realtime');
-  const prevOnlineRef = useRef<boolean | undefined>(undefined);
+  const [lastKnown, setLastKnown] = useState({ uuid: nodeUuid, online: isOnline });
+  const [chosen, setChosen] = useState<{ uuid?: string; range: LoadTimeRangeId }>();
+  const ranges = useMemo(() => buildLoadChartTimeRanges(recordPreserveTime), [recordPreserveTime]);
+  const offlineDefault = useMemo(() => defaultOfflineLoadTimeRange(recordPreserveTime), [recordPreserveTime]);
 
   useEffect(() => {
-    if (isOnline === undefined) return;
+    if (isOnline !== undefined) setLastKnown({ uuid: nodeUuid, online: isOnline });
+  }, [nodeUuid, isOnline]);
 
-    const wasOnline = prevOnlineRef.current;
-    prevOnlineRef.current = isOnline;
-
-    if (!isOnline) {
-      setTimeRange(prev => (prev === 'realtime' ? offlineDefault : prev));
-      return;
-    }
-
-    if (wasOnline === false) {
-      setTimeRange(prev => (prev === offlineDefault ? 'realtime' : prev));
-    }
-  }, [isOnline, offlineDefault]);
-
-  return [timeRange, setTimeRange];
+  const online = isOnline ?? (lastKnown.uuid === nodeUuid ? lastKnown.online : undefined);
+  const manual = chosen?.uuid === nodeUuid ? chosen?.range : undefined;
+  const automatic = online === false ? offlineDefault : 'realtime';
+  const range = manual !== undefined && ranges.some(option => option.id === manual) ? manual : automatic;
+  return [range, value => setChosen({ uuid: nodeUuid, range: value })];
 }

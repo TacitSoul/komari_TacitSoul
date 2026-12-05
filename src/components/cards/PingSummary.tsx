@@ -1,6 +1,6 @@
 import { memo, useMemo, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowDown, ArrowUp, Gauge, Wifi } from 'lucide-react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import type { NodeLatencySummary } from '@/matrix/hooks/useNodeLatency';
 import type { PingOverviewBucket } from '@/matrix/types/komari';
 import { formatLatency, formatLoss, latencyHeatColor, lossHeatColor } from '@/matrix/utils/latencyScale';
@@ -79,8 +79,8 @@ export const PingSummary = memo(function PingSummary({
   down,
 }: {
   latency: NodeLatencySummary;
-  up: number;
-  down: number;
+  up: number | null;
+  down: number | null;
 }) {
   const { t } = useTranslation();
 
@@ -99,8 +99,8 @@ export const PingSummary = memo(function PingSummary({
   const prefix = latency.taskName ? `${latency.taskName} · ` : '';
   const latencyTitle = `${prefix}${hasLatency ? t('mcard.avgLatency', { value: latencyText }) : latencyText}`;
   const lossTitle = `${prefix}${hasLoss ? t('mcard.avgLoss', { value: lossText }) : lossText}`;
-  const upText = formatCompactRate(up);
-  const downText = formatCompactRate(down);
+  const upText = up === null ? '—' : formatCompactRate(up);
+  const downText = down === null ? '—' : formatCompactRate(down);
   const speedTitle = t('mcard.speedTitle', { up: upText, down: downText });
 
   return (
@@ -112,10 +112,8 @@ export const PingSummary = memo(function PingSummary({
             style={hasLatency ? ({ '--tc-curve': latencyHeatColor(latency.avgLatency) } as CSSProperties) : undefined}
             title={latencyTitle}
           >
-            <div className="mcard-ping-head">
-              <span className="mcard-ping-icon" aria-hidden>
-                <Gauge size={13} strokeWidth={2.2} />
-              </span>
+            <div className="mcard-ping-head" data-ping-metric="latency">
+              <span className="mcard-ping-label">{t('mcard.latencyLabel')}</span>
               <strong className="mcard-ping-value">{latencyText}</strong>
             </div>
             <Sparkline buckets={latency.buckets} metric="latency" label={`${latencyTitle} · ${t('mcard.lastHour')}`} />
@@ -125,10 +123,8 @@ export const PingSummary = memo(function PingSummary({
             style={hasLoss ? ({ '--tc-curve': lossHeatColor(latency.loss) } as CSSProperties) : undefined}
             title={lossTitle}
           >
-            <div className="mcard-ping-head">
-              <span className="mcard-ping-icon" aria-hidden>
-                <Wifi size={13} strokeWidth={2.2} />
-              </span>
+            <div className="mcard-ping-head" data-ping-metric="failure">
+              <span className="mcard-ping-label">{t('mcard.probeFailureLabel')}</span>
               <strong className="mcard-ping-value">{lossText}</strong>
             </div>
             <Sparkline buckets={latency.buckets} metric="loss" label={`${lossTitle} · ${t('mcard.lastHour')}`} />
