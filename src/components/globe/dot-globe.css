@@ -161,6 +161,11 @@
   pointer-events: none;
 }
 
+/* In Clean, the muted unknown badge needs light ink on its dark fill. */
+html[data-appearance="light"] .dot-marker.status-unknown .dot-marker-count {
+  color: var(--background);
+}
+
 /* lite: a plain status dot instead of a flag */
 .dot-marker.is-lite {
   width: 9px;

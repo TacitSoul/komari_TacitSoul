@@ -454,13 +454,13 @@
   text-align: right;
 }
 
-/* upload blue / download green, the same pair as the matrix card */
+/* Keep the direction colors, but use ink that reads on light surfaces. */
 .fleet-rate-arrow.is-up {
-  color: #3b82f6;
+  color: var(--ts-readable-up);
 }
 
 .fleet-rate-arrow.is-down {
-  color: #10b981;
+  color: var(--ts-readable-down);
 }
 
 [data-theme="deepspace"] .fleet-rate-arrow.is-up {
