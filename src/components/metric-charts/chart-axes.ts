@@ -63,11 +63,11 @@ export function useMetricChartAxes(
         tickFormatter: formatTime,
         interval: 'preserveStartEnd' as const,
         minTickGap: 60,
-        tick: { fontSize: 10 },
+        tick: { fontSize: 11 },
         height: 28,
       };
     }
-    const tickFont = isMobile ? 10 : 11;
+    const tickFont = 11;
     const height = isMobile ? 30 : 40;
     const minTickGap = isMobile ? 50 : 30;
     return {
@@ -84,8 +84,8 @@ export function useMetricChartAxes(
 
   const yAxisConfig = useMemo(
     () => ({
-      tick: { fontSize: isMobile ? 10 : 12, dx: -5 },
-      width: isMobile ? 35 : 40,
+      tick: { fontSize: isMobile ? 11 : 12, dx: -5 },
+      width: isMobile ? 42 : 44,
     }),
     [isMobile],
   );
@@ -99,7 +99,7 @@ export function useMetricChartAxes(
       allowDecimals: false,
     };
     if (mode === 'modal') {
-      return { ...base, tick: { fontSize: 10 }, width: 38 };
+      return { ...base, tick: { fontSize: 11 }, width: 42 };
     }
     return {
       ...base,
@@ -112,7 +112,7 @@ export function useMetricChartAxes(
 
   const yPlainProps = useMemo(() => {
     if (mode === 'modal') {
-      return { tickLine: false, axisLine: false, tick: { fontSize: 10 }, width: 38 };
+      return { tickLine: false, axisLine: false, tick: { fontSize: 11 }, width: 42 };
     }
     return {
       tickLine: false,

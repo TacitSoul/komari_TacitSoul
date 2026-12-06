@@ -6,7 +6,7 @@
 }
 .node-network-heading {
   min-inline-size: 0;
-  font-size: var(--monitor-type-section);
+  font-size: 1.375rem;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }

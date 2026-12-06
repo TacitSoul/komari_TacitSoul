@@ -70,7 +70,7 @@
 }
 .node-detail-title {
   min-inline-size: 0;
-  font-size: var(--monitor-type-section);
+  font-size: 1.375rem;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -104,7 +104,7 @@
   padding: 10px 0 12px;
   border-block-start: 1px solid var(--monitor-panel-line);
 }
-.node-detail-chart h3 { margin-block-end: 6px; font-size: var(--monitor-type-row); font-weight: 650; }
+.node-detail-chart h3 { margin-block-end: 6px; font-size: var(--monitor-type-label); font-weight: 650; }
 .node-detail-chart-message {
   display: flex;
   min-block-size: 8rem;

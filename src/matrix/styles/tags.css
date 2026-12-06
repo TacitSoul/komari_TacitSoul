@@ -8,25 +8,25 @@
 [data-tag="amber"],
 [data-tag="yellow"] {
   --ts-tag-bg: rgba(233, 162, 59, 0.16);
-  --ts-tag-fg: #e9a23b;}
+  --ts-tag-fg: var(--ts-tag-yellow-fg, #8a4b00);}
 [data-tag="orange"],
 [data-tag="bronze"],
 [data-tag="brown"] {
   --ts-tag-bg: rgba(233, 123, 53, 0.16);
-  --ts-tag-fg: #e97b35;}
+  --ts-tag-fg: var(--ts-tag-orange-fg, #9a3a0a);}
 [data-tag="green"],
 [data-tag="grass"],
 [data-tag="mint"],
 [data-tag="jade"],
 [data-tag="lime"] {
   --ts-tag-bg: rgba(84, 180, 132, 0.16);
-  --ts-tag-fg: #54b484;}
+  --ts-tag-fg: var(--ts-tag-green-fg, #17613f);}
 [data-tag="blue"],
 [data-tag="sky"],
 [data-tag="cyan"],
 [data-tag="teal"] {
   --ts-tag-bg: rgba(78, 129, 238, 0.16);
-  --ts-tag-fg: #4e81ee;}
+  --ts-tag-fg: var(--ts-tag-blue-fg, #1d4ed8);}
 [data-tag="violet"],
 [data-tag="purple"],
 [data-tag="plum"],
@@ -34,11 +34,21 @@
 [data-tag="indigo"],
 [data-tag="pink"] {
   --ts-tag-bg: rgba(157, 90, 239, 0.16);
-  --ts-tag-fg: #9d5aef;}
+  --ts-tag-fg: var(--ts-tag-violet-fg, #6d28d9);}
 [data-tag="slate"] {
   --ts-tag-bg: rgba(100, 116, 139, 0.16);
-  --ts-tag-fg: #64748b;}
+  --ts-tag-fg: var(--ts-tag-slate-fg, #3f4b5c);}
 [data-tag="gray"],
 [data-tag=""] {
   --ts-tag-bg: var(--ts-tag-gray-bg);
   --ts-tag-fg: var(--ts-tag-gray-fg);}
+
+/* Chip text uses readable ink; the tinted fills stay as before. */
+:root[data-appearance="dark"] {
+  --ts-tag-yellow-fg: #f5c46b;
+  --ts-tag-orange-fg: #ffb078;
+  --ts-tag-green-fg: #88d9ab;
+  --ts-tag-blue-fg: #9cc3ff;
+  --ts-tag-violet-fg: #cdb0ff;
+  --ts-tag-slate-fg: #c3ccd8;
+}

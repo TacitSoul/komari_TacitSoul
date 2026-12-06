@@ -341,10 +341,10 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
         {propNode && statusKnown && (
           <span
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xxs font-mono font-bold uppercase tracking-wider',
+              'inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 text-xs font-semibold',
               isOnline
-                ? 'border-success/25 bg-success/8 text-success'
-                : 'border-destructive/30 bg-destructive/8 text-destructive',
+                ? 'bg-success/15 text-success'
+                : 'bg-destructive/15 text-destructive',
             )}
             aria-label={isOnline ? t('status.online') : t('status.offline')}
           >

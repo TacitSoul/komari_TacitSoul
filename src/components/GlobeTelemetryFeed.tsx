@@ -336,7 +336,7 @@ export function GlobeTelemetryFeed({ nodes, enabled }: GlobeTelemetryFeedProps) 
         aria-atomic="true"
       >
         {isIdle && (
-          <span className="globe-feed-idle inline-flex items-center gap-2 text-muted-foreground/55">
+          <span className="globe-feed-idle inline-flex items-center gap-2 text-muted-foreground">
             <span className="globe-feed-idle-dot" aria-hidden />
             <span className="uppercase tracking-[0.18em]">{t('hud.feed.idle')}</span>
           </span>
