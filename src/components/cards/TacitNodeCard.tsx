@@ -6,7 +6,7 @@ import dayjs from 'dayjs';
 import type { NodeWithStatus } from '@/services/api';
 import { FlagIcon } from '@/components/FlagIcon';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { formatUptime, getRegionDisplayName } from '@/lib/utils';
+import { cn, formatUptime, getRegionDisplayName } from '@/lib/utils';
 import { formatBytes } from '@/matrix/utils/format';
 import { parseTagList, type TagColor } from '@/lib/parseTags';
 import { OsLogo, resolveOsInfo } from '@/matrix/components/ui/OsLogo';
@@ -191,7 +191,7 @@ export const TacitNodeCard = memo(function TacitNodeCard({
   const regionName = getRegionDisplayName(node.region) || undefined;
 
   return (
-    <article
+    <div
       data-node-uuid={node.uuid}
       className={`mcard is-${node.status}`}
       role="link"
@@ -315,9 +315,9 @@ export const TacitNodeCard = memo(function TacitNodeCard({
                   `${bytes(used)} / ${formatBytes(limit)}`
                 ) : (
                   <>
-                    <span className={options.splitTrafficColor ? 'is-up' : undefined}>↑ {bytes(up)}</span>
+                    <span className={cn('mcard-dir', options.splitTrafficColor && 'is-up')}>↑ {bytes(up)}</span>
                     <span className="mcard-split" />
-                    <span className={options.splitTrafficColor ? 'is-down' : undefined}>↓ {bytes(down)}</span>
+                    <span className={cn('mcard-dir', options.splitTrafficColor && 'is-down')}>↓ {bytes(down)}</span>
                   </>
                 )}
               </span>
@@ -333,6 +333,6 @@ export const TacitNodeCard = memo(function TacitNodeCard({
           )}
         </div>
       </div>
-    </article>
+    </div>
   );
 });

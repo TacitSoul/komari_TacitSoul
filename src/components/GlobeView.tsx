@@ -115,7 +115,7 @@ export function GlobeView({ nodes, loading = false, onViewCharts, hubNodeUuid = 
             loading={loading || !configLoaded}
             threatDetails={threats.length > 0 ? (
               <>
-                <div className="text-xs font-mono text-destructive/75 uppercase tracking-[0.22em] mb-1.5 flex items-center gap-2 justify-end">
+                <div className="text-xs font-mono text-destructive uppercase tracking-[0.22em] mb-1.5 flex items-center gap-2 justify-end">
                   <span className="w-1.5 h-1.5 rounded-full bg-destructive motion-safe:animate-pulse" />
                   {t('hud.activeThreats')}
                 </div>
@@ -127,7 +127,7 @@ export function GlobeView({ nodes, loading = false, onViewCharts, hubNodeUuid = 
                     return (
                       <div
                         key={node.uuid}
-                        className="text-xxs font-mono text-destructive/70 flex flex-wrap gap-x-2 gap-y-0.5 items-center justify-end"
+                        className="text-xxs font-mono text-destructive flex flex-wrap gap-x-2 gap-y-0.5 items-center justify-end"
                       >
                         <span
                           className="motion-safe:animate-pulse"
@@ -173,7 +173,7 @@ export function GlobeView({ nodes, loading = false, onViewCharts, hubNodeUuid = 
           {loading && nodes.length === 0 && (
             <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-background/30 backdrop-blur-sm">
               <HudSpinner size="lg" />
-              <div className="text-xs font-mono text-primary/60 uppercase tracking-[0.22em]">
+              <div className="text-xs font-mono text-primary uppercase tracking-[0.22em]">
                 {t('telemetry.acquiring')}
               </div>
             </div>
@@ -273,7 +273,7 @@ const CardinalMarkers = memo(function CardinalMarkers() {
       {CARDINALS.map(({ label, pos }) => (
         <span
           key={label}
-          className={`absolute ${pos} text-xxs font-mono text-primary/40 tracking-[0.3em]`}
+          className={`absolute ${pos} text-xxs font-mono text-muted-foreground tracking-[0.3em]`}
         >
           {label}
         </span>
@@ -313,9 +313,9 @@ const FrameCounter = memo(function FrameCounter({ fps }: { fps: number }) {
     return () => { stop(); document.removeEventListener('visibilitychange', onVis); };
   }, [fps]);
   return (
-    <div className="globe-frame-counter absolute bottom-3 right-3 z-20 hidden pointer-events-none text-right text-xxs font-mono text-primary/40 uppercase tracking-[0.22em] lg:block">
+    <div className="globe-frame-counter absolute bottom-3 right-3 z-20 hidden pointer-events-none text-right text-xxs font-mono text-muted-foreground uppercase tracking-[0.22em] lg:block" aria-hidden>
       <span ref={frameRef} className="font-metric tracking-normal normal-case">FRAME 000000</span>
-      <span className="mx-1.5 text-primary/25">·</span>
+      <span className="mx-1.5">·</span>
       <span className="font-metric tracking-normal normal-case">{fps}FPS</span>
     </div>
   );

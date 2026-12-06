@@ -266,7 +266,7 @@ function NodeMetricSection({
       <MetricBar
         icon={<Cpu size={13} strokeWidth={2} />}
         label="CPU"
-        valueText={node.cpuPct?.toFixed(2) ?? "—"}
+        valueText={node.cpuPct?.toFixed(1) ?? "—"}
         unit={node.cpuPct === null ? undefined : "%"}
         detailText={node.cpu_cores > 0 ? tsText("{0} 核", node.cpu_cores) : "—"}
         fraction={(node.cpuPct ?? 0) / 100}
@@ -276,7 +276,7 @@ function NodeMetricSection({
       <MetricBar
         icon={<MemoryStick size={13} strokeWidth={2} />}
         label={tsText("内存")}
-        valueText={node.ramPct?.toFixed(2) ?? "—"}
+        valueText={node.ramPct?.toFixed(1) ?? "—"}
         unit={node.ramPct === null ? undefined : "%"}
         detailText={capacity(node.ramUsed, node.ramTotal)}
         fraction={(node.ramPct ?? 0) / 100}
@@ -582,7 +582,7 @@ function NodeCardFooter({
       <div className="server-card-meta-grid">
         <FooterStat
           icon={<RefreshCw size={13} strokeWidth={2} />}
-          label={t("label.uptime")}
+          label={t("label.uptimeShort")}
           value={uptime.value}
           unit={uptime.unit}
           color="var(--ts-progress-cpu)"
@@ -650,7 +650,6 @@ function TrafficStat({
           className="traffic-stat-live"
           data-live={hasRate ? "true" : "false"}
           title={markerLabel}
-          aria-label={markerLabel}
         >
           <span
             className="traffic-stat-live-dot"
@@ -658,7 +657,7 @@ function TrafficStat({
               background: speedColor,
             }}
           />
-          {hasRate && <span>{markerLabel}</span>}
+          <span className={hasRate ? undefined : "sr-only"}>{markerLabel}</span>
         </span>
       </div>
       <div className="traffic-stat-foot">

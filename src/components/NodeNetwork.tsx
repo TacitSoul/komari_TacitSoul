@@ -346,7 +346,6 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                 ? 'bg-success/15 text-success'
                 : 'bg-destructive/15 text-destructive',
             )}
-            aria-label={isOnline ? t('status.online') : t('status.offline')}
           >
             {isOnline ? (
               <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden />
@@ -459,7 +458,7 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                     )}
                   >
                     {formatReading(used, formatBytes)} / {formatBytes(limit)}
-                    {pct !== null && <span className="ml-2 text-xxs font-mono text-muted-foreground/70">
+                    {pct !== null && <span className="ml-2 text-xxs font-mono text-muted-foreground">
                       {t('chart.ofLimit', { pct: `${pct.toFixed(1)}%` })}
                     </span>}
                   </span>
@@ -485,16 +484,16 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
               <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2">
                   <span className="stat-chip stat-chip--network"><Unplug className="h-3 w-3" /></span>
-                  <span className="type-hud-label text-muted-foreground/70">{t('label.tcpUdp')}</span>
+                  <span className="type-hud-label text-muted-foreground">{t('label.tcpUdp')}</span>
                 </div>
                 <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 sm:justify-end">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-xs font-mono text-muted-foreground/70">TCP</span>
+                    <span className="text-xs font-mono text-muted-foreground">TCP</span>
                     <span className="text-base font-metric font-bold tabular-nums text-chart-5">{readMetric(liveStats, 'tcp') ?? '—'}</span>
                   </div>
                   <div className="hidden h-4 w-px bg-border/35 sm:block" aria-hidden />
                   <div className="flex items-baseline gap-2">
-                    <span className="text-xs font-mono text-muted-foreground/70">UDP</span>
+                    <span className="text-xs font-mono text-muted-foreground">UDP</span>
                     <span className="text-base font-metric font-bold tabular-nums text-chart-6">{readMetric(liveStats, 'udp') ?? '—'}</span>
                   </div>
                 </div>
@@ -521,9 +520,9 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
               {/* Collapsed-state summary badges — remain informative when the section is closed */}
               {latencyCollapsed && healthOverview.avgCurrent !== null && (
                 <span className="ml-2 hidden items-center gap-2 sm:flex">
-                  <span className="text-xxs font-mono text-muted-foreground/70 tabular-nums">
+                  <span className="text-xxs font-mono text-muted-foreground tabular-nums">
                     ~{Math.round(healthOverview.avgCurrent)}
-                    <span className="ml-0.5 text-muted-foreground/50">ms</span>
+                    <span className="ml-0.5 text-muted-foreground">ms</span>
                   </span>
                   <span
                     className={cn(
@@ -555,7 +554,7 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                 <table className="w-full min-w-140">
                   <thead className="sticky top-0 bg-card/95 backdrop-blur-sm z-10">
                     <tr className="border-b border-border/20">
-                      <th className="w-8 px-2 py-2.5"></th>
+                      <th className="w-8 px-2 py-2.5"><span className="sr-only">{t('chart.expandColumn')}</span></th>
                       <th className="type-hud-column px-4 py-2.5 text-left">{t('chart.taskName')}</th>
                       <th className="type-hud-column px-4 py-2.5 text-right">{t('chart.current')}</th>
                       <th className="type-hud-column px-4 py-2.5 text-right">{t('chart.average')}</th>
@@ -654,49 +653,49 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                                   <div className="px-4 py-3.5">
                                     <div className="grid grid-cols-3 gap-x-6 gap-y-3 sm:grid-cols-4 lg:grid-cols-6">
                                   <div>
-                                    <div className="text-xs font-mono text-muted-foreground/60 uppercase">{t('chart.min')}</div>
+                                    <div className="text-xs font-mono text-muted-foreground uppercase">{t('chart.min')}</div>
                                     <div className="text-xs font-metric font-bold tabular-nums">{item.min !== null ? `${Math.round(item.min)} ms` : '—'}</div>
                                   </div>
                                   <div>
-                                    <div className="text-xs font-mono text-muted-foreground/60 uppercase">{t('chart.max')}</div>
+                                    <div className="text-xs font-mono text-muted-foreground uppercase">{t('chart.max')}</div>
                                     <div className="text-xs font-metric font-bold tabular-nums">{item.max !== null ? `${Math.round(item.max)} ms` : '—'}</div>
                                   </div>
                                   <div>
-                                    <div className="text-xs font-mono text-muted-foreground/60 uppercase">{t('chart.average')}</div>
+                                    <div className="text-xs font-mono text-muted-foreground uppercase">{t('chart.average')}</div>
                                     <div className="text-xs font-metric font-bold tabular-nums">{item.avg !== null ? `${Math.round(item.avg)} ms` : '—'}</div>
                                   </div>
                                   <div>
-                                    <div className="text-xs font-mono text-muted-foreground/60 uppercase">{t('chart.current')}</div>
+                                    <div className="text-xs font-mono text-muted-foreground uppercase">{t('chart.current')}</div>
                                     <div className="text-xs font-metric font-bold tabular-nums">{item.current !== null ? `${Math.round(item.current)} ms` : '—'}</div>
                                   </div>
                                   <div>
-                                    <div className="text-xs font-mono text-muted-foreground/60 uppercase">{t('chart.jitter')}</div>
+                                    <div className="text-xs font-mono text-muted-foreground uppercase">{t('chart.jitter')}</div>
                                     <div className="text-xs font-metric font-bold tabular-nums">{item.jitter !== null ? item.jitter.toFixed(2) : '—'}</div>
                                   </div>
                                   <div>
-                                    <div className="text-xs font-mono text-muted-foreground/60 uppercase">P50</div>
+                                    <div className="text-xs font-mono text-muted-foreground uppercase">P50</div>
                                     <div className="text-xs font-metric font-bold tabular-nums">{item.p50 !== null ? `${Math.round(item.p50)} ms` : '—'}</div>
                                   </div>
                                   <div>
-                                    <div className="text-xs font-mono text-muted-foreground/60 uppercase">P99</div>
+                                    <div className="text-xs font-mono text-muted-foreground uppercase">P99</div>
                                     <div className="text-xs font-metric font-bold tabular-nums">{item.p99 !== null ? `${Math.round(item.p99)} ms` : '—'}</div>
                                   </div>
                                   <div>
-                                    <div className="text-xs font-mono text-muted-foreground/60 uppercase">{failureLabel(item.type)}</div>
+                                    <div className="text-xs font-mono text-muted-foreground uppercase">{failureLabel(item.type)}</div>
                                     <div className={cn('text-xs font-metric font-bold tabular-nums', lossTone === 'destructive' ? 'text-destructive' : lossTone === 'warning' ? 'text-warning' : 'text-foreground')}>
                                       {failure}
                                     </div>
                                   </div>
                                   <div>
-                                    <div className="text-xs font-mono text-muted-foreground/60 uppercase">{t('chart.checkInterval')}</div>
+                                    <div className="text-xs font-mono text-muted-foreground uppercase">{t('chart.checkInterval')}</div>
                                     <div className="text-xs font-metric font-bold tabular-nums">{item.interval}s</div>
                                   </div>
                                   <div>
-                                    <div className="text-xs font-mono text-muted-foreground/60 uppercase">{t('chart.checkType')}</div>
+                                    <div className="text-xs font-mono text-muted-foreground uppercase">{t('chart.checkType')}</div>
                                     <div className="text-xs font-mono font-bold uppercase">{item.type || '—'}</div>
                                   </div>
                                   <div>
-                                    <div className="text-xs font-mono text-muted-foreground/60 uppercase">{t('chart.sampleCount')}</div>
+                                    <div className="text-xs font-mono text-muted-foreground uppercase">{t('chart.sampleCount')}</div>
                                     <div className="text-xs font-metric font-bold tabular-nums">{item.total !== null ? item.total : '—'}</div>
                                   </div>
                                     </div>
@@ -796,8 +795,8 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
         />
         <Card className={`${chartCardClass} lg:col-span-2`}>
           <CardHeader className="px-4 pt-3 pb-2">
-            <div className="flex items-center justify-between text-sm font-semibold leading-none">
-              <h2 className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold leading-none">
+              <h2 className="flex min-w-0 items-center gap-2">
                 <Signal className="h-4 w-4 text-chart-2" />
                 {t('chart.pingLatency')}
               </h2>

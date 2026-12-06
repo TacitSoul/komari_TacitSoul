@@ -350,7 +350,7 @@
     font-weight: 500;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: color-mix(in oklch, var(--muted-foreground) 72%, transparent);
+    color: var(--muted-foreground);
   }
 
   /* Table / grid column headers */
@@ -361,7 +361,7 @@
     font-weight: 700;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: color-mix(in oklch, var(--muted-foreground) 58%, transparent);
+    color: var(--muted-foreground);
   }
 
   /* Panel and console titles share the UI family. */
@@ -2563,23 +2563,23 @@
     right: 0;
     bottom: 0;
     height: 1px;
+    overflow: hidden;
     pointer-events: none;
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      transparent 30%,
-      color-mix(in oklch, var(--primary) 70%, transparent) 50%,
-      transparent 70%,
-      transparent 100%
-    );
-    background-size: 220% 100%;
-    background-repeat: no-repeat;
-    animation: globe-feed-scanline 4s linear infinite;
     opacity: 0.38;
   }
+  /* The highlight travels by transform, so the loop composites instead of repainting the bar. */
+  .globe-feed-scanline::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 45%;
+    background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--primary) 70%, transparent), transparent);
+    animation: globe-feed-scanline 4s linear infinite;
+  }
   @keyframes globe-feed-scanline {
-    0%   { background-position: -110% 0; }
-    100% { background-position: 110% 0; }
+    from { transform: translateX(-100%); }
+    to   { transform: translateX(223%); }
   }
 
   /* ── Left-side label: the FEED tag is the entire left-side liveness
@@ -2646,11 +2646,6 @@
        free (no glyph re-raster). Combined with the existing opacity
        breathe on `.globe-feed-label`, the label still reads as "alive". */
     color: var(--primary);
-    animation: globe-feed-label-pulse 3.2s ease-in-out infinite;
-  }
-  @keyframes globe-feed-label-pulse {
-    0%, 100% { color: color-mix(in oklch, var(--primary) 55%, transparent); }
-    50%      { color: var(--primary); }
   }
   /* Critical: whole label goes red + the pulse accelerates so the
      left side reads as "alarming" without a dedicated indicator. */
@@ -2692,16 +2687,10 @@
 
   /* Clean theme dials these way down — keep liveness signal, lose the
      sci-fi character. */
-  [data-theme="clean"] .globe-feed-scanline {
-    opacity: 0.18;
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      transparent 35%,
-      color-mix(in oklch, var(--muted-foreground) 55%, transparent) 50%,
-      transparent 65%,
-      transparent 100%
-    );
+  [data-theme="clean"] .globe-feed-scanline { opacity: 0.18; }
+  [data-theme="clean"] .globe-feed-scanline::before {
+    width: 30%;
+    background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--muted-foreground) 55%, transparent), transparent);
     animation-duration: 5.5s;
   }
   [data-theme="clean"] .globe-feed-label {
@@ -2802,7 +2791,9 @@
       animation-name: globe-feed-fade-out;
     }
     .globe-feed-idle,
+    .globe-feed-idle-dot,
     .globe-feed-scanline,
+    .globe-feed-scanline::before,
     .globe-feed-label,
     .globe-feed-label-text,
     .globe-feed-row-sweep,

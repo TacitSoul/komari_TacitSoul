@@ -171,8 +171,9 @@
 }
 
 .mcard.is-offline .mcard-body {
-  opacity: 0.55;
-  filter: grayscale(0.6);
+  /* Last snapshot stays readable (≥4.5:1) while still reading as inactive. */
+  opacity: 0.85;
+  filter: grayscale(1);
 }
 
 .mcard-resources {
@@ -256,6 +257,9 @@
   display: inline-block;
   width: 6px;
 }
+
+/* A direction arrow and its value stay on one line. */
+.mcard-hint .mcard-dir { white-space: nowrap; }
 
 /* capsule progress (md-linear-progress / TrafficProgress) */
 .mcard-bar {
@@ -345,6 +349,12 @@
   opacity: 0.08;
 }
 
+/* Latency / loss: the head stretches to the tallest sibling, so the value and
+   sparkline stay on shared lines when one label wraps. The rate panel keeps its own rows. */
+.mcard-ping-panel:not(.is-speed) {
+  grid-template-rows: 1fr auto;
+}
+
 .mcard-ping-panel.is-empty {
   --tc-accent: var(--tc-on-surface-variant);
   --tc-curve: var(--tc-on-surface-variant);
@@ -354,6 +364,8 @@
   position: relative;
   display: grid;
   min-width: 0;
+  /* A label that wraps (e.g. "Probe failures" at 320px) keeps the value on the shared bottom line. */
+  grid-template-rows: 1fr auto;
   align-content: start;
   gap: 2px;
 }
@@ -387,7 +399,9 @@
   font-weight: 650;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  /* Keep "25.8 KB/s" together while it fits; at large text sizes wrap between value and unit, never mid-token. */
+  overflow-wrap: normal;
+  word-break: keep-all;
 }
 
 .mcard-spark {
@@ -553,7 +567,7 @@
 }
 
 .mcard-offline-content strong {
-  color: var(--tc-bad);
+  color: var(--ts-readable-error, var(--tc-bad));
   font-size: 14px;
   font-weight: 700;
   line-height: 20px;
@@ -614,10 +628,24 @@
   }
 }
 
-/* very small phones (≈320 px): drop the speed icons, keep the numbers whole */
+/* very small phones (≈320 px): drop the speed icons, keep the numbers whole.
+   A third of this card is ~73px, narrower than "↑ 25.8 KB/s", so the rates take
+   their own full-width row (up | down) under latency and failures. */
 @container (max-width: 19.375rem) {
+  .mcard-ping { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mcard-ping-panel.is-speed {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Each half lines up with the panel above it: that panel's inner padding
+       on both sides plus the 6px gap between the two upper panels. */
+    column-gap: calc(6px + 6px * 2);
+    min-height: 0;
+    align-content: center;
+  }
+
   .mcard-speed {
     grid-template-columns: 1fr;
+    justify-items: start;
   }
 
   .mcard-speed .mcard-ping-icon {

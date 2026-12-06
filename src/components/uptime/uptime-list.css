@@ -136,7 +136,13 @@
 }
 .uptime-row-head,
 .uptime-row-summary { flex-wrap: wrap; }
-.uptime-row-identity { flex: 1 1 8rem; }
+/* WCAG 2.5.8: the row link and its timeline slider are stacked 11px apart. */
+.uptime-row-head { min-block-size: 24px; }
+/* Name keeps a readable measure: the group chip wraps below it, then the
+   status/percentage summary wraps to its own line, before the name is squeezed. */
+.uptime-row-identity { flex: 1 1 12rem; flex-wrap: wrap; }
+.uptime-row-identity .node-name { flex: 1 1 6rem; overflow-wrap: anywhere; }
+.uptime-row-identity .uptime-row-group { flex-shrink: 1; min-inline-size: 0; }
 .uptime-row-summary { margin-inline-start: auto; justify-content: flex-end; }
 .uptime-row-status {
   display: inline-flex;
@@ -203,7 +209,7 @@
 
 /* Individual-node timeline and its on-demand period inspector. */
 .uptime-node-plot { position: relative; }
-.uptime-node-slider { cursor: pointer; touch-action: pan-y; }
+.uptime-node-slider { block-size: 24px; cursor: pointer; touch-action: pan-y; }
 .uptime-node-slider:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 3px; }
 .uptime-view .uptime-node-slider .uptime-slot.is-selected {
   position: relative;

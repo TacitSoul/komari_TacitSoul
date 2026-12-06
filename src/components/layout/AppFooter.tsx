@@ -210,7 +210,7 @@ export function AppFooter({
       key: 'version',
       pri: 2,
       node: (
-        <span className="footer-pri-2 font-metric tabular-nums text-muted-foreground/60 leading-none shrink-0">
+        <span className="footer-pri-2 font-metric tabular-nums text-muted-foreground leading-none shrink-0">
           {version}
         </span>
       ),
@@ -240,7 +240,7 @@ export function AppFooter({
       key: 'custom',
       pri: null,
       node: (
-        <span className="footer-custom-text min-w-0 truncate text-muted-foreground/70 leading-normal" title={footerText}>
+        <span className="footer-custom-text min-w-0 truncate text-muted-foreground leading-normal" title={footerText}>
           {footerText}
         </span>
       ),

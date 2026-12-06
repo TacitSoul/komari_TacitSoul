@@ -424,8 +424,8 @@ html[data-appearance="light"] .dot-marker.status-unknown .dot-marker-count {
     animation: none;
   }
 
-  /* the sweep only means something while it turns; slow it down instead of stopping it */
+  /* A frozen sweep reads as a stray quadrant, so reduced motion drops it. */
   .globe-radar-layer .radar-scan {
-    animation-duration: 32s;
+    display: none;
   }
 }

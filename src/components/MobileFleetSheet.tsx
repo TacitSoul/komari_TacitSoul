@@ -110,7 +110,9 @@ export function MobileFleetSheet({ nodes, selectedNodeId, onClearSelection, auto
       )}
       style={{
         height: SHEET_HEIGHT[state],
-        minHeight: 'calc(45px + env(safe-area-inset-bottom, 0px))',
+        // max(45px, 3.4rem): unchanged at the default text size, but tall enough for the
+        // handle row when the browser text size is enlarged.
+        minHeight: 'calc(max(45px, 3.4rem) + env(safe-area-inset-bottom, 0px))',
         maxHeight: 'min(100%, 100dvh)',
       }}
     >
@@ -142,7 +144,7 @@ export function MobileFleetSheet({ nodes, selectedNodeId, onClearSelection, auto
                 <>
                   {(online > 0 || !unknown) && <span className={cn('tabular-nums', online > 0 && 'text-success')} data-fleet-online={online}>{online} {t('status.on')}</span>}
                   {(offline > 0 || !unknown) && <span className={cn('tabular-nums', offline > 0 && 'text-destructive')} data-fleet-offline={offline}>{offline} {t('status.off')}</span>}
-                  {unknown > 0 && <span data-fleet-unknown={unknown} aria-label={t('telemetry.unknownCount', { count: unknown })}>—</span>}
+                  {unknown > 0 && <span data-fleet-unknown={unknown} role="img" aria-label={t('telemetry.unknownCount', { count: unknown })}>—</span>}
                 </>
               )}
               {isOpen

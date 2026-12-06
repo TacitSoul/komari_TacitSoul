@@ -392,9 +392,11 @@
 
 .ztable-item .ztable-bw {
   flex-direction: row;
+  flex-wrap: wrap;
   align-items: baseline;
   column-gap: 8px;
 }
+.ztable-bw > span { white-space: nowrap; }
 
 .ztable-traffic {
   display: inline-flex;

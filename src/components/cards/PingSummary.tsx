@@ -131,7 +131,7 @@ export const PingSummary = memo(function PingSummary({
           </section>
         </>
       )}
-      <section className="mcard-ping-panel is-speed" title={speedTitle} aria-label={speedTitle}>
+      <div className="mcard-ping-panel is-speed" role="group" title={speedTitle} aria-label={speedTitle}>
         <span className="mcard-speed is-up">
           <span className="mcard-ping-icon" aria-hidden>
             <ArrowUp size={13} strokeWidth={2.4} />
@@ -144,7 +144,7 @@ export const PingSummary = memo(function PingSummary({
           </span>
           <strong>{downText}</strong>
         </span>
-      </section>
+      </div>
     </div>
   );
 });

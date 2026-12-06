@@ -123,7 +123,7 @@ export function CircularGauge({
           <span
             className={cn(
               'text-xxs font-metric mt-0.5',
-              textColorClass || 'text-muted-foreground/70',
+              textColorClass || 'text-muted-foreground',
             )}
           >
             {value === null ? '' : '%'}
@@ -136,7 +136,7 @@ export function CircularGauge({
         </div>
       )}
       {subDetail && (
-        <div className="text-xxs font-metric tabular-nums text-muted-foreground/60 text-center leading-tight">
+        <div className="text-xxs font-metric tabular-nums text-muted-foreground text-center leading-tight">
           {subDetail}
         </div>
       )}

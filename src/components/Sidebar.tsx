@@ -105,7 +105,8 @@ function NodeRowContentInner({
     ? `↑${presentWireRate(stats, 'up', formatSpeed)} ↓${presentWireRate(stats, 'down', formatSpeed)}`
     : '';
   const tagList = parseTagList(node.tags);
-  const maxVisibleTags = 3;
+  // The chip column is narrow: show the group (or the first tag) whole; the rest fold into +N.
+  const maxVisibleTags = node.group ? 0 : 1;
   const visibleTags = tagList.slice(0, maxVisibleTags);
   const hiddenTagCount = tagList.length - visibleTags.length;
 
@@ -136,7 +137,7 @@ function NodeRowContentInner({
             {hiddenTagCount > 0 && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span className="fleet-chip is-more">+{hiddenTagCount}</span>
+                  <span className="fleet-chip is-more" role="img" aria-label={tagList.slice(maxVisibleTags).map(t => t.label).join(', ')} title={tagList.slice(maxVisibleTags).map(t => t.label).join(', ')}>+{hiddenTagCount}</span>
                 </TooltipTrigger>
                 <TooltipContent side="right" className="text-xs font-mono">
                   {tagList.slice(maxVisibleTags).map(t => t.label).join(', ')}
@@ -160,9 +161,9 @@ function NodeRowContentInner({
           <FleetGauge label={t('label.cpu')} value={cpuUsage} tone={cpuTone} title={sidebarCpuLine} />
           <FleetGauge label={t('label.ram')} value={ramUsage} tone={ramTone} title={sidebarRamLine} />
           <span className="fleet-rate" title={sidebarNetLine}>
-            <span className="fleet-rate-arrow is-up" aria-label="↑">↑</span>
+            <span className="fleet-rate-arrow is-up" aria-hidden>↑</span>
             <span className="fleet-rate-value">{presentWireRate(stats, 'up', formatSpeedCompact)}</span>
-            <span className="fleet-rate-arrow is-down" aria-label="↓">↓</span>
+            <span className="fleet-rate-arrow is-down" aria-hidden>↓</span>
             <span className="fleet-rate-value">{presentWireRate(stats, 'down', formatSpeedCompact)}</span>
           </span>
         </span>
@@ -436,7 +437,7 @@ function NodeListView({
           {(!mobileSheet || searchQuery) && (
             <span className="fleet-panel-inline-status" role={searchQuery ? 'status' : undefined}>
               {searchQuery ? `${sortedAndFiltered.length}/${nodes.length} ${t('filter.matched')}`
-                : !nodes.length ? null : unknown === nodes.length ? <span aria-label={t('telemetry.unknownCount', { count: unknown })}>—</span>
+                : !nodes.length ? null : unknown === nodes.length ? <span role="img" aria-label={t('telemetry.unknownCount', { count: unknown })}>—</span>
                   : `${online}/${nodes.length} ${t('status.online')}`}
             </span>
           )}
@@ -471,7 +472,7 @@ function NodeListView({
           </div>
         ) : sortedAndFiltered.length === 0 ? (
           <div className="fleet-panel-empty">
-            <p>{t(searchQuery ? 'filter.noMatchingNodes' : 'cluster.noNodes')}</p>
+            <p>{t(searchQuery ? 'filter.noMatchingNodes' : 'node.addFromAdmin')}</p>
             {searchQuery && <button type="button" onClick={clearSearch}>{t('filter.clearSearch')}</button>}
           </div>
         ) : useVirtual ? (
@@ -594,7 +595,7 @@ function NodeDetailView({
   onViewCharts: (uuid: string, name: string) => void;
   onOpenPage: (uuid: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isOnline = node.status === 'online';
   const stats = isOnline ? node.stats : undefined;
   const { isLoggedIn } = useAppConfig();
@@ -657,7 +658,7 @@ function NodeDetailView({
                     </span>
                   </TooltipTrigger>
                   <TooltipContent side="bottom" className="text-xs font-mono">
-                    {t('label.lastReport')}: {new Date(stats.updated_at).toLocaleString()}
+                    {t('label.lastReport')}: {new Date(stats.updated_at).toLocaleString(i18n.language, { hourCycle: 'h23' })}
                   </TooltipContent>
                 </Tooltip>
               ) : (
@@ -720,7 +721,7 @@ function NodeDetailView({
                 {hiddenCount > 0 && (
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <span className="text-xs font-mono text-muted-foreground/60 bg-muted/30 px-1.5 py-0.5 rounded-sm cursor-default">
+                      <span className="text-xs font-mono text-muted-foreground bg-muted/30 px-1.5 py-0.5 rounded-sm cursor-default">
                         +{hiddenCount}
                       </span>
                     </TooltipTrigger>
@@ -908,7 +909,7 @@ function NodeDetailView({
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="stat-chip stat-chip--traffic shrink-0"><Gauge className="h-3 w-3" /></span>
                     <span className="type-hud-label truncate">
-                      {t('label.traffic')} <span className="text-muted-foreground/60 normal-case">({formatTrafficType(node.traffic_limit_type as TrafficLimitType)})</span>
+                      {t('label.traffic')} <span className="text-muted-foreground normal-case">({formatTrafficType(node.traffic_limit_type as TrafficLimitType)})</span>
                     </span>
                   </div>
                   <div className="flex items-baseline justify-between gap-2 tabular-nums">

@@ -38,7 +38,7 @@ function LedgerSelect<T extends string>({
 }) {
   return (
     <label className="flex items-center gap-1.5 text-xxs font-mono shrink-0">
-      <span className="text-muted-foreground/60 uppercase tracking-wider">{label}</span>
+      <span className="text-muted-foreground uppercase tracking-wider">{label}</span>
       <span className="relative">
         <select
           value={value}
@@ -162,7 +162,7 @@ export function AssetStatsPanel({ nodes, onClose }: AssetStatsPanelProps) {
                 </h2>
               </DialogPrimitive.Title>
               <DialogPrimitive.Description asChild>
-                <p className="text-xxs font-mono text-muted-foreground/60 mt-0.5 truncate">
+                <p className="text-xxs font-mono text-muted-foreground mt-0.5 truncate">
                   {t('assetStats.subtitle', { billable: stats.billableNodes, total: stats.totalNodes })}
                 </p>
               </DialogPrimitive.Description>
@@ -181,7 +181,7 @@ export function AssetStatsPanel({ nodes, onClose }: AssetStatsPanelProps) {
         <div className="flex-1 min-h-0 flex flex-col">
           {stats.billableNodes === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center">
-              <span className="text-sm font-display font-bold text-muted-foreground/50 uppercase tracking-widest">
+              <span className="text-sm font-display font-bold text-muted-foreground uppercase tracking-widest">
                 {t('assetStats.noBillable')}
               </span>
             </div>
@@ -195,10 +195,10 @@ export function AssetStatsPanel({ nodes, onClose }: AssetStatsPanelProps) {
                     className="rounded-sm border border-border/40 overflow-hidden bg-background/40"
                   >
                     <div className="px-2.5 py-1 border-b border-border/25 bg-muted/15 flex items-center justify-between">
-                      <span className="text-xxs font-mono uppercase tracking-wider text-muted-foreground/70">
+                      <span className="text-xxs font-mono uppercase tracking-wider text-muted-foreground">
                         {t('assetStats.currencyBlock', { currency: bucket.currency })}
                       </span>
-                      <span className="text-xxs font-mono tabular-nums text-muted-foreground/50">
+                      <span className="text-xxs font-mono tabular-nums text-muted-foreground">
                         {t('assetStats.nodeCount', { count: bucket.billableCount })}
                       </span>
                     </div>
@@ -228,7 +228,7 @@ export function AssetStatsPanel({ nodes, onClose }: AssetStatsPanelProps) {
                 <div className="flex flex-1 min-h-0 flex-col px-3 pt-4 pb-2">
                   <div className="flex shrink-0 items-center gap-2 mb-2 px-0.5">
                     <span className="h-px flex-1 bg-border/40" />
-                    <span className="text-xxs font-mono uppercase tracking-widest text-muted-foreground/50 shrink-0">
+                    <span className="text-xxs font-mono uppercase tracking-widest text-muted-foreground shrink-0">
                       {t('assetStats.breakdown')}
                     </span>
                     <span className="h-px flex-1 bg-border/40" />
@@ -244,7 +244,7 @@ export function AssetStatsPanel({ nodes, onClose }: AssetStatsPanelProps) {
                           <div className="flex items-baseline justify-between gap-2 mb-1.5 min-w-0">
                             <div className="min-w-0 flex items-baseline gap-2">
                               <span className="text-xs font-mono font-bold text-foreground truncate">{row.label}</span>
-                              <span className="text-xxs font-mono text-muted-foreground/50 shrink-0">
+                              <span className="text-xxs font-mono text-muted-foreground shrink-0">
                                 ×{row.nodeCount}
                               </span>
                             </div>
@@ -258,7 +258,7 @@ export function AssetStatsPanel({ nodes, onClose }: AssetStatsPanelProps) {
                               style={{ width: `${Math.max(pct, row.cycleTotal > 0 ? 4 : 0)}%` }}
                             />
                           </div>
-                          <div className="flex justify-between mt-1 text-xxs font-mono text-muted-foreground/50 tabular-nums">
+                          <div className="flex justify-between mt-1 text-xxs font-mono text-muted-foreground tabular-nums">
                             <span>{t('assetStats.rowMonthly', { amount: formatAssetAmount(row.monthlyTotal, row.currency) })}</span>
                             <span>{Math.round(pct)}%</span>
                           </div>

@@ -119,7 +119,7 @@ function App() {
 
             <main ref={mainRef} onFocusCapture={onFocusCapture} className="flex-1 container mx-auto px-3 sm:px-4 py-5 sm:py-7">
               <Routes>
-                <Route path="/" element={appConfig.loaded ? <Dashboard /> : <ViewLoadingFallback />} />
+                <Route path="/" element={appConfig.loaded ? <><h1 className="sr-only">{siteName}</h1><Dashboard /></> : <ViewLoadingFallback />} />
                 <Route path="/node/:uuid" element={<PublicNodeRoute />} />
                 <Route path="/node/:uuid/network" element={<PublicNodeRoute network />} />
                 <Route

@@ -280,7 +280,7 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="stat-chip stat-chip--traffic"><Gauge className="h-3 w-3" /></span>
                       <span className="type-hud-label truncate">
-                        {t('label.traffic')} <span className="text-muted-foreground/60 normal-case">({formatTrafficType(node.traffic_limit_type!)})</span>
+                        {t('label.traffic')} <span className="text-muted-foreground normal-case">({formatTrafficType(node.traffic_limit_type!)})</span>
                       </span>
                     </div>
                     <span className={cn(
@@ -336,10 +336,10 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
                       </span>
                       {node.billing_cycle > 0 && (
                         <div className="flex items-center gap-2">
-                          <span className="text-xxs font-mono text-muted-foreground/70">{node.billing_cycle}d</span>
+                          <span className="text-xxs font-mono text-muted-foreground">{node.billing_cycle}d</span>
                           <span className={cn(
                             'inline-flex items-center gap-1 text-xxs font-mono',
-                            node.auto_renewal ? 'text-success/80' : 'text-muted-foreground/50',
+                            node.auto_renewal ? 'text-success' : 'text-muted-foreground',
                           )}>
                             {node.auto_renewal ? (
                               <><RefreshCw className="h-2.5 w-2.5" aria-hidden />{t('label.autoRenewal')}</>

@@ -8,6 +8,7 @@
     "all": "全部"
   },
   "label": {
+    "uptimeShort": "運行時間",
     "hardwareSpecs": "硬體與系統",
     "cpu": "CPU",
     "ram": "記憶體",
@@ -24,8 +25,8 @@
     "arch": "架構",
     "gpu": "GPU",
     "cpu1m": "CPU 1分鐘",
-    "netUp": "網路",
-    "netDown": "網路",
+    "netUp": "上傳",
+    "netDown": "下載",
     "tcp": "TCP",
     "udp": "UDP",
     "proc": "處理程序",
@@ -161,6 +162,7 @@
     "partialHistory": "有 {{count}} 台節點的目前狀態未知，仍可查看歷史可用性。"
   },
   "chart": {
+    "expandColumn": "展開",
     "nodeTrends": "指標趨勢",
     "expandProbe": "展開 {{name}} 的統計",
     "collapseProbe": "收合 {{name}} 的統計",

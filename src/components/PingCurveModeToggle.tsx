@@ -57,7 +57,7 @@ export function PingCurveModeToggle({
           <TooltipTrigger asChild>
             <button
               type="button"
-              className="inline-flex h-9 w-9 sm:h-6 sm:w-6 items-center justify-center rounded text-muted-foreground/50 transition-colors hover:bg-muted/30 hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              className="inline-flex h-9 w-9 sm:h-6 sm:w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted/30 hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
               aria-label={t('chart.ewmaTooltip')}
             >
               <Info className="h-3 w-3" aria-hidden />

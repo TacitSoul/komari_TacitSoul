@@ -320,12 +320,13 @@ pre, code, kbd, samp {
 
 /* The alert may come and go every poll; its track must not take another toolbar row. */
 .header-mobile-load-slot {
-  flex: 0 0 24px;
-  inline-size: 24px;
+  flex: 0 0 auto;
+  min-inline-size: 0;
   block-size: 28px;
   display: grid;
   align-items: center;
 }
+.header-mobile-load-slot:not(:empty) { flex-basis: 24px; inline-size: 24px; }
 .header-mobile-load-slot .mobile-load-badge {
   inline-size: 100%;
   min-inline-size: 0;
@@ -342,7 +343,8 @@ pre, code, kbd, samp {
   white-space: nowrap;
 }
 @media (min-width: 390px) {
-  .header-mobile-load-slot { flex-basis: 5rem; inline-size: 5rem; }
+  /* Only an active alert takes room; an empty slot must not squeeze the site name. */
+  .header-mobile-load-slot:not(:empty) { flex-basis: 5rem; inline-size: 5rem; }
   .mobile-load-label { position: static; inline-size: auto; block-size: auto; clip-path: none; text-overflow: ellipsis; }
 }
 
@@ -412,7 +414,7 @@ pre, code, kbd, samp {
     gap: 5px;
   }
   [data-theme] .fleet-filter-bars .home-region-chip {
-    flex: 1 0 auto;
+    flex: 0 0 auto;
     min-width: 60px;
     max-width: 104px;
     justify-content: center;
@@ -493,5 +495,21 @@ pre, code, kbd, samp {
   }
   .app-footer [data-sample-state] {
     overflow-wrap: anywhere;
+  }
+}
+
+/* Windows High Contrast removes box-shadow, so every Tailwind `ring` focus
+   indicator vanishes. Give all keyboard focus a real outline there. */
+@media (forced-colors: active) {
+  /* Components that draw focus only with a ring (box-shadow) set outline:none;
+     restore a real outline for exactly those. */
+  :where(:focus-visible),
+  [class*="focus-visible:ring"]:focus-visible {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+  .fleet-panel-search:focus-within {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
   }
 }

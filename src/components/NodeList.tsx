@@ -119,9 +119,9 @@ export function NodeList({ nodes = [], fleetNodes = nodes, loading = false, defa
       {nodes.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-64 rounded-lg border border-dashed border-border/50 bg-card/80 backdrop-blur-xl px-4 text-center">
           <div className="flex flex-col items-center gap-2 max-w-sm">
-            <span className="text-sm font-display font-bold text-muted-foreground/60 uppercase tracking-widest no-signal-pulse">{t('hud.noSignal')}</span>
+            <span className="text-sm font-display font-bold text-muted-foreground uppercase tracking-widest no-signal-pulse">{t('hud.noSignal')}</span>
             <div className="text-xs text-muted-foreground">{t('node.noNodesAvailable')}</div>
-            <div className="text-xs text-muted-foreground/60">{t('node.addFromAdmin')}</div>
+            <div className="text-xs text-muted-foreground">{t('node.addFromAdmin')}</div>
           </div>
         </div>
       ) : (

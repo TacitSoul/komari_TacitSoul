@@ -59,7 +59,7 @@ it('distinguishes missing samples from an actually reported zero without changin
   expect(history()).toEqual({ up: [], down: [] });
   const online = render({ status: 'online', stats: reading });
   expect(rates(online)).toEqual(['0 B/s', '2.00 KB/s']);
-  expect(text(online)).toContain('0.00 %');
+  expect(text(online)).toContain('0.0 %');
   expect(history().up.map(p => p.value)).toEqual([0]);
 });
 

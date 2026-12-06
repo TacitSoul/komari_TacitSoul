@@ -46,8 +46,8 @@
 }
 
 .fleet-panel-search:focus-within {
-  border-color: color-mix(in oklch, var(--primary) 50%, var(--border));
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 14%, transparent);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
 }
 
 .fleet-panel-search-icon {
@@ -195,7 +195,7 @@
   min-width: 0;
   /* Give the name a fraction of the available space even with enlarged text;
      fixed rem reservations can collapse this column to zero on a phone. */
-  grid-template-columns: 7px 16px minmax(min(48%, 7ch), min(var(--fp-name-width, 8rem), 55%)) minmax(0, 1fr) min(4.5rem, 18%);
+  grid-template-columns: 7px 16px minmax(min(40%, 7ch), min(var(--fp-name-width, 8rem), 45%)) minmax(0, 1fr) min(4.5rem, 18%);
   align-items: center;
   gap: 8px;
 }
@@ -288,7 +288,7 @@
 .fleet-row-chips .fleet-chip.is-group,
 .fleet-row-chips .fleet-chip.is-tag {
   flex: 0 1 auto;
-  min-width: 2.4em;
+  min-width: 3.2em;
   overflow: hidden;
   text-overflow: ellipsis;
 }

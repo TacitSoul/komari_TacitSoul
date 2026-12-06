@@ -32,16 +32,16 @@ type OfflineNodeStateProps = {
 
 type OfflineResourceChannel = 'cpu' | 'ram' | 'disk';
 
-function formatSnapshotTime(value?: string): string | null {
+function formatSnapshotTime(value: string | undefined, locale: string): string | null {
   if (!value) return null;
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? null : date.toLocaleString(locale, { hourCycle: 'h23' });
 }
 
 function SnapshotMetric({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 px-2 first:pl-0 last:pr-0">
-      <div className="truncate text-xxs font-mono uppercase tracking-wider text-muted-foreground/65">
+      <div className="truncate text-xxs font-mono uppercase tracking-wider text-muted-foreground">
         {label}
       </div>
       <div className="mt-1 truncate text-xs font-metric font-semibold tabular-nums text-foreground/75">
@@ -67,7 +67,7 @@ function CapacityLine({
   if (capacity.length === 0) return null;
 
   return (
-    <div className="flex min-w-0 items-center gap-1.5 text-xxs font-metric text-muted-foreground/60">
+    <div className="flex min-w-0 items-center gap-1.5 text-xxs font-metric text-muted-foreground">
       <span className="shrink-0 uppercase tracking-wider">{t('telemetry.staticCapacity')}</span>
       <span className="truncate tabular-nums">{capacity.join(' · ')}</span>
     </div>
@@ -86,15 +86,15 @@ function OfflineResourceGauge({
   return (
     <div className="hud-gauge" data-channel={channel} data-status="offline">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-xs font-mono uppercase tracking-wider text-muted-foreground/70 hud-gauge__label">
+        <span className="text-xs font-mono uppercase tracking-wider text-muted-foreground hud-gauge__label">
           {label}
         </span>
         <span className="flex items-baseline gap-1.5 leading-none">
-          <span className="hud-gauge__value text-xs font-metric font-bold tabular-nums text-muted-foreground/55">
+          <span className="hud-gauge__value text-xs font-metric font-bold tabular-nums text-muted-foreground">
             —
           </span>
           {total && (
-            <span className="text-xxs font-metric leading-none text-muted-foreground/55">
+            <span className="text-xxs font-metric leading-none text-muted-foreground">
               {total}
             </span>
           )}
@@ -117,12 +117,12 @@ function OfflineResourceGauge({
 function OfflineMiniResource({ label, total }: { label: string; total?: string }) {
   return (
     <div className="min-w-0 border-t border-border/20 pt-1.5">
-      <div className="truncate text-xxs font-mono uppercase tracking-wider text-muted-foreground/60">
+      <div className="truncate text-xxs font-mono uppercase tracking-wider text-muted-foreground">
         {label}
       </div>
       <div className="mt-0.5 flex min-w-0 items-baseline gap-1">
-        <span className="text-xs font-metric font-bold text-muted-foreground/55">—</span>
-        {total && <span className="truncate text-xxs font-metric text-muted-foreground/50">{total}</span>}
+        <span className="text-xs font-metric font-bold text-muted-foreground">—</span>
+        {total && <span className="truncate text-xxs font-metric text-muted-foreground">{total}</span>}
       </div>
     </div>
   );
@@ -133,7 +133,7 @@ function OfflineMetricTile({
   label,
   value,
   sub,
-  tone = 'text-muted-foreground/60',
+  tone = 'text-muted-foreground',
 }: {
   icon: LucideIcon;
   label: string;
@@ -143,7 +143,7 @@ function OfflineMetricTile({
 }) {
   return (
     <div className="min-w-0 border-t border-border/20 pt-1.5">
-      <div className="flex min-w-0 items-center gap-1 type-hud-label-sm text-muted-foreground/55">
+      <div className="flex min-w-0 items-center gap-1 type-hud-label-sm text-muted-foreground">
         <Icon className="h-3 w-3 shrink-0 opacity-75" aria-hidden />
         <span className="truncate">{label}</span>
       </div>
@@ -151,7 +151,7 @@ function OfflineMetricTile({
         {value}
       </div>
       {sub && (
-        <div className="mt-1 truncate text-xxs font-metric text-muted-foreground/45">
+        <div className="mt-1 truncate text-xxs font-metric text-muted-foreground">
           {sub}
         </div>
       )}
@@ -219,7 +219,7 @@ function OfflineCardState({
           label={t('label.uptime')}
           value={t('status.offline')}
           sub={reportLabel}
-          tone="text-destructive/80"
+          tone="text-destructive"
         />
       </div>
     </div>
@@ -248,12 +248,12 @@ function OfflineSidebarState({
           <span className="stat-chip stat-chip--network text-destructive">
             <WifiOff className="h-3 w-3" aria-hidden />
           </span>
-          <span className="type-hud-label text-destructive/85">{t('status.offline')}</span>
-          <span className="type-hud-label-sm text-muted-foreground/60">
+          <span className="type-hud-label text-destructive">{t('status.offline')}</span>
+          <span className="type-hud-label-sm text-muted-foreground">
             {t('telemetry.noLiveMetrics')}
           </span>
         </div>
-        <div className="mt-1.5 text-xxs leading-relaxed text-muted-foreground/65">
+        <div className="mt-1.5 text-xxs leading-relaxed text-muted-foreground">
           {t('telemetry.nodeOffline')}
         </div>
       </div>
@@ -286,7 +286,7 @@ function OfflineSidebarState({
           <span className="stat-chip stat-chip--load"><Activity className="h-3 w-3" /></span>
           <span className="type-hud-label">{t('label.load')}</span>
         </div>
-        <div className="type-metric-hero tabular-nums text-muted-foreground/45">—</div>
+        <div className="type-metric-hero tabular-nums text-muted-foreground">—</div>
         <div className="grid grid-cols-3 gap-1 pt-1.5 border-t border-border/15">
           <OfflineSidebarReadout label={t('label.load1m')} />
           <OfflineSidebarReadout label={t('label.load5m')} />
@@ -311,13 +311,13 @@ function OfflineSidebarState({
             <span className="stat-chip stat-chip--uptime"><Clock className="h-3 w-3" /></span>
             <span className="type-hud-label">{t('label.uptime')}</span>
           </div>
-          <span className="type-metric-md tabular-nums shrink-0 text-destructive/80">
+          <span className="type-metric-md tabular-nums shrink-0 text-destructive">
             {t('status.offline')}
           </span>
         </div>
         <div className="flex items-baseline justify-between gap-3 pt-1.5 mt-1.5 border-t border-border/15 tabular-nums">
           <span className="type-hud-label-sm">{t('telemetry.lastSeen')}</span>
-          <span className="text-xxs font-metric text-muted-foreground/65 truncate">
+          <span className="text-xxs font-metric text-muted-foreground truncate">
             {snapshotTime ?? t('telemetry.neverReported')}
           </span>
         </div>
@@ -349,7 +349,7 @@ function OfflineSidebarResource({
             </span>
           )}
         </div>
-        <span className="type-metric-md shrink-0 text-muted-foreground/45">—</span>
+        <span className="type-metric-md shrink-0 text-muted-foreground">—</span>
       </div>
       <Progress
         value={null}
@@ -364,7 +364,7 @@ function OfflineSidebarReadout({ label }: { label: string }) {
   return (
     <div>
       <div className="type-hud-label-sm">{label}</div>
-      <div className="type-metric-md tabular-nums text-muted-foreground/45">—</div>
+      <div className="type-metric-md tabular-nums text-muted-foreground">—</div>
     </div>
   );
 }
@@ -386,18 +386,18 @@ export function OfflineNodeState({
   statusInHeader = false,
   className,
 }: OfflineNodeStateProps) {
-  const { t } = useTranslation();
-  const snapshotTime = formatSnapshotTime(lastSeenAt ?? lastStats?.updated_at);
+  const { t, i18n } = useTranslation();
+  const snapshotTime = formatSnapshotTime(lastSeenAt ?? lastStats?.updated_at, i18n.language);
   const isCompact = variant === 'compact';
 
   if (isCompact) {
     return (
       <div className={cn('flex min-w-0 items-center gap-2 text-xs', className)}>
         <WifiOff className="h-3.5 w-3.5 shrink-0 text-destructive/75" aria-hidden />
-        <span className="font-mono font-semibold text-destructive/80">{t('status.offline')}</span>
-        <span className="truncate text-muted-foreground/60">{t('telemetry.noLiveMetrics')}</span>
+        <span className="font-mono font-semibold text-destructive">{t('status.offline')}</span>
+        <span className="truncate text-muted-foreground">{t('telemetry.noLiveMetrics')}</span>
         {snapshotTime && (
-          <span className="hidden truncate text-xxs font-metric text-muted-foreground/45 xl:inline">
+          <span className="hidden truncate text-xxs font-metric text-muted-foreground xl:inline">
             · {t('telemetry.lastSeen')}: {snapshotTime}
           </span>
         )}
@@ -431,7 +431,7 @@ export function OfflineNodeState({
 
       {lastStats && (
         <div className="space-y-2 border-y border-border/20 py-2.5">
-          <div className="text-xxs font-mono uppercase tracking-wider text-muted-foreground/50">
+          <div className="text-xxs font-mono uppercase tracking-wider text-muted-foreground">
             {t('telemetry.lastSnapshot')}
           </div>
           <div className="grid grid-cols-3 divide-x divide-border/20">
@@ -444,10 +444,10 @@ export function OfflineNodeState({
 
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <CapacityLine node={node} t={t} />
-        <div className="flex min-w-0 items-center gap-1.5 text-xxs font-metric text-muted-foreground/60">
+        <div className="flex min-w-0 items-center gap-1.5 text-xxs font-metric text-muted-foreground">
           <Clock3 className="h-3 w-3 shrink-0" aria-hidden />
           <span className="uppercase tracking-wider">{t('telemetry.lastSeen')}</span>
-          <span className="truncate tabular-nums text-muted-foreground/75">
+          <span className="truncate tabular-nums text-muted-foreground">
             {snapshotTime ?? t('telemetry.neverReported')}
           </span>
         </div>

@@ -8,6 +8,7 @@
     "all": "全部"
   },
   "label": {
+    "uptimeShort": "运行时间",
     "hardwareSpecs": "硬件与系统",
     "cpu": "CPU",
     "ram": "内存",
@@ -24,8 +25,8 @@
     "arch": "架构",
     "gpu": "GPU",
     "cpu1m": "CPU 1分钟",
-    "netUp": "网络",
-    "netDown": "网络",
+    "netUp": "上传",
+    "netDown": "下载",
     "tcp": "TCP",
     "udp": "UDP",
     "proc": "进程",
@@ -161,6 +162,7 @@
     "partialHistory": "有 {{count}} 台节点的当前状态未知，仍可查看历史可用性。"
   },
   "chart": {
+    "expandColumn": "展开",
     "nodeTrends": "指标趋势",
     "expandProbe": "展开 {{name}} 的统计",
     "collapseProbe": "收起 {{name}} 的统计",

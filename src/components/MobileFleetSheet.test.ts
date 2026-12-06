@@ -13,7 +13,7 @@ describe('mobile fleet sheet bounds', () => {
     expect(html).toContain('height:8%');
     expect(html).toContain('data-fleet-sheet="peek"');
     expect(html).toContain(' inert=""');
-    expect(html).toContain('min-height:calc(45px + env(safe-area-inset-bottom, 0px))');
+    expect(html).toContain('min-height:calc(max(45px, 3.4rem) + env(safe-area-inset-bottom, 0px))');
     expect(html).toContain('max-height:min(100%, 100dvh)');
     expect(html).toContain('flex-1 min-h-0 overflow-y-auto');
     expect(html).toContain('aria-hidden="true"');

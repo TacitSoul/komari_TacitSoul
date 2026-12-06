@@ -114,8 +114,8 @@ const NodeRow = memo(function NodeRow({ node, uptime, loading, failed, onRetry }
         <Link to={`/node/${node.uuid}`} className="uptime-row-head rounded focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
           <span className="uptime-row-identity">
             <RegionFlag region={node.region} size="sm" />
-            <span className="node-name min-w-0 flex-1 text-sm group-hover:text-primary transition-colors">{node.name}</span>
-            {node.group && <span className="uptime-row-group">{node.group}</span>}
+            <span className="node-name min-w-0 text-sm group-hover:text-primary transition-colors">{node.name}</span>
+            {node.group && <span className="uptime-row-group" title={node.group}>{node.group}</span>}
           </span>
 
           <span className="uptime-row-summary">
@@ -137,7 +137,7 @@ const NodeRow = memo(function NodeRow({ node, uptime, loading, failed, onRetry }
               ) : pct !== null ? (
                 <><span className="sr-only">{t('uptime.historyAvailability')}{' '}</span>{pct.toFixed(2)}%</>
               ) : (
-                <span aria-label={t('uptime.noDataAvailable')}>—</span>
+                <span role="img" aria-label={t('uptime.noDataAvailable')}>—</span>
               )}
             </span>
             <ChevronRight className="uptime-row-chevron" aria-hidden />

@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 import './node-detail.css';
 
 export function NodeDetailPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { uuid } = useParams<{ uuid: string }>();
   const navigate = useNavigate();
   const { state: navigationState, key: detailKey } = useLocation();
@@ -121,7 +121,7 @@ export function NodeDetailPage() {
                   </span>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" className="text-xs font-mono">
-                  {t('label.lastReport')}: {new Date(lastReport).toLocaleString()}
+                  {t('label.lastReport')}: {new Date(lastReport).toLocaleString(i18n.language, { hourCycle: 'h23' })}
                 </TooltipContent>
               </Tooltip>
             ) : (

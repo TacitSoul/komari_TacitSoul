@@ -343,7 +343,7 @@ function ChartLegendContent({
                 }}
               />
             )}
-            <span className="min-w-0 truncate">{itemConfig?.label}</span>
+            <span className="min-w-0 truncate" title={typeof itemConfig?.label === "string" ? itemConfig.label : undefined}>{itemConfig?.label}</span>
           </Item>
         )
       })}
