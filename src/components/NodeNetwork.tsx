@@ -1,4 +1,5 @@
 import { LIVE_LINE_GAP_MS, formatReading, measuredTrafficUsed, readMetric, readNodeTotal, readWireRate } from '@/lib/liveTelemetry';
+import './node-network-detail.css';
 import { useEffect, useMemo, useState, useCallback, useRef, useId, Fragment } from "react";
 import { useLocation, useParams, useNavigate } from "react-router-dom";
 import { canReturnToNodeDetail } from '@/lib/globeRosterReturn';
@@ -10,7 +11,7 @@ import { Sparkline } from './Sparkline';
 import { ChartTimeRangeBar } from './ChartTimeRangeBar';
 import { PingCurveModeToggle } from './PingCurveModeToggle';
 import { OfflineNodeState } from './OfflineNodeState';
-import { ArrowLeft, Network, Signal, WifiOff, ArrowUp, ArrowDown, ArrowUpDown, Gauge, Unplug, ChevronDown, ChevronRight, Info, AlertTriangle, RotateCw } from 'lucide-react';
+import { ArrowLeft, Signal, WifiOff, ArrowUp, ArrowDown, ArrowUpDown, Gauge, Unplug, ChevronDown, ChevronRight, Info, AlertTriangle, RotateCw } from 'lucide-react';
 import { HudSpinner } from './HudSpinner';
 import { apiService, type NodeWithStatus } from '../services/api';
 import { useAppConfig } from '@/hooks/useAppConfig';
@@ -102,6 +103,7 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
   const showSummary = propNode && (isOnline || state === 'stale' || totalUp !== null || totalDown !== null);
   const upload = readWireRate(liveStats, 'up');
   const download = readWireRate(liveStats, 'down');
+  const bothRatesLive = upload !== null && download !== null;
   const signalState = state === 'stale' ? 'stale' : statusKnown ? 'fresh' : 'waiting';
 
   // ──────────────────────────────────────────────────────────────
@@ -319,8 +321,7 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
 
   return (
     <div className="w-full space-y-5 overflow-hidden">
-      {/* 与节点详情页 `/node/:uuid` 对齐：返回 + 面包屑（网络页为节点详情的子视图） */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="node-network-route-heading">
         <Button
           variant="ghost"
           size="sm"
@@ -334,12 +335,8 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
           <ArrowLeft className="mr-1 h-3.5 w-3.5" />
           {t('action.back')}
         </Button>
-        <h1 className="node-network-heading flex min-w-0 items-center gap-2 font-mono text-xs text-muted-foreground">
-          <Network className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-          <span className="truncate">
-            <span aria-hidden>/ </span>{displayName}
-            <span> · {t('label.network')}</span>
-          </span>
+        <h1 className="node-network-heading font-display font-semibold">
+          {displayName}<span className="node-network-heading-suffix"> · {t('label.network')}</span>
         </h1>
         {propNode && statusKnown && (
           <span
@@ -377,6 +374,7 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
             lastStats={propNode.lastStats}
             lastSeenAt={propNode.lastSeenAt}
             variant="detail"
+            statusInHeader
           />
         </div>
       )}
@@ -384,71 +382,29 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
       {/* Network Info Panel — 实时速率与累计流量分层，避免 lg 三列栅格错位 */}
       {showSummary && (
         <div data-node-rate-state={signalState} className="network-stats-panel contain-layout rounded-lg border border-border/50 bg-card/80 backdrop-blur-xl overflow-hidden">
-          <h2 className="sr-only">{t('chart.networkSummary')}</h2>
-          {/* 实时上/下行：主信息区，大屏并排、小屏纵向堆叠 */}
-          <div className="grid grid-cols-1 divide-y divide-border/20 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-            <div className="relative p-4 sm:p-5 group">
-              <div className="network-stat-glow pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-              <div className="relative flex min-h-[5.25rem] flex-col justify-center gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="stat-chip stat-chip--up">
-                    <ArrowUp className="h-3 w-3" />
-                  </span>
-                  <span className="type-hud-label text-muted-foreground/70">{t('label.upload')}</span>
-                  {upload !== null ? (
-                    <span data-rate-live="up" className="ml-auto inline-flex items-center gap-1 rounded-full bg-primary/10 px-1.5 py-px text-xxs font-mono font-bold uppercase tracking-wider text-primary">
-                      <span className="relative flex h-1.5 w-1.5" aria-hidden>
-                        <span className="absolute inset-0 rounded-full bg-primary/60 motion-safe:animate-ping" />
-                        <span className="relative h-1.5 w-1.5 rounded-full bg-primary" />
-                      </span>
-                      {t('chart.realtime')}
-                    </span>
-                  ) : null}
+          <div className="node-network-rates-heading">
+            <h2>{t('chart.networkSummary')}</h2>
+            {bothRatesLive && <span data-network-live-shared className="text-xs font-semibold text-primary">{t('chart.realtime')}</span>}
+          </div>
+          <div className="node-network-rates">
+            {[
+              { direction: 'up', label: t('label.upload'), rate: upload, history: upHistory, Icon: ArrowUp, color: 'var(--color-primary)' },
+              { direction: 'down', label: t('label.download'), rate: download, history: downHistory, Icon: ArrowDown, color: 'var(--network-down-color, var(--color-accent))' },
+            ].map(({ direction, label, rate, history, Icon, color }) => (
+              <div key={direction} className="node-network-rate" data-rate-direction={direction} data-rate-live={rate === null ? undefined : direction}>
+                <div className="node-network-rate-label">
+                  <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                  <span>{label}</span>
+                  {!bothRatesLive && rate !== null && <span data-rate-live-label className="text-xs font-semibold text-primary">{t('chart.realtime')}</span>}
                 </div>
-                <div className="flex items-end gap-3">
-                  <div className="type-metric-xl text-xl sm:text-2xl text-foreground tabular-nums">
-                    {upload === null ? '—' : formatSpeed(upload)}
+                <div className="type-metric-xl tabular-nums text-foreground">{rate === null ? '—' : formatSpeed(rate)}</div>
+                {rate !== null && history.length >= 2 && (
+                  <div className="node-network-rate-spark" aria-hidden>
+                    <Sparkline data={history} width={84} height={24} color={color} />
                   </div>
-                  {upload !== null && upHistory.length >= 2 && (
-                    <div className="ml-auto shrink-0" aria-hidden>
-                      <Sparkline data={upHistory} width={84} height={28} color="var(--color-primary)" />
-                    </div>
-                  )}
-                </div>
-                {upload !== null && upHistory.length >= 2 && <div className="type-hud-label-sm text-muted-foreground">{t('chart.recentSamples')}</div>}
+                )}
               </div>
-            </div>
-            <div className="relative p-4 sm:p-5 group">
-              <div className="network-stat-glow pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-              <div className="relative flex min-h-[5.25rem] flex-col justify-center gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="stat-chip stat-chip--down">
-                    <ArrowDown className="h-3 w-3" />
-                  </span>
-                  <span className="type-hud-label text-muted-foreground/70">{t('label.download')}</span>
-                  {download !== null ? (
-                    <span data-rate-live="down" className="network-dir-live network-dir-live--down ml-auto inline-flex items-center gap-1 rounded-full bg-accent/10 px-1.5 py-px text-xxs font-mono font-bold uppercase tracking-wider text-accent">
-                      <span className="relative flex h-1.5 w-1.5" aria-hidden>
-                        <span className="absolute inset-0 rounded-full bg-accent/60 motion-safe:animate-ping" />
-                        <span className="relative h-1.5 w-1.5 rounded-full bg-accent" />
-                      </span>
-                      {t('chart.realtime')}
-                    </span>
-                  ) : null}
-                </div>
-                <div className="flex items-end gap-3">
-                  <div className="type-metric-xl text-xl sm:text-2xl text-foreground tabular-nums">
-                    {download === null ? '—' : formatSpeed(download)}
-                  </div>
-                  {download !== null && downHistory.length >= 2 && (
-                    <div className="ml-auto shrink-0" aria-hidden>
-                      <Sparkline data={downHistory} width={84} height={28} color="var(--network-down-color, var(--color-accent))" />
-                    </div>
-                  )}
-                </div>
-                {download !== null && downHistory.length >= 2 && <div className="type-hud-label-sm text-muted-foreground">{t('chart.recentSamples')}</div>}
-              </div>
-            </div>
+            ))}
           </div>
 
           {/* 累计上下行：次级信息，统一字阶与对齐 */}
@@ -640,7 +596,7 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                               </button>
                             </td>
                             <td className="px-4 py-2.5">
-                              <div className="flex items-center gap-2">
+                              <div className="network-probe-identity flex items-center gap-2">
                                 <span
                                   className={cn(
                                     'h-2 w-2 shrink-0 rounded-full ring-2 ring-offset-1 ring-offset-background transition-shadow',
@@ -650,25 +606,25 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                                 />
                                 <span
                                   className={cn(
-                                    'font-mono text-xs transition-colors',
+                                    'network-probe-name font-mono text-xs transition-colors',
                                     isExpanded ? 'font-semibold text-foreground' : 'font-medium text-foreground/90',
                                   )}
                                 >
                                   {item.name}
                                   </span>
-                                  {item.type && <span className="text-[11px] uppercase text-muted-foreground">{item.type}</span>}
+                                  {item.type && <span className="network-probe-protocol shrink-0 text-[11px] uppercase text-muted-foreground">{item.type}</span>}
                                 {lossTone === 'destructive' && !isExpanded && (
-                                  <AlertTriangle className="h-3 w-3 text-destructive" aria-hidden />
+                                  <AlertTriangle className="h-3 w-3 shrink-0 text-destructive" aria-hidden />
                                 )}
                               </div>
                             </td>
                             <td className="px-4 py-2.5 text-right align-middle">
-                              <span className="text-xs font-metric font-bold tabular-nums">
+                              <span className="whitespace-nowrap text-xs font-metric font-bold tabular-nums">
                                 {item.current !== null ? `${Math.round(item.current)} ms` : '—'}
                               </span>
                             </td>
                             <td className="px-4 py-2.5 text-right align-middle">
-                              <span className="text-xs font-metric tabular-nums text-muted-foreground">
+                              <span className="whitespace-nowrap text-xs font-metric tabular-nums text-muted-foreground">
                                 {item.avg !== null ? `${Math.round(item.avg)} ms` : '—'}
                               </span>
                             </td>

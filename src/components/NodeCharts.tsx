@@ -1,14 +1,10 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
-import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
-import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip';
-import { Cpu, MemoryStick, HardDrive, Activity, ArrowUpDown, ExternalLink, Unplug, RotateCw, AlertTriangle } from 'lucide-react';
+import { RotateCw } from 'lucide-react';
 import { HudSpinner } from './HudSpinner';
 import { apiService } from '../services/api';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { useNodeRealtimeLoadRecords } from '@/hooks/useNodeRealtimeLoadRecords';
-import { cn } from '@/lib/utils';
 import type { LoadTimeRangeId } from '@/lib/chart-time-ranges';
 import {
   CpuUsageLineChart,
@@ -20,7 +16,6 @@ import {
   NetworkTrafficAreaChart,
 } from '@/components/metric-charts';
 import {
-  chartCardClass,
   chartContainerClass,
   transformLoadRecords,
   createChartRequestGuard,
@@ -30,7 +25,6 @@ import {
 
 interface NodeChartsProps {
   nodeUuid: string;
-  nodeName: string;
   timeRange: LoadTimeRangeId;
   refreshKey?: number;
 }
@@ -100,155 +94,41 @@ export function NodeCharts({ nodeUuid, timeRange, refreshKey = 0 }: NodeChartsPr
 
   const retry = isRealtime ? refreshRealtime : fetchHistorical;
 
-  const chartGrid = (
-    <div className="grid w-full grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
-      <Card className={chartCardClass}>
-        <CardHeader className="px-4 pt-3 pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-            <Cpu className="h-4 w-4 text-chart-1" />
-            {t('chart.cpuUsage')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="px-4 pb-3">
-          <CpuUsageLineChart
-            chartData={chartData}
-            mode="detail"
-            isMobile={isMobile}
-            containerClassName={chartContainerClass}
-            showReferenceLine
-          />
-        </CardContent>
-      </Card>
+  const chartProps = { chartData, mode: 'detail' as const, isMobile, containerClassName: chartContainerClass };
+  if (loading) {
+    return <div className="node-detail-chart-message" role="status"><HudSpinner size="md" /></div>;
+  }
+  if (error) {
+    return (
+      <div className="node-detail-chart-message">
+        <p role="status" className="text-sm text-destructive">{error}</p>
+        <button type="button" onClick={retry} className="node-detail-chart-retry inline-flex items-center gap-1.5 rounded px-2 text-sm text-primary hover:bg-muted">
+          <RotateCw className="h-3.5 w-3.5" aria-hidden />{t('action.retry')}
+        </button>
+      </div>
+    );
+  }
+  if (!chartData.length) {
+    return <p className="node-detail-chart-message text-sm text-muted-foreground" role="status">{t('chart.noData')}</p>;
+  }
 
-      <Card className={chartCardClass}>
-        <CardHeader className="px-4 pt-3 pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-            <Activity className="h-4 w-4 text-chart-2" />
-            {t('chart.systemLoad')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="px-4 pb-3">
-          <SystemLoadLineChart chartData={chartData} mode="detail" isMobile={isMobile} containerClassName={chartContainerClass} />
-        </CardContent>
-      </Card>
-
-      <Card className={chartCardClass}>
-        <CardHeader className="px-4 pt-3 pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-            <MemoryStick className="h-4 w-4 text-chart-3" />
-            {t('chart.memory')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="px-4 pb-3">
-          <MemoryLineChart
-            chartData={chartData}
-            mode="detail"
-            isMobile={isMobile}
-            containerClassName={chartContainerClass}
-            showReferenceLine
-          />
-        </CardContent>
-      </Card>
-
-      <Card className={chartCardClass}>
-        <CardHeader className="px-4 pt-3 pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-            <HardDrive className="h-4 w-4 text-chart-4" />
-            {t('chart.diskUsage')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="px-4 pb-3">
-          <DiskUsageLineChart
-            chartData={chartData}
-            mode="detail"
-            isMobile={isMobile}
-            containerClassName={chartContainerClass}
-            showReferenceLine
-          />
-        </CardContent>
-      </Card>
-
-      <Card className={chartCardClass}>
-        <CardHeader className="px-4 pt-3 pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-            <Unplug className="h-4 w-4 text-chart-5" />
-            {t('chart.connections')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="px-4 pb-3">
-          <ConnectionsLineChart chartData={chartData} mode="detail" isMobile={isMobile} containerClassName={chartContainerClass} />
-        </CardContent>
-      </Card>
-
-      <Card className={chartCardClass}>
-        <CardHeader className="px-4 pt-3 pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-            <Activity className="h-4 w-4 text-chart-9" />
-            {t('chart.process')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="px-4 pb-3">
-          <ProcessLineChart chartData={chartData} mode="detail" isMobile={isMobile} containerClassName={chartContainerClass} />
-        </CardContent>
-      </Card>
-
-      <Card className={cn(chartCardClass, 'lg:col-span-2')}>
-        <CardHeader className="px-4 pt-3 pb-2">
-          <CardTitle className="flex items-center justify-between text-sm font-semibold">
-            <div className="flex items-center gap-2">
-              <ArrowUpDown className="h-4 w-4 text-chart-7" />
-              {t('chart.networkTraffic')}
-            </div>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Link
-                  to={`/node/${nodeUuid}/network`}
-                  aria-label={t('label.networkDetailHint')}
-                  className="node-network-link inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-xs font-semibold text-primary ring-1 ring-primary/25 transition-colors hover:bg-primary/18 hover:ring-primary/40"
-                >
-                  {t('label.networkDetail')}
-                  <ExternalLink className="h-2.5 w-2.5" aria-hidden />
-                </Link>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" className="max-w-xs text-xs">
-                {t('label.networkDetailHint')}
-              </TooltipContent>
-            </Tooltip>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="px-4 pb-3">
-          <NetworkTrafficAreaChart chartData={chartData} mode="detail" isMobile={isMobile} containerClassName={chartContainerClass} />
-        </CardContent>
-      </Card>
-    </div>
-  );
-
+  const charts = [
+    { key: 'cpu', title: t('chart.cpuUsage'), plot: <CpuUsageLineChart {...chartProps} showReferenceLine /> },
+    { key: 'load', title: t('chart.systemLoad'), plot: <SystemLoadLineChart {...chartProps} /> },
+    { key: 'memory', title: t('chart.memory'), plot: <MemoryLineChart {...chartProps} showReferenceLine /> },
+    { key: 'disk', title: t('chart.diskUsage'), plot: <DiskUsageLineChart {...chartProps} showReferenceLine /> },
+    { key: 'connections', title: t('chart.connections'), plot: <ConnectionsLineChart {...chartProps} /> },
+    { key: 'process', title: t('chart.process'), plot: <ProcessLineChart {...chartProps} /> },
+    { key: 'traffic', title: t('chart.networkTraffic'), plot: <NetworkTrafficAreaChart {...chartProps} /> },
+  ];
   return (
-    <div className="w-full overflow-hidden">
-      {loading && (
-        <div className="flex h-64 items-center justify-center rounded-lg border border-border/50 bg-card/40 backdrop-blur-xl hud-corners hud-corners-soft relative overflow-hidden mb-4">
-          <span className="corner-bottom" />
-          <HudSpinner size="lg" />
-        </div>
-      )}
-
-      {error && !loading && (
-        <div className="flex h-64 flex-col items-center justify-center gap-3 rounded-lg border border-destructive/40 bg-card/80 backdrop-blur-xl px-4 hud-corners relative overflow-hidden mb-4">
-          <span className="corner-bottom" />
-          <AlertTriangle className="h-6 w-6 text-destructive/80" aria-hidden />
-          <div className="font-mono text-sm text-destructive text-center max-w-md">{error}</div>
-          <button
-            type="button"
-            onClick={retry}
-            className="cursor-pointer rounded border border-primary/30 px-3 py-1.5 font-mono text-xs text-primary transition-colors hover:bg-primary/15 inline-flex items-center gap-1.5"
-          >
-            <RotateCw className="h-3 w-3" aria-hidden />
-            {t('action.retry')}
-          </button>
-        </div>
-      )}
-
-      {!loading && !error && chartGrid}
+    <div className="node-detail-chart-grid">
+      {charts.map(({ key, title, plot }) => (
+        <section key={key} className="node-detail-chart" data-detail-chart={key} aria-labelledby={`node-detail-chart-${key}`}>
+          <h3 id={`node-detail-chart-${key}`}>{title}</h3>
+          {plot}
+        </section>
+      ))}
     </div>
   );
 }

@@ -49,7 +49,7 @@ export function NodeDetailPage() {
   const isOnline = liveState === 'online';
   const lastReport = node?.lastSeenAt ?? node?.stats?.updated_at;
   const nodeTitle = (
-    <h1 className="text-sm sm:text-base font-display font-bold truncate max-w-[60vw] sm:max-w-md">
+    <h1 className="node-detail-title font-display font-bold">
       {displayName || uuid}
     </h1>
   );
@@ -88,7 +88,7 @@ export function NodeDetailPage() {
 
   return (
     <div className="node-detail-page space-y-3 sm:space-y-6">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="node-detail-heading">
         <Button
           type="button"
           variant="ghost"
@@ -97,23 +97,12 @@ export function NodeDetailPage() {
             if (canReturnToGlobeRoster(navigationState, uuid)) navigate(-1);
             else navigate('/');
           }}
-          className="h-7 px-2 text-xs font-mono hover:bg-primary/15 hover:text-primary"
+          className="node-detail-back px-2 text-xs hover:bg-primary/15 hover:text-primary"
         >
           <ArrowLeft className="h-3.5 w-3.5 mr-1" aria-hidden />
           {t('action.back')}
         </Button>
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xxs font-mono text-muted-foreground uppercase tracking-[0.2em]">NODE</span>
-          <span className="text-xxs font-mono text-muted-foreground/30">/</span>
-          {node && (
-            <span
-              className={cn(
-                'w-2 h-2 rounded-full shrink-0',
-                isOnline ? 'bg-success motion-safe:animate-pulse' : liveState === 'offline' ? 'bg-destructive' : 'bg-muted-foreground',
-              )}
-              aria-hidden
-            />
-          )}
+        <div className="node-detail-identity">
           {node?.region && <RegionFlag region={node.region} size="lg" tooltipSide="bottom" />}
           {node && appConfig.isLoggedIn ? (
             <Tooltip>
@@ -127,7 +116,7 @@ export function NodeDetailPage() {
             isOnline && lastReport ? (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span className="text-xxs font-mono font-bold px-1.5 py-0.5 rounded cursor-default shrink-0 bg-success/15 text-success">
+                  <span className="node-detail-status rounded px-1.5 py-0.5 text-xs font-semibold bg-success/15 text-success">
                     {t('status.online')}
                   </span>
                 </TooltipTrigger>
@@ -137,7 +126,7 @@ export function NodeDetailPage() {
               </Tooltip>
             ) : (
               <span className={cn(
-                'text-xxs font-mono font-bold px-1.5 py-0.5 rounded shrink-0',
+                'node-detail-status rounded px-1.5 py-0.5 text-xs font-semibold',
                 isOnline ? 'bg-success/15 text-success' : liveState === 'offline' ? 'bg-destructive/15 text-destructive' : 'bg-muted text-muted-foreground',
               )}>
                 {t(isOnline ? 'status.online' : liveState === 'offline' ? 'status.offline' : 'telemetry.awaiting')}
@@ -150,32 +139,32 @@ export function NodeDetailPage() {
         <Link to={`/node/${uuid}/network`} state={{ fromNodeDetail: detailKey }}
           onClick={event => {
             if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) rememberNetworkOrigin(uuid, detailKey);
-          }} aria-label={t('label.networkDetailHint')}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded px-2 text-sm text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
-          <Network size={14} aria-hidden />{t('label.network')}
+          }}
+          className="node-network-link inline-flex items-center gap-1.5 rounded px-2 text-sm font-semibold text-primary hover:bg-muted">
+          <Network size={14} aria-hidden className="shrink-0" />{t('label.networkDetail')}
         </Link>
       </div>
 
       {node && <NodeInfoPanel node={node} />}
 
-      <ChartTimeRangeBar
-        className="node-detail-time-range"
-        value={timeRange}
-        onChange={setTimeRange}
-        onRefresh={handleRefresh}
-        options={loadTimeRangeOptions}
-      />
-
-      <LazyLoadBoundary>
-        <Suspense fallback={<ChartsRouteFallback />}>
-          <NodeCharts
-            nodeUuid={uuid}
-            nodeName={displayName}
-            timeRange={timeRange}
-            refreshKey={refreshKey}
+      <section className="node-detail-trends" aria-labelledby="node-detail-trends-title">
+        <div className="node-detail-trends-header">
+          <h2 id="node-detail-trends-title">{t('chart.nodeTrends')}</h2>
+          <ChartTimeRangeBar
+            className="node-detail-time-range"
+            variant="inline"
+            value={timeRange}
+            onChange={setTimeRange}
+            onRefresh={handleRefresh}
+            options={loadTimeRangeOptions}
           />
-        </Suspense>
-      </LazyLoadBoundary>
+        </div>
+        <LazyLoadBoundary>
+          <Suspense fallback={<ChartsRouteFallback />}>
+            <NodeCharts nodeUuid={uuid} timeRange={timeRange} refreshKey={refreshKey} />
+          </Suspense>
+        </LazyLoadBoundary>
+      </section>
     </div>
   );
 }

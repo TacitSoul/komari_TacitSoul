@@ -161,6 +161,7 @@
     "partialHistory": "Current status is unavailable for {{count}} nodes; historical availability is still shown."
   },
   "chart": {
+    "nodeTrends": "Metric trends",
     "expandProbe": "Show statistics for {{name}}",
     "collapseProbe": "Hide statistics for {{name}}",
     "probeOutcome": "Probe outcome",

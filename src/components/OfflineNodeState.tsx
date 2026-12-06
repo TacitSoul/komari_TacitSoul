@@ -25,6 +25,8 @@ type OfflineNodeStateProps = {
   lastStats?: NodeStats;
   lastSeenAt?: string;
   variant?: 'card' | 'compact' | 'detail' | 'sidebar';
+  /** The route title already identifies the node as offline. */
+  statusInHeader?: boolean;
   className?: string;
 };
 
@@ -381,6 +383,7 @@ export function OfflineNodeState({
   lastStats,
   lastSeenAt,
   variant = 'card',
+  statusInHeader = false,
   className,
 }: OfflineNodeStateProps) {
   const { t } = useTranslation();
@@ -407,7 +410,6 @@ export function OfflineNodeState({
   }
 
   const isSidebar = variant === 'sidebar';
-  const isDetail = variant === 'detail';
 
   if (isSidebar) {
     return (
@@ -421,31 +423,11 @@ export function OfflineNodeState({
   }
 
   return (
-    <div
-      className={cn(
-        'flex flex-col justify-center gap-3 py-3',
-        isSidebar ? 'min-h-[11rem]' : isDetail ? 'min-h-[6rem]' : 'min-h-[10rem]',
-        className,
-      )}
-    >
-      <div className="flex items-center gap-2.5">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-destructive/10 text-destructive/80">
-          <WifiOff className="h-3.5 w-3.5" aria-hidden />
-        </span>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="text-xs font-mono font-bold uppercase tracking-wider text-destructive/85">
-              {t('status.offline')}
-            </span>
-            <span className="text-xxs font-mono uppercase tracking-wider text-muted-foreground/55">
-              {t('telemetry.noLiveMetrics')}
-            </span>
-          </div>
-          <div className="mt-1 text-xxs leading-relaxed text-muted-foreground/65">
-            {t('telemetry.nodeOffline')}
-          </div>
-        </div>
-      </div>
+    <div className={cn('flex flex-col gap-2 py-3', className)}>
+      <p className="text-xs text-muted-foreground">
+        {!statusInHeader && <span className="me-2 font-semibold text-destructive">{t('status.offline')}</span>}
+        {t('telemetry.noLiveMetrics')}
+      </p>
 
       {lastStats && (
         <div className="space-y-2 border-y border-border/20 py-2.5">

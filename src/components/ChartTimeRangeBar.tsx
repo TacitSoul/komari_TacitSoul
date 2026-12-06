@@ -13,6 +13,7 @@ interface ChartTimeRangeBarProps<T extends TimeRangeId> {
   options: ChartTimeRangeOption<T>[];
   loading?: boolean;
   className?: string;
+  variant?: 'panel' | 'inline';
 }
 
 function formatOptionLabel(
@@ -34,6 +35,7 @@ export function ChartTimeRangeBar<T extends TimeRangeId>({
   options,
   loading = false,
   className,
+  variant = 'panel',
 }: ChartTimeRangeBarProps<T>) {
   const { t } = useTranslation();
 
@@ -45,13 +47,15 @@ export function ChartTimeRangeBar<T extends TimeRangeId>({
   return (
     <div
       className={cn(
-        'flex justify-center rounded-lg border border-border/40 bg-card/60 backdrop-blur-xl px-3 py-2 hud-corners hud-corners-soft relative overflow-hidden',
+        variant === 'panel'
+          ? 'flex justify-center rounded-lg border border-border/40 bg-card/60 backdrop-blur-xl px-3 py-2 hud-corners hud-corners-soft relative overflow-hidden'
+          : 'flex min-w-0 max-w-full',
         className,
       )}
       role="group"
       aria-label={t('chart.timeRange')}
     >
-      <span className="corner-bottom" />
+      {variant === 'panel' && <span className="corner-bottom" />}
       <div className="flex items-center gap-0.5 rounded-md border border-border/40 bg-background/40 p-0.5 overflow-x-auto scrollbar-none max-w-full">
         {labeledOptions.map(opt => (
           <button

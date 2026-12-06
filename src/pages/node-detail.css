@@ -23,7 +23,6 @@
     align-items: center;
     border-block-start: 1px solid color-mix(in oklch, var(--border) 45%, transparent);
   }
-  .node-detail-load-hero { display: none; } /* The 1-min value is already in the load breakdown. */
   .node-detail-secondary .node-detail-load-breakdown {
     min-inline-size: 0;
     margin-block-start: 0;
@@ -31,15 +30,10 @@
     border: 0;
     overflow-wrap: anywhere;
   }
-  .node-detail-time-range { padding-block: 4px; }
-  .node-detail-time-range button { min-inline-size: 44px; min-block-size: 44px; }
-  /* The headers and chart bodies already provide their own internal padding. */
-  .node-detail-page .chart-card-hud { padding-block: 0; row-gap: 0; }
 }
 
 .node-hardware-details {
-  border: 1px solid var(--monitor-panel-line);
-  border-radius: var(--monitor-control-radius);
+  border-block-start: 1px solid var(--monitor-panel-line);
 }
 .node-hardware-details > summary {
   display: flex;
@@ -47,7 +41,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-inline: 10px;
+  padding-inline: 4px;
   color: var(--muted-foreground);
   font-size: 12px;
   font-weight: 600;
@@ -57,3 +51,77 @@
 .node-hardware-details > summary::-webkit-details-marker { display: none; }
 .node-hardware-details > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -3px; }
 .node-hardware-details[open] > summary svg { transform: rotate(180deg); }
+.node-detail-heading {
+  display: grid;
+  grid-template-areas: "back identity network";
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 12px;
+}
+.node-detail-back { grid-area: back; justify-self: start; }
+.node-detail-heading .node-network-link { grid-area: network; justify-self: end; }
+.node-detail-identity {
+  grid-area: identity;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-inline-size: 0;
+}
+.node-detail-title {
+  min-inline-size: 0;
+  font-size: var(--monitor-type-section);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.node-detail-status { white-space: normal; }
+@media (width < 640px) {
+  .node-detail-heading {
+    grid-template-areas: "back network" "identity identity";
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+.node-detail-trends {
+  min-inline-size: 0;
+  border-block-start: 1px solid var(--monitor-panel-line);
+}
+.node-detail-trends-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-block: 10px;
+}
+.node-detail-trends-header h2 { font-size: var(--monitor-type-section); font-weight: 650; }
+.node-detail-time-range button:focus-visible { outline: 2px solid var(--monitor-focus-ink); outline-offset: -2px; }
+.node-detail-chart-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.node-detail-chart {
+  min-inline-size: 0;
+  padding: 10px 0 12px;
+  border-block-start: 1px solid var(--monitor-panel-line);
+}
+.node-detail-chart h3 { margin-block-end: 6px; font-size: var(--monitor-type-row); font-weight: 650; }
+.node-detail-chart-message {
+  display: flex;
+  min-block-size: 8rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  border-block-start: 1px solid var(--monitor-panel-line);
+}
+.node-detail-chart-retry { min-block-size: 32px; }
+@media (min-width: 1024px) {
+  .node-detail-chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+  .node-detail-chart[data-detail-chart="traffic"] { grid-column: 1 / -1; }
+}
+@media (any-pointer: coarse) {
+  .node-detail-heading .node-detail-back,
+  .node-detail-time-range button,
+  .node-detail-chart-retry { min-inline-size: 44px; min-block-size: 44px; }
+}

@@ -62,7 +62,7 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
   const tagList = parseTagList(node.tags);
   const hasSystemTags = !!(node.group || node.hidden);
   const shouldShowTagDivider = hasSystemTags && tagList.length > 0;
-  const hasTagStrip = hasSystemTags || tagList.length > 0 || !!node.region;
+  const hasTagStrip = hasSystemTags || tagList.length > 0;
   const priceLabel = isFree ? t('label.free') : node.price === 0 ? t('label.notSet') : `${node.currency}${node.price}`;
   const cores = node.cpu_cores || 1;
   const loadRatio = (load1 ?? 0) / cores;
@@ -170,8 +170,6 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
 
       {appConfig.isLoggedIn && <RemarkNote text={node.remark} variant="private" />}
 
-      {!mobile && hardware}
-
       {(stats || node.liveState === 'stale') ? (
         <>
           <div className="node-info-section">
@@ -234,13 +232,10 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
                   <span className="stat-chip stat-chip--load"><Activity className="h-3 w-3" /></span>
                   <span className="type-hud-label">{t('label.load')}</span>
                 </div>
-                <div className={cn('node-detail-load-hero type-metric-hero tabular-nums', loadStatusTone)}>
-                  {loadText(load1)}
-                </div>
-                <div className="node-detail-load-breakdown grid grid-cols-3 gap-1 mt-auto pt-1.5 border-t border-border/15">
+                <div className="node-detail-load-breakdown grid grid-cols-3 gap-1">
                   <div>
                     <div className="type-hud-label-sm">{t('label.load1m')}</div>
-                    <div className={cn('type-metric-md tabular-nums', mobile && loadStatusTone)}>{loadText(load1)}</div>
+                    <div className={cn('type-metric-md font-semibold tabular-nums', loadStatusTone)}>{loadText(load1)}</div>
                   </div>
                   <div>
                     <div className="type-hud-label-sm">{t('label.load5m')}</div>
@@ -263,7 +258,7 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
                 {processes !== null && (
                   <div className="flex items-center gap-2 mt-auto pt-1.5 border-t border-border/15">
                     <span className="type-hud-label-sm">{t('label.proc')}</span>
-                    <span className="text-xxs font-metric font-bold tabular-nums">{processes}</span>
+                    <span className="text-xs font-metric font-bold tabular-nums">{processes}</span>
                   </div>
                 )}
               </div>
@@ -392,13 +387,13 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
           )}
         </>
       ) : node.liveState === 'offline' ? (
-        <OfflineNodeState node={node} lastStats={node.lastStats} lastSeenAt={node.lastSeenAt} variant="detail" />
+        <OfflineNodeState node={node} lastStats={node.lastStats} lastSeenAt={node.lastSeenAt} variant="detail" statusInHeader />
       ) : (
         <div data-node-detail-signal="waiting" role="status" className="flex items-center justify-center min-h-[4.5rem] text-muted-foreground text-xs leading-relaxed px-2 text-center">
           {t('telemetry.awaiting')}
         </div>
       )}
-      {mobile && hardware && (
+      {hardware && (
         <details key={node.uuid} className="node-hardware-details">
           <summary>
             {t('label.hardwareSpecs')}

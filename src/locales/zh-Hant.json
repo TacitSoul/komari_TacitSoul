@@ -161,6 +161,7 @@
     "partialHistory": "有 {{count}} 台節點的目前狀態未知，仍可查看歷史可用性。"
   },
   "chart": {
+    "nodeTrends": "指標趨勢",
     "expandProbe": "展開 {{name}} 的統計",
     "collapseProbe": "收合 {{name}} 的統計",
     "probeOutcome": "探測結果",
