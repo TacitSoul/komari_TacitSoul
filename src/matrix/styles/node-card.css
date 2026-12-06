@@ -12,6 +12,7 @@
 }
 .server-card {
   --server-card-pair-gap: 22px;
+  --ts-loss-signal-ink: 52%;
   contain-intrinsic-size: auto 438px;
   transition:
     border-color 160ms ease,
@@ -47,7 +48,7 @@
 .server-card-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: 30px 24px;
+  grid-template-rows: minmax(30px, auto) minmax(24px, auto);
   align-items: start;
   column-gap: 12px;
   min-width: 0;
@@ -78,6 +79,12 @@
   font-weight: 700;
   letter-spacing: -0.02em;
   transition: color 160ms ease;
+}
+.server-card-offline-label {
+  flex: 0 0 auto;
+  color: var(--ts-readable-error);
+  font-size: var(--monitor-type-meta);
+  font-weight: 650;
 }
 .server-card-title-link:hover {
   color: var(--ts-progress-cpu);
@@ -134,7 +141,7 @@
   position: relative;
   display: flex;
   min-width: 0;
-  height: 24px;
+  min-block-size: 24px;
   align-items: center;
   gap: 6px;
   overflow: hidden;
@@ -181,13 +188,15 @@
   width: fit-content;
   max-width: 100%;
   min-width: 0;
-  min-height: 13px;
+  min-height: 1.35em;
   align-items: center;
   padding: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--ts-text-tertiary);
-  font-size: 10.5px;
+  color: var(--ts-text-secondary);
+  font-size: var(--monitor-type-meta);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
   font-weight: 560;
   line-height: 1.2;
   white-space: nowrap;
@@ -283,10 +292,9 @@
   align-items: center;
   gap: 6px;
   flex: 0 0 auto;
-  color: var(--ts-text-tertiary);
-  font-size: 10px;
+  color: var(--ts-text-secondary);
+  font-size: var(--monitor-type-meta);
   font-weight: 700;
-  letter-spacing: 0.04em;
   white-space: nowrap;
 }
 
@@ -613,7 +621,7 @@
   border-radius: 8px;
   background: rgba(47, 158, 101, 0.1);
   background: color-mix(in srgb, var(--ts-status-success) 10%, var(--ts-surface-elev));
-  color: var(--ts-status-success);
+  color: var(--ts-readable-success);
   padding: 0.38rem 0.62rem;
   font-size: 11px;
   line-height: 1.15;
@@ -646,4 +654,5 @@
 html[data-appearance="light"] .matrix-grid {
   /* Keep the original marker/bucket colors; darken only status text. */
   --ts-signal-ink: 39%;
+  --ts-loss-signal-ink: 39%;
 }

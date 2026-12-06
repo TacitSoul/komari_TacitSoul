@@ -70,7 +70,7 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
     loadRatio >= 1.5 ? 'text-destructive' : loadRatio >= 1 ? 'text-warning' : 'text-foreground';
 
   const hardware = (node.cpu_name || node.gpu_name || node.os || node.arch) && (
-    <div className="network-stats-panel telemetry-panel overflow-hidden">
+    <div className="node-info-section">
       <div className="flex flex-col divide-y divide-border/20">
         {(node.cpu_name || node.gpu_name) && (
           <div className="flex flex-col divide-y divide-border/20 sm:flex-row sm:divide-x sm:divide-y-0">
@@ -174,7 +174,7 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
 
       {(stats || node.liveState === 'stale') ? (
         <>
-          <div className="network-stats-panel telemetry-panel overflow-hidden">
+          <div className="node-info-section">
             <div className="node-detail-gauges grid grid-cols-3 divide-x divide-border/20">
               <CircularGauge
                 channel="cpu"
@@ -315,7 +315,7 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
           </div>
 
           {expiryStatus && (
-            <div className="network-stats-panel telemetry-panel overflow-hidden">
+            <div className="node-info-section">
               <Tooltip>
                 <TooltipTrigger asChild>
                   {appConfig.isLoggedIn ? (

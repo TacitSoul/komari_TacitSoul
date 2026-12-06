@@ -10,6 +10,7 @@
   --monitor-panel-radius: 12px;
   --monitor-control-radius: 8px;
   --monitor-panel-line: color-mix(in oklch, var(--border) 85%, transparent);
+  --monitor-focus-ink: var(--ring);
   /* Keep focus and programmatic scrolling clear of chrome that grows with text. */
   scroll-padding-block: calc(var(--monitor-sticky-top, 0px) + 4px) calc(var(--monitor-sticky-bottom, 0px) + 4px);
 }
@@ -263,6 +264,88 @@ pre, code, kbd, samp {
 }
 .mobile-account-item span { min-inline-size: 0; overflow-wrap: anywhere; }
 
+.node-network-heading:focus-visible,
+.node-network-link:focus-visible {
+  outline: 2px solid var(--monitor-focus-ink);
+  outline-offset: 3px;
+}
+.network-probe-count,
+.globe-feed-time { font-size: var(--monitor-type-meta); }
+.node-network-link { min-inline-size: 28px; min-block-size: 28px; }
+@media (any-pointer: coarse) {
+  .node-network-link { min-inline-size: 44px; min-block-size: 44px; }
+}
+
+.ping-series-legend {
+  --ping-legend-target: max(28px, 1.25rem);
+  --ping-legend-frame: calc(3 * var(--ping-legend-target) + 17px);
+  max-block-size: var(--ping-legend-frame);
+  overflow: auto;
+  align-content: flex-start;
+  padding: 5px 5px 4px;
+  gap: 4px 10px;
+  scroll-padding-block: 5px 4px;
+  scroll-snap-type: block proximity;
+}
+.ping-series-legend .ping-series-toggle {
+  min-inline-size: var(--ping-legend-target);
+  min-block-size: var(--ping-legend-target);
+  padding-inline: 5px;
+  scroll-snap-align: start;
+}
+.ping-series-legend .chart-line-sample { inline-size: 26px; block-size: 12px; }
+@media (any-pointer: coarse) {
+  .ping-series-legend {
+    --ping-legend-target: max(44px, 1.25rem);
+    --ping-legend-frame: calc(2 * var(--ping-legend-target) + 13px);
+  }
+}
+@media (max-height: 500px) {
+  .ping-series-legend { --ping-legend-frame: calc(var(--ping-legend-target) + 9px); }
+}
+
+/* The enclosing detail panel owns the surface. Sections need only a divider. */
+.node-info-panel .node-info-section { min-inline-size: 0; }
+.node-info-panel .node-info-section:not(:first-child) { border-block-start: 1px solid var(--monitor-panel-line); }
+
+.app-header :is(button, a) {
+  /* Keep the focus outline visible on the first frame; never interpolate its ink. */
+  transition-property: color, background-color, border-color, opacity;
+}
+.app-header :is(button, a):focus-visible {
+  outline: 2px solid var(--monitor-focus-ink);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+/* The alert may come and go every poll; its track must not take another toolbar row. */
+.header-mobile-load-slot {
+  flex: 0 0 24px;
+  inline-size: 24px;
+  block-size: 28px;
+  display: grid;
+  align-items: center;
+}
+.header-mobile-load-slot .mobile-load-badge {
+  inline-size: 100%;
+  min-inline-size: 0;
+  justify-content: center;
+  padding: 3px;
+  line-height: 1.2;
+}
+.mobile-load-label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (min-width: 390px) {
+  .header-mobile-load-slot { flex-basis: 5rem; inline-size: 5rem; }
+  .mobile-load-label { position: static; inline-size: auto; block-size: auto; clip-path: none; text-overflow: ellipsis; }
+}
+
 @media (width < 40rem) {
   /* Only the mobile layout wrapper that owns the fleet drawer. Its old
      fixed header estimate cannot account for the larger touch controls. */
@@ -274,7 +357,7 @@ pre, code, kbd, samp {
     flex: 1 1 auto;
   }
   .app-header .header-mobile-actions {
-    max-inline-size: calc(100% - 44px);
+    max-inline-size: calc(100% - 92px);
     flex-wrap: wrap;
     justify-content: flex-end;
   }

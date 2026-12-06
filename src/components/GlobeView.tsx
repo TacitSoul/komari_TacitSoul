@@ -313,7 +313,7 @@ const FrameCounter = memo(function FrameCounter({ fps }: { fps: number }) {
     return () => { stop(); document.removeEventListener('visibilitychange', onVis); };
   }, [fps]);
   return (
-    <div className="absolute bottom-3 right-3 z-20 pointer-events-none text-right text-xxs font-mono text-primary/40 uppercase tracking-[0.22em]">
+    <div className="globe-frame-counter absolute bottom-3 right-3 z-20 hidden pointer-events-none text-right text-xxs font-mono text-primary/40 uppercase tracking-[0.22em] lg:block">
       <span ref={frameRef} className="font-metric tracking-normal normal-case">FRAME 000000</span>
       <span className="mx-1.5 text-primary/25">·</span>
       <span className="font-metric tracking-normal normal-case">{fps}FPS</span>

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  consumeTriggerFocusSuppression,
   INITIAL_NODE_TODAY_TRAFFIC_POPOVER_STATE,
   isNodeTodayTrafficPopoverOpen,
   nodeTodayTrafficPopoverReducer,
@@ -37,11 +36,8 @@ describe("node today traffic popover state", () => {
     ).toBe(false);
   });
 
-  it("consumes Esc focus restoration suppression exactly once", () => {
-    const suppression = { current: true };
-
-    expect(consumeTriggerFocusSuppression(suppression)).toBe(true);
-    expect(suppression.current).toBe(false);
-    expect(consumeTriggerFocusSuppression(suppression)).toBe(false);
+  it("closes a pinned keyboard popover completely on Escape or Tab exit", () => {
+    const focused = { hovered: false, pinned: true, focusWithin: true };
+    expect(nodeTodayTrafficPopoverReducer(focused, { type: "close-all" })).toEqual(INITIAL_NODE_TODAY_TRAFFIC_POPOVER_STATE);
   });
 });

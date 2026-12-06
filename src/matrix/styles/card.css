@@ -62,9 +62,8 @@
 .server-card-subtitle-row .dstatus-price-chip {
   display: inline-flex;
   align-items: center;
-  height: 22px;
-  min-height: 22px;
-  padding: 0 0.55rem;
+  min-block-size: 22px;
+  padding: 2px 0.55rem;
   font-size: 10.5px;
   line-height: 1;
   max-width: 11rem;
@@ -72,6 +71,7 @@
 
 .server-card-subtitle-row .dstatus-price-chip {
   gap: 4px;
+  font-size: var(--monitor-type-meta);
 }
 
 .server-card-subtitle-row .dstatus-price-chip svg {

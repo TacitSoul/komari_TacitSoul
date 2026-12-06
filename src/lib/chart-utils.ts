@@ -39,6 +39,15 @@ export const chartColors = [
   "var(--chart-9)",
 ] as const;
 
+/** Keep the palette stable; make the next occurrence of each color distinguishable. */
+export function pingSeriesStyle(index: number) {
+  const repeat = Math.floor(index / chartColors.length);
+  return {
+    color: chartColors[index % chartColors.length],
+    strokeDasharray: repeat === 0 ? undefined : repeat === 1 ? '6 3' : repeat === 2 ? '2 3' : `${repeat + 4} 3 2 3`,
+  };
+}
+
 export interface LoadRecord {
   time: string;
   cpu: number | null;

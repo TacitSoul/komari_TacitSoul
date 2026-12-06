@@ -53,7 +53,7 @@
     "tcpUdp": "TCP/UDP",
     "avg": "AVG",
     "nodes": "nodes",
-    "networkDetail": "Detail",
+    "networkDetail": "Network details",
     "networkDetailHint": "Open the dedicated network page: real-time traffic, historical charts and ping monitoring.",
     "viewNetworkTrafficHint": "Open the dedicated network page for full traffic history and per-task ping latency.",
     "tags": "Tags",

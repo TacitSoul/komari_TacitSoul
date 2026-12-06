@@ -53,7 +53,7 @@
     "tcpUdp": "TCP/UDP",
     "avg": "平均",
     "nodes": "个节点",
-    "networkDetail": "详情",
+    "networkDetail": "网络详情",
     "networkDetailHint": "进入网络专属页面：查看实时流量、历史图表与 Ping 延迟监控",
     "viewNetworkTrafficHint": "进入网络专属页面：查看完整流量历史与各任务的 Ping 延迟",
     "tags": "标签",

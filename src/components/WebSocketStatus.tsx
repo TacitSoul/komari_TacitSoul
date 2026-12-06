@@ -25,7 +25,8 @@ export function WebSocketStatus() {
   const sampleText = telemetry === 'stale' ? null : t(telemetry === 'fresh'
     ? partial ? 'telemetry.partialBadge' : 'telemetry.liveBadge' : 'telemetry.awaiting');
   const sampleTime = telemetry === 'fresh' && sampledAt ? new Date(sampledAt) : null;
-  const title = [transportText, sampleText, sampleTime && t('telemetry.sampleTime', { time: sampleTime.toLocaleString() })]
+  const timeLabel = sampleTime?.toLocaleString(undefined, { hourCycle: 'h23' });
+  const title = [transportText, sampleText, timeLabel && t('telemetry.sampleTime', { time: timeLabel })]
     .filter(Boolean).join(' · ');
   const reconnect = () => {
     wsService.disconnect();
@@ -40,8 +41,8 @@ export function WebSocketStatus() {
           onClick={reconnect} aria-label={`${transportText} · ${t('action.retry')}`}><WifiOff className="h-3 w-3" aria-hidden />{transportText}</button>
       ) : <span className="text-muted-foreground" data-transport={transport}>{telemetry === 'fresh' && !connected ? 'HTTP' : transportText}</span>}
       {sampleText && <span className={telemetry === 'fresh' && !partial ? 'text-success' : 'text-foreground'} role="status">{sampleText}</span>}
-      {sampleTime && <time dateTime={sampleTime.toISOString()} aria-label={t('telemetry.sampleTime', { time: sampleTime.toLocaleString() })}
-        className="hidden sm:inline text-muted-foreground tabular-nums">{sampleTime.toLocaleTimeString()}</time>}
+      {sampleTime && <time dateTime={sampleTime.toISOString()} aria-label={t('telemetry.sampleTime', { time: timeLabel })}
+        className="hidden sm:inline text-muted-foreground tabular-nums">{sampleTime.toLocaleTimeString(undefined, { hourCycle: 'h23' })}</time>}
     </div>
   );
 }

@@ -204,7 +204,7 @@ export function NodeCharts({ nodeUuid, timeRange, refreshKey = 0 }: NodeChartsPr
                 <Link
                   to={`/node/${nodeUuid}/network`}
                   aria-label={t('label.networkDetailHint')}
-                  className="inline-flex min-h-9 sm:min-h-0 items-center gap-1 rounded-md bg-primary/10 px-2.5 sm:px-1.5 py-1 sm:py-0.5 text-xxs font-mono font-bold uppercase tracking-wider text-primary ring-1 ring-primary/25 transition-colors hover:bg-primary/18 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                  className="node-network-link inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-xs font-semibold text-primary ring-1 ring-primary/25 transition-colors hover:bg-primary/18 hover:ring-primary/40"
                 >
                   {t('label.networkDetail')}
                   <ExternalLink className="h-2.5 w-2.5" aria-hidden />

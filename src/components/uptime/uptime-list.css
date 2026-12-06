@@ -179,6 +179,11 @@
 }
 
 .uptime-row-pct {
+  display: inline-flex;
+  justify-content: flex-end;
+  align-items: center;
+  inline-size: 8ch;
+  min-block-size: 1.35em;
   font-size: var(--monitor-type-row);
   font-variant-numeric: tabular-nums;
   font-weight: 720;

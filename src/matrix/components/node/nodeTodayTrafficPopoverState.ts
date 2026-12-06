@@ -46,9 +46,3 @@ export function isNodeTodayTrafficPopoverOpen(
 ) {
   return state.hovered || state.pinned || state.focusWithin;
 }
-
-export function consumeTriggerFocusSuppression(suppression: { current: boolean }) {
-  if (!suppression.current) return false;
-  suppression.current = false;
-  return true;
-}

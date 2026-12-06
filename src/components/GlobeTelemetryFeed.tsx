@@ -424,7 +424,7 @@ const FeedRow = memo(function FeedRow({ item, phase, t }: FeedRowProps) {
       } ${item.critical ? 'text-destructive/85' : 'text-foreground/65'}`}
       aria-hidden={phase === 'leave'}
     >
-      <span className={item.critical ? 'text-destructive/55' : 'text-primary/40'}>
+      <span className={`globe-feed-time font-metric tabular-nums ${item.critical ? 'text-destructive' : 'text-muted-foreground'}`}>
         [{item.ts}]
       </span>
       <span

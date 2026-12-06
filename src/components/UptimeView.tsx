@@ -131,15 +131,15 @@ const NodeRow = memo(function NodeRow({ node, uptime, loading, failed, onRetry }
                 {t('uptime.downSlots', { count: incidents })}
               </span>
             )}
-            {loading && !uptime ? (
-              <HudSpinner size="sm" className="text-muted-foreground" />
-            ) : pct !== null ? (
-              <span className={cn('uptime-row-pct', pctTone)}>
-                <span className="sr-only">{t('uptime.historyAvailability')}{' '}</span>{pct.toFixed(2)}%
-              </span>
-            ) : (
-              <span className="text-xs font-mono text-muted-foreground" aria-label={t('uptime.noDataAvailable')}>—</span>
-            )}
+            <span className={cn('uptime-row-pct', loading && !uptime ? 'is-none' : pctTone)}>
+              {loading && !uptime ? (
+                <HudSpinner size="sm" className="text-muted-foreground" />
+              ) : pct !== null ? (
+                <><span className="sr-only">{t('uptime.historyAvailability')}{' '}</span>{pct.toFixed(2)}%</>
+              ) : (
+                <span aria-label={t('uptime.noDataAvailable')}>—</span>
+              )}
+            </span>
             <ChevronRight className="uptime-row-chevron" aria-hidden />
           </span>
         </Link>

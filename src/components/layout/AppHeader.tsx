@@ -49,12 +49,12 @@ function CriticalLoadBanner({ compact }: { compact?: boolean }) {
 
   return (
     <div
-      className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-destructive/10 border border-destructive/20 text-xs font-mono text-destructive motion-safe:animate-pulse threat-badge shrink-0"
+      className={cn('flex items-center gap-1.5 px-2 py-0.5 rounded bg-destructive/10 border border-destructive/20 text-xs font-mono text-destructive motion-safe:animate-pulse threat-badge shrink-0', compact && 'mobile-load-badge')}
       title={t('hud.criticalLoadBanner')}
     >
       <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden />
       {compact ? (
-        <span className="uppercase">{t('hud.criticalLoadShort')}</span>
+        <span className="mobile-load-label">{t('hud.criticalLoadShort')}</span>
       ) : (
         <>
           <span className="hidden lg:inline uppercase tracking-widest glitch-text">{t('hud.criticalLoadBanner')}</span>
@@ -304,6 +304,9 @@ export function AppHeader({ siteName, siteDescription, logoSrc, hasCriticalNode 
             <img src={logoSrc} alt="" aria-hidden className="h-6 w-6 shrink-0 rounded-[0.4rem] ring-1 ring-primary/15" />
             <span className="truncate text-[clamp(1rem,4.6vw,1.125rem)] font-bold font-display leading-none tracking-[-0.02em]">{siteName}</span>
           </button>
+          <div className="header-mobile-load-slot" aria-live="polite" aria-atomic="true">
+            {hasCriticalNode && <CriticalLoadBanner compact />}
+          </div>
           <HeaderUtilityControls layout="mobile" />
         </div>
         <div data-mobile-toolbar className="sm:hidden flex items-center justify-between border-t border-border/25 pt-1 pb-2 gap-2 min-w-0">
@@ -316,7 +319,6 @@ export function AppHeader({ siteName, siteDescription, logoSrc, hasCriticalNode 
             labelBreakpoint="always"
             className="min-w-0 max-w-full flex-1 overflow-x-auto scrollbar-none"
           />
-          {hasCriticalNode && <CriticalLoadBanner compact />}
         </div>
       </div>
     </header>

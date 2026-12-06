@@ -11,7 +11,7 @@ vi.mock('recharts', async importOriginal => ({
 
 function renderLegend(props: Partial<Parameters<typeof ChartLegendContent>[0]> = {}) {
   return renderToStaticMarkup(createElement(ChartContainer, {
-    config: { cpu: { label: 'CPU' }, ram: { label: 'Memory' } },
+    config: { cpu: { label: 'CPU' }, ram: { label: 'Memory', strokeDasharray: '6 3' } },
     children: createElement(ChartLegendContent, {
       payload: [
         { dataKey: 'cpu', value: 'cpu', color: 'red' },
@@ -36,6 +36,12 @@ describe('ChartLegendContent keyboard access', () => {
   it('treats either an onClick handler or an inactive map as interactive', () => {
     expect(renderLegend({ onClick: vi.fn() })).toContain('<button ');
     expect(renderLegend({ inactiveDataKeys: {} })).toContain('<button ');
+  });
+
+  it('shows the same dashed stroke in a keyboard-operable ping legend', () => {
+    const html = renderLegend({ lineSample: true, onClick: vi.fn() });
+    expect(html.match(/ping-series-toggle/g)).toHaveLength(2);
+    expect(html).toContain('stroke="blue" stroke-width="2" stroke-dasharray="6 3"');
   });
 
   it('keeps noninteractive legends as plain elements', () => {

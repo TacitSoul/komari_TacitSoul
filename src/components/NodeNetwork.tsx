@@ -334,11 +334,11 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
           <ArrowLeft className="mr-1 h-3.5 w-3.5" />
           {t('action.back')}
         </Button>
-        <h1 className="flex min-w-0 items-center gap-2 font-mono text-xs text-muted-foreground">
+        <h1 className="node-network-heading flex min-w-0 items-center gap-2 font-mono text-xs text-muted-foreground">
           <Network className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
           <span className="truncate">
             <span aria-hidden>/ </span>{displayName}
-            <span className="text-muted-foreground/70"> · {t('label.network')}</span>
+            <span> · {t('label.network')}</span>
           </span>
         </h1>
         {propNode && statusKnown && (
@@ -555,13 +555,13 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
           <h2 className="min-w-0 flex-1"><button
             type="button"
             onClick={() => setLatencyCollapsed(c => !c)}
-            aria-expanded={!latencyCollapsed} aria-controls={latencyPanelId} aria-labelledby={`${latencyPanelId}-label`}
+            aria-expanded={!latencyCollapsed} aria-controls={latencyPanelId} aria-labelledby={`${latencyPanelId}-label ${latencyPanelId}-count`}
             className="w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-inset"
           >
             <div className="flex items-center gap-2 min-w-0">
               <Signal className="h-3.5 w-3.5 text-primary shrink-0" />
               <span id={`${latencyPanelId}-label`} className="type-panel-title">{t('chart.latencyOverview')}</span>
-              <span className="text-xxs font-metric tabular-nums text-muted-foreground/60">({latencySummary.length})</span>
+              <span id={`${latencyPanelId}-count`} className="network-probe-count font-metric tabular-nums text-muted-foreground">({latencySummary.length})</span>
               {/* Collapsed-state summary badges — remain informative when the section is closed */}
               {latencyCollapsed && healthOverview.avgCurrent !== null && (
                 <span className="ml-2 hidden items-center gap-2 sm:flex">

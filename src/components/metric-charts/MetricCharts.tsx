@@ -19,6 +19,7 @@ import {
 } from 'recharts';
 import {
   chartColors,
+  pingSeriesStyle,
   gridStrokeColor,
   type ChartDataPoint,
   type TaskInfo,
@@ -460,10 +461,9 @@ export function PingLatencyLineChart({
   const { t } = useTranslation();
   const { margin, xAxisProps, yAxisConfig, labelFormatter } = useMetricChartAxes(mode, pingChartData.length, isMobile);
 
-  const pingConfig: Record<string, { label: string; color: string }> = {};
-  tasks.forEach((tk, i) => {
-    pingConfig[String(tk.id)] = { label: tk.name, color: chartColors[i % chartColors.length] };
-  });
+  const pingConfig = Object.fromEntries(tasks.map((task, index) => [
+    String(task.id), { label: task.name, ...pingSeriesStyle(index) },
+  ]));
 
   const yPing =
     mode === 'modal'
@@ -502,15 +502,16 @@ export function PingLatencyLineChart({
           content={<ChartTooltipContent labelFormatter={labelFormatter} indicator="dot" />}
         />
         <ChartLegend
-          content={<ChartLegendContent inactiveDataKeys={hiddenLines} />}
+          content={<ChartLegendContent className="ping-series-legend" inactiveDataKeys={hiddenLines} lineSample />}
           onClick={onLegendClick}
         />
-        {tasks.map((task, idx) => (
+        {tasks.map(task => (
           <Line
             key={task.id}
             dataKey={String(task.id)}
             name={task.name}
-            stroke={chartColors[idx % chartColors.length]}
+            stroke={pingConfig[String(task.id)].color}
+            strokeDasharray={pingConfig[String(task.id)].strokeDasharray}
             dot={false}
             isAnimationActive={false}
             strokeWidth={2}

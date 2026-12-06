@@ -118,6 +118,7 @@ export const NodeCard = memo(function NodeCard({
       <div className="server-card-content">
         <NodeCardHeader
           node={node}
+          isOffline={isOffline}
           subtitle={subtitle}
           osName={osName}
           showTodayTraffic={showTodayTraffic}
@@ -199,6 +200,7 @@ export const NodeCard = memo(function NodeCard({
 
 function NodeCardHeader({
   node,
+  isOffline,
   subtitle,
   osName,
   showTodayTraffic,
@@ -206,6 +208,7 @@ function NodeCardHeader({
   renewalPrice,
 }: {
   node: NodeCardNode;
+  isOffline: boolean;
   subtitle: string;
   osName: string;
   showTodayTraffic: boolean;
@@ -224,6 +227,7 @@ function NodeCardHeader({
         >
           {node.name}
         </Link>
+        {isOffline && <span className="server-card-offline-label">{tsText("离线")}</span>}
       </div>
       <div className="server-card-actions">
         {showTodayTraffic && <NodeTodayTrafficPopover uuid={node.uuid} />}
@@ -523,7 +527,7 @@ const NodeHealthSection = memo(function NodeHealthSection({
           </div>
           <span
             className="server-health-value tabular"
-            style={{ color: lossColor }}
+            style={{ color: `color-mix(in srgb, ${lossColor} var(--ts-loss-signal-ink), var(--foreground))` }}
             title={
               pingError && ping.loss != null
                 ? tsText("首页 Ping 刷新失败，显示上次数据")
@@ -572,12 +576,13 @@ function NodeCardFooter({
   expireColor: string;
   uptime: DisplayStat;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="server-card-footer">
       <div className="server-card-meta-grid">
         <FooterStat
           icon={<RefreshCw size={13} strokeWidth={2} />}
-          label={tsText("在线")}
+          label={t("label.uptime")}
           value={uptime.value}
           unit={uptime.unit}
           color="var(--ts-progress-cpu)"

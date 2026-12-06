@@ -10,6 +10,7 @@ export type ChartConfig = {
   [k in string]: {
     label?: React.ReactNode
     icon?: React.ComponentType
+    strokeDasharray?: string
   } & (
     | { color?: string; theme?: never }
     | { color?: never; theme: Record<keyof typeof THEMES, string> }
@@ -274,6 +275,7 @@ function ChartLegendContent({
   payload,
   verticalAlign = "bottom",
   nameKey,
+  lineSample = false,
   /** When set, entries with `true` are dimmed (e.g. toggled-off series). */
   inactiveDataKeys,
   /** Passed through from `<Legend onClick={...} />` — must be invoked on each row (see Recharts `DefaultLegendContent`). */
@@ -283,6 +285,7 @@ function ChartLegendContent({
     hideIcon?: boolean
     nameKey?: string
     inactiveDataKeys?: Record<string, boolean>
+    lineSample?: boolean
   }) {
   const { config } = useChart()
 
@@ -315,6 +318,7 @@ function ChartLegendContent({
             className={cn(
               "[&>svg]:text-muted-foreground flex min-h-9 max-w-full items-center gap-1.5 rounded px-1.5 text-xs [&>svg]:h-3 [&>svg]:w-3 sm:min-h-0 sm:px-0",
               interactive && "m-0 appearance-none border-0 bg-transparent py-0 text-inherit cursor-pointer select-none transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+              interactive && lineSample && "ping-series-toggle",
               isInactive && "opacity-40 line-through decoration-muted-foreground/50"
             )}
             onClick={
@@ -325,7 +329,11 @@ function ChartLegendContent({
                 : undefined
             }
           >
-            {itemConfig?.icon && !hideIcon ? (
+            {lineSample ? (
+              <svg aria-hidden="true" className="chart-line-sample shrink-0" viewBox="0 0 26 12">
+                <path d="M1 6h24" fill="none" stroke={itemConfig?.color ?? item.color} strokeWidth="2" strokeDasharray={itemConfig?.strokeDasharray} />
+              </svg>
+            ) : itemConfig?.icon && !hideIcon ? (
               <itemConfig.icon />
             ) : (
               <div

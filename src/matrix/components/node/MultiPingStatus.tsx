@@ -14,7 +14,7 @@ import { tsText } from "@/matrix/i18n/tsText";
 type MultiPingStatusDensity = "large" | "compact";
 
 /** Visible task label: without a trailing protocol / port note in brackets. */
-const resolvedSignalColor = (color: string) => `color-mix(in srgb, ${color} var(--ts-signal-ink, 100%), var(--foreground))`;
+const resolvedSignalColor = (color: string, metric: MultiPingMetric) => `color-mix(in srgb, ${color} ${metric === "loss" ? "var(--ts-loss-signal-ink, var(--ts-signal-ink, 100%))" : "var(--ts-signal-ink, 100%)"}, var(--foreground))`;
 
 export function shortTaskName(name: string): string {
   const short = name.replace(/\s*[（(][^（）()]*(?:TCP|UDP|ICMP|HTTP|PING)[^（）()]*[）)]\s*$/i, "").trim();
@@ -79,7 +79,7 @@ const MultiPingMetricCell = memo(function MultiPingMetricCell({
         )}
         <strong
           className="multi-ping-value tabular"
-          style={{ color: value == null ? "var(--ts-text-tertiary)" : resolvedSignalColor(valueColor) }}
+          style={{ color: value == null ? "var(--ts-text-tertiary)" : resolvedSignalColor(valueColor, metric) }}
         >
           <span className="sr-only">{label}: {text}{lastValueNotice}</span>
           <span aria-hidden>{displayValue}{value != null && <small>{unit}</small>}</span>

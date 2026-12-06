@@ -28,7 +28,7 @@
   --ts-progress-bg: var(--telemetry-track);
   --ts-accent-500: var(--primary);
   --ts-accent-strong: color-mix(in oklch, var(--primary) 84%, black);
-  --ts-ring: color-mix(in oklch, var(--ring) 45%, transparent);
+  --ts-ring: var(--monitor-focus-ink, var(--ring));
 
   /* ── typography of the matrix card ── */
   --ts-font-sans: var(--font-sans);

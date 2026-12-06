@@ -1,11 +1,13 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useReducer,
   useRef,
   useState,
-  type FocusEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -18,7 +20,6 @@ import { formatReading } from "@/lib/liveTelemetry";
 import { useFineHover } from "@/matrix/hooks/useMediaQuery";
 import { formatBytes, formatByteRateLabel, formatClockTime } from "@/matrix/utils/format";
 import {
-  consumeTriggerFocusSuppression,
   INITIAL_NODE_TODAY_TRAFFIC_POPOVER_STATE,
   isNodeTodayTrafficPopoverOpen,
   nodeTodayTrafficPopoverReducer,
@@ -46,12 +47,13 @@ export function NodeTodayTrafficPopover({
   const trafficAvailable = traffic.available;
   const setTrafficActive = traffic.setActive;
   const fineHover = useFineHover();
+  const popoverId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const closeTimerRef = useRef<number | null>(null);
   const focusCheckFrameRef = useRef<number | null>(null);
   const focusPopoverOnOpenRef = useRef(false);
-  const suppressNextTriggerFocusRef = useRef(false);
+
   const [state, dispatch] = useReducer(
     nodeTodayTrafficPopoverReducer,
     INITIAL_NODE_TODAY_TRAFFIC_POPOVER_STATE,
@@ -90,35 +92,37 @@ export function NodeTodayTrafficPopover({
     focusCheckFrameRef.current = window.requestAnimationFrame(() => {
       focusCheckFrameRef.current = null;
       const active = document.activeElement;
-      const stillInside =
-        active != null &&
-        (triggerRef.current?.contains(active) || popoverRef.current?.contains(active));
+      const stillInside = active != null && popoverRef.current?.contains(active);
       dispatch({ type: stillInside ? "focus-enter" : "focus-leave" });
     });
   }, [cancelFocusCheck]);
-
-  const handleTriggerFocus = useCallback((event: FocusEvent<HTMLButtonElement>) => {
-    // Esc 恢复按钮焦点只保留可见焦点，不应再次打开刚关闭的弹层。
-    if (consumeTriggerFocusSuppression(suppressNextTriggerFocusRef)) return;
-    // 指针点击造成的 focus 不参与打开状态；键盘 focus 则把焦点主动送入 portal。
-    if (!event.currentTarget.matches(":focus-visible")) return;
-    cancelClose();
-    focusPopoverOnOpenRef.current = true;
-    dispatch({ type: "focus-enter" });
-  }, [cancelClose]);
 
   const handlePopoverFocus = useCallback(() => {
     cancelClose();
     dispatch({ type: "focus-enter" });
   }, [cancelClose]);
 
-  const handleClick = useCallback(() => {
+  const handleClick = useCallback((event: ReactMouseEvent<HTMLButtonElement>) => {
     cancelClose();
-    focusPopoverOnOpenRef.current = false;
-    const closingPinnedPopover = state.pinned;
+    // Native Enter / Space clicks have no pointer click count. Tab alone never opens the portal.
+    focusPopoverOnOpenRef.current = event.detail === 0 && !state.pinned;
     dispatch({ type: "toggle-pin" });
-    if (closingPinnedPopover) triggerRef.current?.blur();
   }, [cancelClose, state.pinned]);
+
+  const handlePopoverTab = useCallback((event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Tab") return;
+    const retry = event.currentTarget.querySelector<HTMLButtonElement>(".node-traffic-popover-retry:not(:disabled)");
+    if (!event.shiftKey && retry && document.activeElement === event.currentTarget) {
+      event.preventDefault();
+      retry.focus();
+      return;
+    }
+    // Restore the document's sequential navigation starting point before native Tab runs.
+    triggerRef.current?.focus({ preventScroll: true });
+    cancelClose();
+    cancelFocusCheck();
+    dispatch({ type: "close-all" });
+  }, [cancelClose, cancelFocusCheck]);
 
   useEffect(
     () => () => {
@@ -133,15 +137,6 @@ export function NodeTodayTrafficPopover({
     setTrafficActive(open);
     return () => setTrafficActive(false);
   }, [open, setTrafficActive, trafficAvailable]);
-
-  useEffect(() => {
-    if (!open || !focusPopoverOnOpenRef.current) return;
-    focusPopoverOnOpenRef.current = false;
-    const frame = window.requestAnimationFrame(() => {
-      popoverRef.current?.focus({ preventScroll: true });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [open]);
 
   // 定位：优先弹出在触发按钮下方，空间不足时翻到上方；左右按视口边缘收敛。
   useLayoutEffect(() => {
@@ -171,11 +166,29 @@ export function NodeTodayTrafficPopover({
     return () => window.cancelAnimationFrame(frame);
   }, [open, traffic.dataUpdatedAt, traffic.isError, traffic.isPending, traffic.stat]);
 
+  useEffect(() => {
+    if (!state.pinned || !position || !focusPopoverOnOpenRef.current) return;
+    // Wait for the committed portal to become focusable. Positioning starts hidden.
+    let frames = 0;
+    let frame = window.requestAnimationFrame(function focusWhenVisible() {
+      if (!focusPopoverOnOpenRef.current) return;
+      const dialog = popoverRef.current;
+      if (dialog && getComputedStyle(dialog).visibility === "visible") {
+        dialog.focus({ preventScroll: true });
+        focusPopoverOnOpenRef.current = false;
+      } else if (++frames < 6) {
+        frame = window.requestAnimationFrame(focusWhenVisible);
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [position, state.pinned]);
+
   // 打开期间：点击外部 / Esc / 滚动 / 缩放时关闭，避免弹层残留或位置过期。
   useEffect(() => {
     if (!open) return;
     const handleClose = () => {
       cancelClose();
+      cancelFocusCheck();
       focusPopoverOnOpenRef.current = false;
       dispatch({ type: "close-all" });
     };
@@ -192,18 +205,8 @@ export function NodeTodayTrafficPopover({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       const restoreTriggerFocus = popoverRef.current?.contains(document.activeElement);
+      if (restoreTriggerFocus) triggerRef.current?.focus({ preventScroll: true });
       handleClose();
-      if (restoreTriggerFocus) {
-        suppressNextTriggerFocusRef.current = true;
-        window.requestAnimationFrame(() => {
-          const trigger = triggerRef.current;
-          if (!trigger) {
-            suppressNextTriggerFocusRef.current = false;
-            return;
-          }
-          trigger.focus();
-        });
-      }
     };
     window.addEventListener("resize", handleClose);
     window.addEventListener("scroll", handleClose, { capture: true, passive: true });
@@ -215,7 +218,7 @@ export function NodeTodayTrafficPopover({
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [cancelClose, open]);
+  }, [cancelClose, cancelFocusCheck, open]);
 
   if (!traffic.available) return null;
 
@@ -228,11 +231,10 @@ export function NodeTodayTrafficPopover({
         aria-label={tsText("今日流量与峰值")}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-controls={open ? popoverId : undefined}
         onClick={handleClick}
         onPointerEnter={fineHover ? openOnHover : undefined}
         onPointerLeave={fineHover ? scheduleClose : undefined}
-        onFocus={handleTriggerFocus}
-        onBlur={scheduleFocusCheck}
       >
         <BarChart3 size={size} strokeWidth={2.1} />
       </button>
@@ -240,17 +242,19 @@ export function NodeTodayTrafficPopover({
         createPortal(
           <div
             ref={popoverRef}
+            id={popoverId}
             className="node-traffic-popover"
             role="dialog"
             aria-label={tsText("今日流量与峰值")}
             tabIndex={-1}
             style={
               position
-                ? { top: position.top, left: position.left }
+                ? { top: position.top, left: position.left, visibility: "visible" }
                 : { top: 0, left: 0, visibility: "hidden" }
             }
             onFocusCapture={handlePopoverFocus}
             onBlurCapture={scheduleFocusCheck}
+            onKeyDown={handlePopoverTab}
             onPointerEnter={fineHover ? openOnHover : undefined}
             onPointerLeave={fineHover ? scheduleClose : undefined}
           >
