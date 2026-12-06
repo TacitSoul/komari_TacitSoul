@@ -16,7 +16,7 @@ export function GroupTabs({
     <SortableFilterRow
       items={groups} selected={selectedGroup} onSelect={onSelectGroup}
       className="home-group-tabs" label={tsText("节点分组")}
-      canReorder={canReorder} onReorder={onReorder} renderItem={(group) => group}
+      canReorder={canReorder} onReorder={onReorder} renderItem={(group) => <span className="home-group-tab-label">{group}</span>}
       leadingContent={
         <button
           type="button" aria-pressed={selectedGroup === HOME_ALL_GROUP}

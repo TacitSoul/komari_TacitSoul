@@ -34,6 +34,7 @@ export function MobileFleetSheet({ nodes, selectedNodeId, onClearSelection, auto
   const [{ state, compact }, setSheet] = useState<{ state: SheetState; compact: boolean }>({ state: initiallyOpen ? 'open' : 'peek', compact: false });
   const lastSelectedRef = useRef<string | null>(null);
   const sheetRef = useRef<HTMLElement>(null);
+  const handleRowRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLButtonElement>(null);
   const draggedRef = useRef(false);
 
@@ -51,6 +52,19 @@ export function MobileFleetSheet({ nodes, selectedNodeId, onClearSelection, auto
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    // The collapsed sheet must show its whole handle row. Its height follows the
+    // text size and wrapping, so measure it rather than guessing with rem.
+    const sheet = sheetRef.current;
+    const row = handleRowRef.current;
+    if (!sheet || !row) return;
+    const sync = () => sheet.style.setProperty('--fleet-sheet-handle', `${Math.ceil(row.getBoundingClientRect().height)}px`);
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(row);
     return () => observer.disconnect();
   }, []);
 
@@ -110,14 +124,13 @@ export function MobileFleetSheet({ nodes, selectedNodeId, onClearSelection, auto
       )}
       style={{
         height: SHEET_HEIGHT[state],
-        // max(45px, 3.4rem): unchanged at the default text size, but tall enough for the
-        // handle row when the browser text size is enlarged.
-        minHeight: 'calc(max(45px, 3.4rem) + env(safe-area-inset-bottom, 0px))',
+        // 45px at the default text size; the measured handle row when text is enlarged.
+        minHeight: 'calc(max(45px, var(--fleet-sheet-handle, 45px)) + env(safe-area-inset-bottom, 0px))',
         maxHeight: 'min(100%, 100dvh)',
       }}
     >
       <span className="corner-bottom" />
-      <div className="relative flex shrink-0 items-stretch">
+      <div ref={handleRowRef} className="relative flex shrink-0 items-stretch">
         <span className="pointer-events-none absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-muted-foreground/40" aria-hidden />
         <motion.button
           type="button"

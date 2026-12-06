@@ -302,7 +302,7 @@ export function AppHeader({ siteName, siteDescription, logoSrc, hasCriticalNode 
             aria-label={`${t('action.home')}: ${siteName}`}
           >
             <img src={logoSrc} alt="" aria-hidden className="h-6 w-6 shrink-0 rounded-[0.4rem] ring-1 ring-primary/15" />
-            <span className="truncate text-[clamp(1rem,4.6vw,1.125rem)] font-bold font-display leading-none tracking-[-0.02em]">{siteName}</span>
+            <span className="header-mobile-site-name truncate text-[clamp(1rem,4.6vw,1.125rem)] font-bold font-display leading-none tracking-[-0.02em]">{siteName}</span>
           </button>
           <div className="header-mobile-load-slot" aria-live="polite" aria-atomic="true">
             {hasCriticalNode && <CriticalLoadBanner compact />}

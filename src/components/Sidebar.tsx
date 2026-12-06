@@ -438,7 +438,7 @@ function NodeListView({
             <span className="fleet-panel-inline-status" role={searchQuery ? 'status' : undefined}>
               {searchQuery ? `${sortedAndFiltered.length}/${nodes.length} ${t('filter.matched')}`
                 : !nodes.length ? null : unknown === nodes.length ? <span role="img" aria-label={t('telemetry.unknownCount', { count: unknown })}>—</span>
-                  : `${online}/${nodes.length} ${t('status.online')}`}
+                  : `${online}/${nodes.length} ${t('legend.online')}`}
             </span>
           )}
         </div>

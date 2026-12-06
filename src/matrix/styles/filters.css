@@ -25,6 +25,14 @@
   cursor: pointer;
 }
 
+/* The tab is a flex box, which never draws "…" for its own text. The label does. */
+.home-group-tab-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .home-group-tabs :focus-visible,
 .home-region-chips :focus-visible {
   outline: 2px solid var(--ts-ring);

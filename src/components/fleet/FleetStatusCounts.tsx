@@ -26,7 +26,7 @@ export function FleetStatusCounts({
           {(online > 0 || unknown === 0) && (
             <span className="fleet-status-count">
               {online > 0 && <i className="fleet-status-dot is-online" aria-hidden />}
-              <strong>{online}/{total}</strong>{' '}{t('status.online')}
+              <strong>{online}/{total}</strong>{' '}{t('legend.online')}
             </span>
           )}
           {(offline > 0 || (showZeroOffline && unknown === 0)) && (

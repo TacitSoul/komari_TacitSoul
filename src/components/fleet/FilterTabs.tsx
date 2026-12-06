@@ -31,7 +31,7 @@ export function GroupTabs({
       label={t('fleetFilter.groups')}
       canReorder={canReorder}
       onReorder={onReorder}
-      renderItem={(group) => group}
+      renderItem={(group) => <span className="home-group-tab-label">{group}</span>}
       leadingContent={
         <button
           type="button"

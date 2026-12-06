@@ -9,16 +9,16 @@ import { separatorPriority, type FooterSegmentPriority } from '@/lib/footerSegme
 const THEME_REPO_URL = 'https://github.com/TacitSoul/komari_TacitSoul';
 
 function FooterSep({ className }: { className?: string }) {
+  // A drawn rule rather than a "|" glyph: the glyph's ink is taller than its line box
+  // in CJK fonts and the clipped status bar cut its ends off.
   return (
     <span
       aria-hidden
       className={cn(
-        'inline-flex items-center self-center leading-none text-muted-foreground/30 select-none shrink-0',
+        'inline-block self-center h-[1.1em] w-px shrink-0 bg-current text-muted-foreground/40 select-none',
         className,
       )}
-    >
-      |
-    </span>
+    />
   );
 }
 

@@ -327,6 +327,9 @@ pre, code, kbd, samp {
   align-items: center;
 }
 .header-mobile-load-slot:not(:empty) { flex-basis: 24px; inline-size: 24px; }
+/* Without an alert the slot is only the live region: out of the flex flow, so it
+   takes no gap from the site name, but still in the tree to announce an alert. */
+.header-mobile-load-slot:empty { position: absolute; inline-size: 0; }
 .header-mobile-load-slot .mobile-load-badge {
   inline-size: 100%;
   min-inline-size: 0;
@@ -342,10 +345,18 @@ pre, code, kbd, samp {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-@media (min-width: 390px) {
-  /* Only an active alert takes room; an empty slot must not squeeze the site name. */
-  .header-mobile-load-slot:not(:empty) { flex-basis: 5rem; inline-size: 5rem; }
+@media (min-width: 390px) and (min-width: 24rem) {
+  /* Only an active alert takes room; an empty slot must not squeeze the site name.
+     The second condition drops the label (icon only) when browser text is enlarged:
+     a 5rem track there squeezed the site name to zero width. */
+  .header-mobile-load-slot:not(:empty) { flex-basis: 80px; inline-size: 80px; }
   .mobile-load-label { position: static; inline-size: auto; block-size: auto; clip-path: none; text-overflow: ellipsis; }
+}
+
+/* Under ~2 readable characters a name is just a sliver ("K·"): show the logo alone.
+   The button keeps the full site name in its accessible name and title. */
+@container mobile-site (width < 4em) {
+  .header-mobile-site-name { display: none; }
 }
 
 @media (width < 40rem) {
@@ -357,9 +368,14 @@ pre, code, kbd, samp {
   }
   .app-header [data-mobile-header] > button {
     flex: 1 1 auto;
+    /* Lets the name below react to the room it actually gets. The button only
+       ever takes leftover row space, so inline-size containment changes nothing. */
+    container: mobile-site / inline-size;
   }
   .app-header .header-mobile-actions {
-    max-inline-size: calc(100% - 92px);
+    /* Leave the logo (44px) beside the controls. A larger reserve wrapped the
+       controls onto a third row at enlarged text sizes. */
+    max-inline-size: calc(100% - 44px);
     flex-wrap: wrap;
     justify-content: flex-end;
   }
