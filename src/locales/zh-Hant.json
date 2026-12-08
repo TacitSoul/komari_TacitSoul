@@ -375,7 +375,6 @@
     "failedNodes": "{{count}} 個節點載入失敗"
   },
   "footer": {
-    "sampledAt": "採樣於 {{time}}",
     "poweredBy": "基於",
     "theme": "主題"
   },

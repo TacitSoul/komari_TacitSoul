@@ -376,7 +376,6 @@
     "failedNodes": "{{count}} nodes failed to load"
   },
   "footer": {
-    "sampledAt": "Sampled at {{time}}",
     "poweredBy": "Powered by",
     "theme": "Theme"
   },

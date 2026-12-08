@@ -375,7 +375,6 @@
     "failedNodes": "{{count}} 个节点加载失败"
   },
   "footer": {
-    "sampledAt": "采样于 {{time}}",
     "poweredBy": "基于",
     "theme": "主题"
   },

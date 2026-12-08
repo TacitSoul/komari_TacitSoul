@@ -1,4 +1,4 @@
-import { Fragment, useId, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowUp, ArrowDown, Cpu } from 'lucide-react';
 import { WebSocketStatus } from '@/components/WebSocketStatus';
@@ -31,7 +31,6 @@ interface FleetMetrics {
 
 function FooterFleetMetrics({ avgCpu, up, down }: FleetMetrics) {
   const { t } = useTranslation();
-  const scopeId = useId();
   const cpuTone =
     avgCpu === null || avgCpu < 60 ? 'text-success' : avgCpu < 85 ? 'text-warning' : 'text-destructive';
   const cpuLabel = t('hud.avgCpu');
@@ -40,8 +39,7 @@ function FooterFleetMetrics({ avgCpu, up, down }: FleetMetrics) {
   const showRates = up !== null || down !== null;
 
   return (
-    <div className="footer-fleet-metrics flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" role="group" aria-labelledby={scopeId}>
-      <span id={scopeId} className="font-medium">{t('fleet.siteScope')}</span>
+    <div className="footer-fleet-metrics flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" role="group" aria-label={t('fleet.siteScope')}>
       {avgCpu !== null && (
         <div className="flex items-center gap-1" title={cpuLabel}>
           <Cpu className={cn('h-3 w-3 shrink-0', cpuTone)} aria-hidden />
@@ -100,7 +98,7 @@ export function AppFooter({
       key: 'powered',
       pri: 2,
       node: (
-        <span className="footer-pri-2 leading-none shrink-0">
+        <span data-footer-content className="footer-pri-2 leading-none shrink-0">
           {t('footer.poweredBy')}{' '}
           <a
             href="https://github.com/komari-monitor/komari"
@@ -119,7 +117,7 @@ export function AppFooter({
       key: 'version',
       pri: 2,
       node: (
-        <span className="footer-pri-2 font-metric tabular-nums text-muted-foreground leading-none shrink-0">
+        <span data-footer-content className="footer-pri-2 font-metric tabular-nums text-muted-foreground leading-none shrink-0">
           {version}
         </span>
       ),
@@ -130,7 +128,7 @@ export function AppFooter({
       key: 'theme',
       pri: 1,
       node: (
-        <span className="footer-pri-1 leading-none shrink-0">
+        <span data-footer-content className="footer-pri-1 leading-none shrink-0">
           {t('footer.theme')}{' '}
           <a
             href={THEME_REPO_URL}
@@ -149,7 +147,7 @@ export function AppFooter({
       key: 'custom',
       pri: null,
       node: (
-        <span className="footer-custom-text min-w-0 truncate text-muted-foreground leading-normal" title={footerText}>
+        <span data-footer-content className="footer-custom-text min-w-0 truncate text-muted-foreground leading-normal" title={footerText}>
           {footerText}
         </span>
       ),
@@ -159,10 +157,10 @@ export function AppFooter({
   const showMetaOnMobile = showFooterMetaOnMobile || Boolean(footerText);
 
   return (
-    <footer className="app-footer sticky bottom-0 z-40 border-t border-border/50 bg-background/85 backdrop-blur-xl pb-safe">
+    <footer className="app-footer sticky bottom-0 z-40 bg-background/85 backdrop-blur-xl pb-safe">
       <div className="footer-neon-line" />
-      <div className="site-footer-bar container mx-auto px-3 sm:px-4 py-1.5 sm:py-2">
-        <div data-footer-bar className="flex min-h-9 w-full items-center justify-between gap-x-3 gap-y-1 text-muted-foreground">
+      <div className="site-footer-bar container mx-auto px-3 sm:px-4">
+        <div data-footer-bar className="flex w-full items-center justify-between gap-x-3 gap-y-1 text-muted-foreground">
           <div className="footer-status flex min-w-0 items-center gap-x-4 gap-y-1">
             <WebSocketStatus />
             {fleetMetrics && (fleetMetrics.avgCpu !== null || fleetMetrics.up !== null || fleetMetrics.down !== null) && (

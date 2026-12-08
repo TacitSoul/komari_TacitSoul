@@ -1549,7 +1549,7 @@
 
   /* Site footer — single-row bar with container-query priority hiding.
      Lower pri-* numbers drop first as the bar narrows (Globe + sidebar,
-     tablet landscape, long i18n strings). WebSocket + mobile clock stay. */
+     tablet landscape, long i18n strings). Actual connection errors stay. */
   .site-footer-bar {
     container-type: inline-size;
     container-name: site-footer;

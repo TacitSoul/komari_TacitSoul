@@ -3,15 +3,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocketStatus } from './WebSocketStatus';
 
-const { sample, client, i18n } = vi.hoisted(() => ({
+const { sample, client } = vi.hoisted(() => ({
   sample: {
     telemetry: 'fresh' as 'fresh' | 'stale' | 'waiting',
-    sampledAt: undefined as number | undefined,
+    sampledAt: new Date(2026, 0, 1, 0, 23, 45).getTime(),
     sampledIds: ['lab'],
     nodes: [{ uuid: 'lab' }],
   },
   client: { state: 'connected' },
-  i18n: { language: 'en-US' },
 }));
 vi.mock('@/contexts/NodesContext', () => ({ useNodesContext: () => sample }));
 vi.mock('@/lib/rpc2', () => ({
@@ -19,61 +18,46 @@ vi.mock('@/lib/rpc2', () => ({
   RPC2ConnectionState: { CONNECTED: 'connected', CONNECTING: 'connecting', RECONNECTING: 'reconnecting' },
 }));
 vi.mock('../services/api', () => ({ wsService: {} }));
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ i18n, t: (key: string, opts?: { defaultValue: string; time: string }) =>
-    opts ? opts.defaultValue.replace('{{time}}', opts.time) : key }),
-}));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
-describe('footer telemetry presentation', () => {
+const render = () => renderToStaticMarkup(createElement(WebSocketStatus));
+
+describe('exception-only footer status', () => {
   beforeEach(() => {
     sample.telemetry = 'fresh';
-    sample.sampledAt = new Date(2026, 0, 1, 0, 23, 45).getTime();
     sample.sampledIds = ['lab'];
     client.state = 'connected';
-    i18n.language = 'en-US';
   });
 
-  it('keeps transport status but omits labels, times and fallback notices for stale telemetry', () => {
-    sample.telemetry = 'stale';
-    const html = renderToStaticMarkup(createElement(WebSocketStatus));
-    expect(html).toContain('data-sample-state="stale"');
-    expect(html).toContain('telemetry.connected');
-    expect(html).not.toMatch(/role="status"|<time|telemetry\.(liveBadge|awaiting)|stale notice|Sampled at/);
+  it.each(['connected', 'disconnected', 'connecting', 'reconnecting'])('shows nothing for working telemetry with transport %s', state => {
+    client.state = state;
+    expect(render()).toBe('');
   });
 
-  it('distinguishes real live data from first-sample waiting', () => {
-    const fresh = renderToStaticMarkup(createElement(WebSocketStatus));
-    expect(fresh).toMatch(/role="status">telemetry\.liveBadge<\/span><time/);
-    expect(fresh).toContain(`dateTime="${new Date(sample.sampledAt!).toISOString()}"`);
-    expect(fresh).toMatch(/>Sampled at 00:23<\/time>/);
-    sample.telemetry = 'waiting';
-    const waiting = renderToStaticMarkup(createElement(WebSocketStatus));
-    expect(waiting).toContain('telemetry.awaiting');
-    expect(waiting).not.toMatch(/<time|telemetry\.liveBadge/);
-  });
-
-  it('uses the active UI locale and minute precision, not the browser default', () => {
-    i18n.language = 'ar-EG';
-    expect(renderToStaticMarkup(createElement(WebSocketStatus))).toContain('Sampled at ٠٠:٢٣');
-  });
-
-  it.each([undefined, 0, NaN, Infinity, -1, 9e15])('does not render a timestamp for invalid sample time %s', invalid => {
-    sample.sampledAt = invalid;
-    expect(renderToStaticMarkup(createElement(WebSocketStatus))).not.toContain('<time');
-  });
-
-  it('keeps the HTTP fallback and partial badge, and only offers retry after a genuine disconnect', () => {
-    client.state = 'disconnected';
+  it.each(['connected', 'disconnected'])('keeps only the real partial-sample status with transport %s', state => {
+    client.state = state;
     sample.sampledIds = [];
-    const http = renderToStaticMarkup(createElement(WebSocketStatus));
-    expect(http).toContain('>HTTP</span>');
-    expect(http).toMatch(/role="status">telemetry\.partialBadge<\/span><time/);
-    expect(http).not.toContain('<button');
+    expect(render()).toMatch(/role="status">telemetry\.partialBadge<\/span>/);
+    expect(render()).not.toMatch(/<button|<time|telemetry\.(connected|liveBadge)|HTTP/);
+  });
+
+  it('does not show a stale-data banner when the transport is still connected', () => {
     sample.telemetry = 'stale';
-    expect(renderToStaticMarkup(createElement(WebSocketStatus))).toMatch(/<button[^>]*aria-label="telemetry\.disconnected · action\.retry"/);
+    expect(render()).toBe('');
+  });
+
+  it('keeps explicit first-sample waiting and reconnecting states distinct', () => {
+    sample.telemetry = 'waiting';
+    expect(render()).toContain('telemetry.awaiting');
     client.state = 'reconnecting';
-    const reconnecting = renderToStaticMarkup(createElement(WebSocketStatus));
-    expect(reconnecting).toContain('ws.connecting');
-    expect(reconnecting).not.toMatch(/<button|<time/);
+    expect(render()).toContain('ws.connecting');
+    expect(render()).not.toMatch(/<button|<time|telemetry\.awaiting/);
+  });
+
+  it('keeps retry for a genuine disconnect with no usable reading', () => {
+    sample.telemetry = 'stale';
+    client.state = 'disconnected';
+    expect(render()).toMatch(/<button[^>]*aria-label="telemetry\.disconnected · action\.retry"/);
+    expect(render()).not.toMatch(/<time|telemetry\.(awaiting|connected|partialBadge|liveBadge)/);
   });
 });

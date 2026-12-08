@@ -14,9 +14,10 @@ function render(overrides: Partial<ComponentProps<typeof AppFooter>> = {}) {
 
 beforeEach(() => { auth.isLoggedIn = false; });
 
-it('labels opt-in readings as whole-site and preserves zero and unknown directions', () => {
+it('keeps the whole-site reading name accessible without showing a scope caption', () => {
   const html = render({ fleetMetrics: { avgCpu: 0, up: 0, down: null } });
-  expect(html).toMatch(/role="group" aria-labelledby="([^"]+)"><span id="\1"[^>]*>fleet\.siteScope/);
+  expect(html).toContain('role="group" aria-label="fleet.siteScope"');
+  expect(html).not.toContain('>fleet.siteScope<');
   expect(html).toMatch(/fleet\.upload .*0 B\/s/);
   expect(html).toMatch(/fleet\.download .*—/);
   expect(html).toMatch(/hud\.avgCpu .*0%/);
