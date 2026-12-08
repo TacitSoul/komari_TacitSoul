@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ViewLoadingFallback } from '@/components/ViewLoadingFallback';
 import { useNodesContext } from '@/contexts/NodesContext';
+import { resolvePublicNodeRoute } from '@/lib/publicNodeRoute';
 import type { ReactNode } from 'react';
 
 export function RouteNotice({ reason = 'page', retry }: { reason?: 'page' | 'node' | 'lookup'; retry?: () => void }) {
@@ -19,9 +20,9 @@ export function RouteNotice({ reason = 'page', retry }: { reason?: 'page' | 'nod
 }
 
 export function RequireVisibleNode({ uuid, children }: { uuid?: string; children: ReactNode }) {
-  const { nodes, rosterSource, loading, refreshNodes } = useNodesContext();
-  if (uuid && nodes.some(node => node.uuid === uuid)) return children;
-  if (loading || rosterSource === null) return <ViewLoadingFallback />;
-  if (rosterSource !== 'live') return <RouteNotice reason="lookup" retry={() => void refreshNodes()} />;
-  return <RouteNotice reason="node" />;
+  const roster = useNodesContext();
+  const { state } = resolvePublicNodeRoute(uuid, roster);
+  if (state === 'visible') return children;
+  if (state === 'loading') return <ViewLoadingFallback />;
+  return <RouteNotice reason={state} retry={state === 'lookup' ? () => void roster.refreshNodes() : undefined} />;
 }

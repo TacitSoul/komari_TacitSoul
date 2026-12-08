@@ -189,9 +189,9 @@ export const TacitNodeCard = memo(function TacitNodeCard({
       <header className="mcard-head">
         <div className="mcard-identity">
           <FlagIcon region={node.region} size={22} className="mcard-flag" title={regionName} />
-          <h3 className="mcard-name" title={node.name}>
+          <h2 className="mcard-name" title={node.name}>
             <Link to={detailPath} onClick={event => event.stopPropagation()}>{node.name}</Link>
-          </h3>
+          </h2>
         </div>
         <div className="mcard-actions">
           {onOpenChart && (

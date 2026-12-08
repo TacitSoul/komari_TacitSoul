@@ -4,6 +4,7 @@ import { EffectsOverlay } from '@/components/EffectsOverlay';
 import { Starfield } from '@/components/Starfield';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { AppFooter } from '@/components/layout/AppFooter';
+import { PageTitle } from '@/components/layout/PageTitle';
 import { NodesContext } from '@/contexts/NodesContext';
 import {
   ViewModeContext,
@@ -109,6 +110,7 @@ function App() {
 
   return (
     <NodesContext.Provider value={nodesContextValue}>
+        <PageTitle siteName={siteName} />
         <ViewModeContext.Provider value={viewModeContextValue}>
           <div className="min-h-dvh flex flex-col text-foreground">
             <AppHeader

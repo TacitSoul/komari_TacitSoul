@@ -29,6 +29,7 @@ export function GroupTabs({
       onSelect={onSelectGroup}
       className="home-group-tabs"
       label={t('fleetFilter.groups')}
+      revealSelection
       canReorder={canReorder}
       onReorder={onReorder}
       renderItem={(group) => <span className="home-group-tab-label">{group}</span>}

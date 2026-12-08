@@ -28,6 +28,7 @@ interface SortableFilterRowProps {
   onReorder: (order: string[]) => void;
   renderItem: (item: string) => ReactNode;
   leadingContent?: ReactNode;
+  revealSelection?: boolean;
 }
 
 interface DragSession {
@@ -54,6 +55,16 @@ type DragPreview = Pick<
   "id" | "sourceKey" | "order" | "x" | "y" | "offsetX" | "offsetY" | "width" | "height"
 >;
 
+function revealButton(row: HTMLDivElement, button: HTMLButtonElement) {
+  if (row.scrollWidth <= row.clientWidth) return;
+  const bounds = button.getBoundingClientRect();
+  const left = row.getBoundingClientRect().left + row.clientLeft;
+  const right = left + row.clientWidth;
+  // Scroll only the strip; scrollIntoView can move the page behind the sticky header.
+  if (bounds.left < left) row.scrollLeft += bounds.left - left;
+  else if (bounds.right > right) row.scrollLeft += bounds.right - right;
+}
+
 function insideRow(row: HTMLElement, x: number, y: number) {
   const rect = row.getBoundingClientRect();
   return x >= rect.left - 24 && x <= rect.right + 24 &&
@@ -63,7 +74,7 @@ function insideRow(row: HTMLElement, x: number, y: number) {
 /** 鼠标长按排序；短按和触摸滚动继续使用原有筛选行为。 */
 export function SortableFilterRow({
   items, selected, className, itemClassName, label, canReorder,
-  onSelect, onReorder, renderItem, leadingContent,
+  onSelect, onReorder, renderItem, leadingContent, revealSelection = false,
 }: SortableFilterRowProps) {
   const rowRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<DragSession | null>(null);
@@ -75,6 +86,12 @@ export function SortableFilterRow({
   const hintId = useId();
   const previewOrder = drag?.sourceKey === sourceKey ? drag.order : items;
   const enabled = canReorder && items.length > 1;
+
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const active = row?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    if (revealSelection && row && active && !sessionRef.current) revealButton(row, active);
+  }, [revealSelection, selected, sourceKey]);
 
   useEffect(() => { onReorderRef.current = onReorder; }, [onReorder]);
 
@@ -262,6 +279,12 @@ export function SortableFilterRow({
         ref={rowRef} className={className} role="group" aria-label={label}
         aria-describedby={enabled ? hintId : undefined}
         data-reorderable={enabled ? "true" : undefined}
+        onFocusCapture={event => {
+          const button = event.target;
+          if (revealSelection && !sessionRef.current && button instanceof HTMLButtonElement && button.matches(':focus-visible')) {
+            revealButton(event.currentTarget, button);
+          }
+        }}
         onPointerDown={onPointerDown} onClickCapture={onClickCapture} onKeyDown={onKeyDown}
         onLostPointerCapture={() => finish(false)} onDragStart={(event) => event.preventDefault()}
       >

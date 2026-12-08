@@ -97,6 +97,11 @@
     "tablistLabel": "檢視模式",
     "matrix": "矩陣"
   },
+  "documentTitle": {
+    "nodeDetail": "節點詳情",
+    "nodePage": "{{name}} · {{type}}",
+    "withSite": "{{page}} · {{site}}"
+  },
   "routeNotice": {
     "pageTitle": "找不到頁面",
     "pageBody": "此網址與站內頁面不相符。",
@@ -656,8 +661,10 @@
     "loss": "丟包 {{value}}%"
   },
   "earth": {
-    "unavailable": "3D 地球無法顯示",
-    "unavailableHint": "瀏覽器未能啟用 WebGL，節點列表仍可使用。",
+    "unavailable": "3D 底圖無法顯示",
+    "unavailableHint": "可以繼續查看地圖標記，或切換到卡片檢視。",
+    "openCards": "切換到卡片",
+    "chooseRegion": "選擇地區",
     "onlineOf": "{{online}}/{{total}} 上線"
   }
 }

@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import createGlobe from 'cobe';
 import { geoOrthographic, geoPath } from 'd3-geo';
 import type { NodeWithStatus } from '@/services/api';
 import type { VisualTheme } from '@/hooks/useTheme';
+import { homeViewPanelId, useViewMode } from '@/contexts/ViewModeContext';
 import { formatCompactRate } from '@/components/cards/cardFormat';
 import { formatReading } from '@/lib/liveTelemetry';
 import { buildEarthRegions, buildHubArcs, hubRegionCode, type EarthRegion } from '@/components/earth/earthRegions';
@@ -13,7 +13,10 @@ import { earthSpinFps, type EarthMarkerStyle } from '@/components/earth/earthPer
 import { createFrameProbe } from './frameProbe';
 import { markerClassName, regionCardPosition, regionsKey, type RegionCardLayout } from './globeState';
 import { drawHubRoutes, prepareHubRoutes, type HubRoutePalette } from './hubRoutes';
+import { createGlobeBasemap } from './globeBasemap';
+import { GlobeRegionChooser } from './GlobeRegionChooser';
 import {
+  COBE_RADIUS,
   anglesFor,
   d3Rotation,
   nearestAngle,
@@ -149,6 +152,11 @@ function firstNode(region: EarthRegion) {
   return region.nodes.find((n) => n.status === 'online') ?? region.nodes[0];
 }
 
+interface RegionChoice {
+  anchor: string;
+  codes: string[];
+}
+
 export function DotGlobe({
   nodes,
   theme,
@@ -162,6 +170,7 @@ export function DotGlobe({
   markerStyle = 'rich',
 }: DotGlobeProps) {
   const { t } = useTranslation();
+  const { setViewMode } = useViewMode();
   const slotRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const cobeCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -170,6 +179,8 @@ export function DotGlobe({
   const tipRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [slowDevice, setSlowDevice] = useState(false);
+  const [flatMap, setFlatMap] = useState(false);
+  const [regionChoice, setRegionChoice] = useState<RegionChoice | null>(null);
 
   const regions = useMemo(() => buildEarthRegions(nodes), [nodes]);
   const key = regionsKey(regions);
@@ -201,7 +212,8 @@ export function DotGlobe({
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
-  const spinning = autoRotate && !slowDevice && !(respectReducedMotion && reduceMotion) && !selectedRegionCode;
+  const choiceAnchor = regionChoice?.anchor ?? null;
+  const spinning = autoRotate && !slowDevice && !(respectReducedMotion && reduceMotion) && !selectedRegionCode && !choiceAnchor;
   const animateArcs = arcs.length > 0 && !slowDevice && !(respectReducedMotion && reduceMotion) && markerStyle !== 'lite';
 
   /* state read by the long-lived render loop */
@@ -211,6 +223,7 @@ export function DotGlobe({
     targetPhi: null as number | null,
     targetTheta: null as number | null,
     size: 0,
+    choiceAnchor,
     palette: PALETTES[theme],
     regions: stableRegions,
     polygons,
@@ -223,6 +236,7 @@ export function DotGlobe({
     spinFps: earthSpinFps(markerStyle),
   });
   Object.assign(live.current, {
+    choiceAnchor,
     palette: PALETTES[theme],
     regions: stableRegions,
     polygons,
@@ -240,16 +254,31 @@ export function DotGlobe({
   onClearRef.current = onClearSelection;
   const loopRef = useRef<{ wake: (fullRateMs?: number) => void; redrawStatic: () => void } | null>(null);
 
-  const selectRegion = useCallback((code: string) => {
+  const selectRegion = useCallback((code: string, toggle = true) => {
     const region = regionsRef.current.find((r) => r.code === code);
     if (!region) return;
-    if (live.current.selected === code) {
+    if (toggle && live.current.selected === code) {
       onClearRef.current?.();
       return;
     }
     const node = firstNode(region);
     if (node) onSelectRef.current?.(node.uuid);
   }, []);
+
+  const focusMarker = (code: string) => {
+    const buttons = Array.from(markersRef.current?.querySelectorAll<HTMLButtonElement>('[data-globe-region]') ?? []);
+    const marker = buttons.find(button => button.dataset.globeRegion === code && !button.inert);
+    (marker ?? hostRef.current?.closest<HTMLElement>('.globe-stage'))?.focus({ preventScroll: true });
+  };
+
+  useEffect(() => {
+    if (!regionChoice) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !tipRef.current?.contains(event.target)) setRegionChoice(null);
+    };
+    document.addEventListener('pointerdown', closeOutside, true);
+    return () => document.removeEventListener('pointerdown', closeOutside, true);
+  }, [regionChoice]);
 
   /* ── square host sized from the stage ── */
   useLayoutEffect(() => {
@@ -292,7 +321,7 @@ export function DotGlobe({
     let dpr = dprFor(size);
     let samples = mapSamplesFor(size, live.current.markerStyle);
     const palette = live.current.palette.cobe;
-    const globe = createGlobe(canvas, {
+    const globe = createGlobeBasemap(canvas, {
       devicePixelRatio: dpr,
       width: size,
       height: size,
@@ -307,8 +336,14 @@ export function DotGlobe({
       glowColor: palette.glowColor,
       scale: palette.scale,
       markers: [],
-      context: { powerPreference: 'high-performance', antialias: false, desynchronized: true },
     });
+    let basemapUsable = globe !== null;
+    setFlatMap(!basemapUsable);
+    const onContextLost = () => {
+      basemapUsable = false;
+      setFlatMap(true);
+    };
+    canvas.addEventListener('webglcontextlost', onContextLost);
 
     /* overlay canvas (country outlines, arcs) */
     const sizeOverlay = () => {
@@ -354,9 +389,25 @@ export function DotGlobe({
           button.inert = true;
           button.setAttribute('aria-hidden', 'true');
           const code = region.code;
+          button.dataset.globeRegion = code;
           button.addEventListener('pointerdown', (event) => event.stopPropagation());
           button.addEventListener('click', (event) => {
             event.stopPropagation();
+            if (event.detail > 0) {
+              const codes = new Set([code]);
+              for (const hit of document.elementsFromPoint(event.clientX, event.clientY)) {
+                const other = hit.closest<HTMLButtonElement>('button[data-globe-region]');
+                if (other && !other.inert && markerLayer.contains(other) && other.dataset.globeRegion) codes.add(other.dataset.globeRegion);
+              }
+              if (codes.size > 1) {
+                // Pause only while choosing. Keep every geographic anchor in place.
+                live.current.targetPhi = null;
+                live.current.targetTheta = null;
+                setRegionChoice({ anchor: code, codes: [...codes].sort() });
+                return;
+              }
+            }
+            setRegionChoice(null);
             selectRegion(code);
           });
           markerLayer.appendChild(button);
@@ -404,7 +455,7 @@ export function DotGlobe({
     const followCard = (point: { x: number; y: number; z: number } | null) => {
       const tip = tipRef.current;
       const slot = slotRef.current;
-      const marker = markerEls.get(live.current.selected ?? '') ?? null;
+      const marker = markerEls.get(live.current.choiceAnchor ?? live.current.selected ?? '') ?? null;
       if (tip !== observedTip || marker !== observedMarker) {
         if (observedTip) cardResize.unobserve(observedTip);
         if (observedMarker) cardResize.unobserve(observedMarker);
@@ -452,11 +503,11 @@ export function DotGlobe({
     const drawFrame = (now: number) => {
       const s = live.current;
       const view: CobeView = { phi: s.phi, theta: s.theta, size, scale: s.palette.cobe.scale };
-      if (s.palette !== appliedPalette) {
+      if (basemapUsable && s.palette !== appliedPalette) {
         appliedPalette = s.palette;
-        globe.update({ ...s.palette.cobe, phi: s.phi, theta: s.theta });
-      } else {
-        globe.update({ phi: s.phi, theta: s.theta });
+        globe?.update({ ...s.palette.cobe, phi: s.phi, theta: s.theta });
+      } else if (basemapUsable) {
+        globe?.update({ phi: s.phi, theta: s.theta });
       }
 
       // country outlines and fills
@@ -486,12 +537,12 @@ export function DotGlobe({
       const markerKey = `${s.selected}|${s.hubCode}`;
       const classesChanged = markerKey !== lastMarkerKey;
       lastMarkerKey = markerKey;
-      let selectedPoint = null;
+      let cardPoint = null;
       for (const region of s.regions) {
         const el = markerEls.get(region.code);
         if (!el) continue;
         const p = projectLatLng(region.lat, region.lng, view);
-        if (region.code === s.selected) selectedPoint = p;
+        if (region.code === (s.choiceAnchor ?? s.selected)) cardPoint = p;
         const front = p.z > 0.08;
         el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) scale(var(--dm-scale, 1)) translate(-50%, -50%)`;
         if (front === el.inert) {
@@ -508,7 +559,7 @@ export function DotGlobe({
           el.setAttribute('aria-pressed', String(region.code === s.selected));
         }
       }
-      followCard(selectedPoint);
+      followCard(cardPoint);
     };
 
     /* ── loop ── */
@@ -597,7 +648,7 @@ export function DotGlobe({
           if (nextSamples !== samples) patch.mapSamples = nextSamples;
           dpr = nextDpr;
           samples = nextSamples;
-          globe.update(patch);
+          if (basemapUsable) globe?.update(patch);
           sizeOverlay();
         }
         if (!stopped && onScreen) drawFrame(performance.now());
@@ -683,8 +734,9 @@ export function DotGlobe({
       host.removeEventListener('pointercancel', onPointerUp);
       markerLayer.removeEventListener('focusin', onMarkerFocusChange);
       markerLayer.removeEventListener('focusout', onMarkerFocusChange);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
       markerLayer.replaceChildren();
-      globe.destroy();
+      globe?.destroy();
     };
   }, [selectRegion]);
 
@@ -696,7 +748,7 @@ export function DotGlobe({
   /* ── data / selection / spin changes: one redraw, then the loop decides its rate ── */
   useEffect(() => {
     loopRef.current?.redrawStatic();
-  }, [stableRegions, polygons, arcs, hubCode, selectedRegionCode, markerStyle, spinning, animateArcs]);
+  }, [stableRegions, polygons, arcs, hubCode, selectedRegionCode, choiceAnchor, markerStyle, spinning, animateArcs]);
 
   /* ── turn to the selected region ── */
   useEffect(() => {
@@ -721,6 +773,12 @@ export function DotGlobe({
   }, [selectedNodeId]);
 
   const tipRegion = selectedRegionCode ? regions.find((r) => r.code === selectedRegionCode) : undefined;
+  const choices = regionChoice?.codes.filter(code => stableRegions.some(region => region.code === code)) ?? [];
+  const showCards = () => {
+    const tabs = Array.from(document.querySelectorAll<HTMLElement>(`header [role="tab"][aria-controls="${homeViewPanelId('grid')}"]`));
+    tabs.find(tab => tab.getClientRects().length > 0)?.focus({ preventScroll: true });
+    setViewMode('grid');
+  };
 
   return (
     <div ref={slotRef} className={`dot-globe-slot ${className ?? ''}`}>
@@ -730,12 +788,32 @@ export function DotGlobe({
         <div className="globe-radar-ring globe-radar-ring-40" />
         <div className="globe-radar-ring globe-radar-ring-20" />
       </div>
-      <div ref={hostRef} className={`dot-globe-host${ready ? ' is-ready' : ''}`}>
-        <canvas ref={cobeCanvasRef} className="dot-globe-cobe" />
+      {/* cobe reparents its canvas. A CSS fallback must not insert a sibling before it. */}
+      <div
+        ref={hostRef}
+        className={`dot-globe-host${ready ? ' is-ready' : ''}${flatMap ? ' is-flat-map' : ''}`}
+        style={flatMap ? { '--globe-disc-size': `${COBE_RADIUS * PALETTES[theme].cobe.scale * 100}%` } as CSSProperties : undefined}
+      >
+        <canvas ref={cobeCanvasRef} className="dot-globe-cobe" aria-hidden />
         <canvas ref={overlayRef} className="dot-globe-overlay" aria-hidden />
         <div ref={markersRef} className="dot-globe-markers" />
       </div>
-      {tipRegion && (
+      {flatMap && !tipRegion && choices.length === 0 && (
+        <div className="globe-flat-notice">
+          <span role="status" title={t('earth.unavailableHint')}>{t('earth.unavailable')}</span>
+          <button type="button" onClick={showCards}>{t('earth.openCards')}</button>
+        </div>
+      )}
+      {regionChoice && choices.length > 0 ? (
+        <GlobeRegionChooser
+          key={regionChoice.codes.join(',')}
+          codes={choices}
+          panelRef={tipRef}
+          onClose={() => { focusMarker(regionChoice.anchor); setRegionChoice(null); }}
+          onLeave={() => setRegionChoice(null)}
+          onPick={code => { focusMarker(code); setRegionChoice(null); selectRegion(code, false); }}
+        />
+      ) : tipRegion && (
         <div
           ref={tipRef}
           className="earth-tooltip is-open is-docked"

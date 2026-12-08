@@ -37,6 +37,48 @@
   height: 100%;
 }
 
+.dot-globe-host.is-flat-map .dot-globe-cobe { opacity: 0; }
+
+.dot-globe-host.is-flat-map::before {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  inline-size: var(--globe-disc-size, 80%);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 1px solid color-mix(in oklch, var(--earth-accent) 32%, var(--border));
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--card) 92%, var(--earth-accent));
+  pointer-events: none;
+}
+
+.globe-flat-notice {
+  position: absolute;
+  z-index: 20;
+  inset-inline-start: 12px;
+  inset-block-end: 8px;
+  display: flex;
+  max-inline-size: calc(100% - 24px);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  padding-inline: 10px 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 0.875rem;
+}
+
+.globe-flat-notice button {
+  min-block-size: 44px;
+  padding-inline: 8px;
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .dot-globe-overlay,
 .dot-globe-markers {
   position: absolute;
@@ -104,6 +146,8 @@
   z-index: 10;
   filter: drop-shadow(0 0 10px var(--dm-glow));
 }
+
+.dot-marker:focus-visible { z-index: 11; }
 
 .dot-marker.is-hidden {
   opacity: 0;
@@ -277,6 +321,63 @@ html[data-appearance="light"] .dot-marker.status-unknown .dot-marker-count {
 .earth-tooltip.is-open {
   display: block;
 }
+
+.earth-tooltip.globe-region-chooser {
+  width: min(250px, calc(100% - 24px));
+  min-width: 0;
+  padding: 6px 10px 10px;
+  background: var(--card);
+  color: var(--foreground);
+}
+
+.globe-region-chooser-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding-inline-start: 5px;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.globe-region-close {
+  display: grid;
+  flex: 0 0 44px;
+  min-block-size: 44px;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+}
+
+.globe-region-choices {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.globe-region-choice {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: 44px;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.875rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.globe-region-choice img { inline-size: 20px; block-size: 20px; flex: 0 0 20px; }
+.globe-region-code { margin-inline-start: auto; font-size: 0.8125rem; color: var(--muted-foreground); }
+.globe-region-close:hover,
+.globe-region-choice:hover { background: var(--muted); }
+.globe-region-close:focus-visible,
+.globe-region-choice:focus-visible,
+.globe-flat-notice button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 
 .earth-tooltip-head {
   display: flex;

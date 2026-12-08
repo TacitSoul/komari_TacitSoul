@@ -97,6 +97,11 @@
     "tablistLabel": "View mode",
     "matrix": "MATRIX"
   },
+  "documentTitle": {
+    "nodeDetail": "Node details",
+    "nodePage": "{{name}} · {{type}}",
+    "withSite": "{{page}} · {{site}}"
+  },
   "routeNotice": {
     "pageTitle": "Page not found",
     "pageBody": "This address does not match a page on this site.",
@@ -663,8 +668,10 @@
     "loss": "loss {{value}}%"
   },
   "earth": {
-    "unavailable": "3D globe unavailable",
-    "unavailableHint": "This browser could not start WebGL. The node list still works.",
+    "unavailable": "3D map unavailable",
+    "unavailableHint": "Map markers still work, or switch to the card view.",
+    "openCards": "Switch to cards",
+    "chooseRegion": "Choose a region",
     "onlineOf": "{{online}}/{{total}} online"
   }
 }

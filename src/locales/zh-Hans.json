@@ -97,6 +97,11 @@
     "tablistLabel": "视图模式",
     "matrix": "矩阵"
   },
+  "documentTitle": {
+    "nodeDetail": "节点详情",
+    "nodePage": "{{name}} · {{type}}",
+    "withSite": "{{page}} · {{site}}"
+  },
   "routeNotice": {
     "pageTitle": "找不到页面",
     "pageBody": "此地址与站点内的页面不匹配。",
@@ -656,8 +661,10 @@
     "loss": "丢包 {{value}}%"
   },
   "earth": {
-    "unavailable": "3D 地球无法显示",
-    "unavailableHint": "浏览器未能启用 WebGL，节点列表仍可使用。",
+    "unavailable": "3D 底图不可用",
+    "unavailableHint": "可继续查看地图标记，或切换到卡片视图。",
+    "openCards": "切换到卡片",
+    "chooseRegion": "选择地区",
     "onlineOf": "{{online}}/{{total}} 在线"
   }
 }
