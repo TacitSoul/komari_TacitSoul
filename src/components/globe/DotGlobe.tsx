@@ -67,7 +67,8 @@ interface Palette {
   };
   fill: string;
   fillSelected: string;
-  stroke: string;
+  countryStroke: string;
+  countryStrokeSelected: string;
   arc: string;
   arcBase: string;
   online: string;
@@ -75,7 +76,7 @@ interface Palette {
   offline: string;
 }
 
-/* cobe colours of the dot globe; overlay colours from the 3D earth palette. */
+/* Keep geography neutral so the solid hub routes read without the moving dash. */
 const PALETTES: Record<VisualTheme, Palette> = {
   deepspace: {
     cobe: {
@@ -87,11 +88,12 @@ const PALETTES: Record<VisualTheme, Palette> = {
       diffuse: 1.4,
       scale: 0.98,
     },
-    fill: 'rgba(0, 216, 255, 0.16)',
-    fillSelected: 'rgba(0, 216, 255, 0.3)',
-    stroke: 'rgba(0, 255, 255, 0.85)',
+    fill: 'rgba(146, 170, 192, 0.1)',
+    fillSelected: 'rgba(146, 170, 192, 0.2)',
+    countryStroke: 'rgba(153, 172, 194, 0.68)',
+    countryStrokeSelected: 'rgba(163, 183, 206, 0.82)',
     arc: '#00e5ff',
-    arcBase: 'rgba(0, 216, 255, 0.4)',
+    arcBase: '#52d2ee',
     online: '#21d7a7',
     mixed: '#f5aa26',
     offline: '#ff4f78',
@@ -106,11 +108,12 @@ const PALETTES: Record<VisualTheme, Palette> = {
       diffuse: 1.2,
       scale: 1.0,
     },
-    fill: 'rgba(29, 111, 209, 0.14)',
-    fillSelected: 'rgba(29, 111, 209, 0.3)',
-    stroke: 'rgba(29, 111, 209, 0.85)',
+    fill: 'rgba(95, 116, 137, 0.1)',
+    fillSelected: 'rgba(95, 116, 137, 0.2)',
+    countryStroke: 'rgba(69, 91, 112, 0.58)',
+    countryStrokeSelected: 'rgba(69, 91, 112, 0.8)',
     arc: '#1d6fd1',
-    arcBase: 'rgba(29, 111, 209, 0.38)',
+    arcBase: '#155daf',
     online: '#14936f',
     mixed: '#d98514',
     offline: '#d93a55',
@@ -458,12 +461,12 @@ export function DotGlobe({
         path(polygon.geometry as Parameters<typeof path>[0]);
         ctx.fillStyle = selected ? s.palette.fillSelected : s.palette.fill;
         ctx.fill();
-        ctx.lineWidth = selected ? 2 : 1.1;
-        ctx.strokeStyle = s.palette.stroke;
+        ctx.lineWidth = selected ? 1.35 : 1;
+        ctx.strokeStyle = selected ? s.palette.countryStrokeSelected : s.palette.countryStroke;
         ctx.stroke();
       }
 
-      // arcs: faint full line + travelling dash, hidden behind the sphere
+      // Arcs stay legible in lite/reduced-motion mode without the travelling dash.
       if (s.arcs.length > 0) {
         const hubRegion = s.regions.find((region) => region.code === s.hubCode);
         for (let index = 0; index < s.arcs.length; index += 1) {
@@ -471,8 +474,8 @@ export function DotGlobe({
           if (!hubRegion) break;
           const { points } = arcPoints({ lat: arc.startLat, lng: arc.startLng }, { lat: arc.endLat, lng: arc.endLng });
           const projected = points.map((p: Vec3) => projectVector(p, view));
-          // faint base, segment by segment so hidden parts are skipped
-          ctx.lineWidth = 1.4;
+          // Break the line where it disappears behind the globe.
+          ctx.lineWidth = 1.9;
           ctx.strokeStyle = s.palette.arcBase;
           ctx.beginPath();
           let pen = false;
