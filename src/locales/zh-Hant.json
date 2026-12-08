@@ -257,6 +257,7 @@
   },
   "fleet": {
     "roster": "節點清單",
+    "locator": "節點",
     "title": "節點群",
     "status": "節點狀態",
     "siteScope": "全站",

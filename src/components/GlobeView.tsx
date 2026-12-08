@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { readGlobeRoster } from '@/lib/globeRosterReturn';
 import { DotGlobe } from '@/components/globe/DotGlobe';
+import { DesktopGlobeRoster } from '@/components/globe/DesktopGlobeRoster';
 import { Sidebar } from '@/components/Sidebar';
 import { MobileFleetSheet } from '@/components/MobileFleetSheet';
 import { HudSpinner } from './HudSpinner';
@@ -31,6 +32,7 @@ export function GlobeView({ nodes, loading = false, onViewCharts, hubNodeUuid = 
   const isMobile = useIsMobile(1024); // < lg → mobile/tablet portrait
   const { key: homeKey } = useLocation();
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [locateTick, setLocateTick] = useState(0);
   /** Globe taps show a region card without selecting a row in the mobile roster. */
   const [selectedFromGlobe, setSelectedFromGlobe] = useState(false);
   const mobileSelectedNodeId = selectedFromGlobe ? null : selectedNodeId;
@@ -43,12 +45,17 @@ export function GlobeView({ nodes, loading = false, onViewCharts, hubNodeUuid = 
     setSelectedFromGlobe(false);
     setSelectedNodeId(uuid);
   }, []);
+  const locateFromDesktop = useCallback((uuid: string) => {
+    selectFromGlobe(uuid);
+    // Choosing an already-selected node should still recenter after a drag.
+    setLocateTick(tick => tick + 1);
+  }, [selectFromGlobe]);
 
   // The page no longer has a visitor rotation switch. Follow the admin's live
   // mode instead of an obsolete localStorage override that cannot be reset here.
   const autoRotate = configLoaded && themeConfig.globe_mode !== 'static';
   return (
-    <div className="globe-monitor-layout relative z-10 flex min-w-0 flex-col gap-4 w-full lg:flex-row lg:gap-5 lg:h-[calc(100vh-theme(spacing.12)-theme(spacing.9)-3rem)]">
+    <div className="globe-monitor-layout relative z-10 flex min-w-0 flex-col w-full">
       <div className="globe-monitor-column flex-1 min-w-0 flex flex-col min-h-0 relative hud-corners z-30">
         <span className="corner-bottom" />
 
@@ -63,6 +70,7 @@ export function GlobeView({ nodes, loading = false, onViewCharts, hubNodeUuid = 
             <StageChrome theme={resolvedTheme} />
           </div>
           <GlobeStageNotices nodes={nodes} loading={loading || !configLoaded} />
+          {!isMobile && <DesktopGlobeRoster key={homeKey} nodes={nodes} loading={loading} selectedNodeId={selectedNodeId} onLocate={locateFromDesktop} />}
 
           {/* Dot globe (cobe globe) with flags, country outlines and arcs — mounted once
               the theme settings are in, so marker style and rotation are right from the first frame. */}
@@ -71,6 +79,8 @@ export function GlobeView({ nodes, loading = false, onViewCharts, hubNodeUuid = 
               nodes={nodes}
               theme={resolvedTheme}
               selectedNodeId={selectedNodeId}
+              locateTick={locateTick}
+              showDetailLink={!isMobile}
               onSelectNode={selectFromGlobe}
               onClearSelection={clearSelection}
               hubNodeUuid={hubNodeUuid}
@@ -95,19 +105,7 @@ export function GlobeView({ nodes, loading = false, onViewCharts, hubNodeUuid = 
         </div>
       </div>
 
-      {/* Sidebar — desktop right column */}
-      <Sidebar
-        nodes={nodes}
-        loading={loading}
-        selectedNodeId={selectedNodeId}
-        onSelectNode={selectFromList}
-        onViewCharts={onViewCharts}
-        className="hidden lg:flex w-full lg:w-[22rem] h-full shrink-0"
-      />
-
-      {/* Mobile fleet — bottom sheet overlay (handled inside MobileFleetSheet
-          which is `lg:hidden` itself). The Sidebar below is reused verbatim
-          inside the sheet, so the list/detail logic stays in one place. */}
+      {/* Keep the mobile bottom sheet and its list/detail flow intact. */}
       {isMobile && (
         <MobileFleetSheet nodes={nodes} selectedNodeId={mobileSelectedNodeId} onClearSelection={clearSelection}
           initiallyOpen={!!readGlobeRoster(homeKey, true)} openNotice={<GlobeCriticalNotices nodes={nodes} />}>

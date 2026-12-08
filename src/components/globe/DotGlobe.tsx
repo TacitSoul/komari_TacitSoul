@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import createGlobe from 'cobe';
 import { geoOrthographic, geoPath } from 'd3-geo';
 import type { NodeWithStatus } from '@/services/api';
@@ -43,6 +44,8 @@ export interface DotGlobeProps {
   theme: VisualTheme;
   className?: string;
   selectedNodeId?: string | null;
+  locateTick?: number;
+  showDetailLink?: boolean;
   onSelectNode?: (uuid: string) => void;
   onClearSelection?: () => void;
   hubNodeUuid?: string | null;
@@ -152,6 +155,8 @@ export function DotGlobe({
   theme,
   className,
   selectedNodeId = null,
+  locateTick = 0,
+  showDetailLink = false,
   onSelectNode,
   onClearSelection,
   hubNodeUuid = null,
@@ -703,7 +708,7 @@ export function DotGlobe({
     live.current.targetPhi = nearestAngle(live.current.phi, target.phi);
     live.current.targetTheta = Math.max(-1.2, Math.min(1.2, target.theta * 0.85));
     loopRef.current?.wake(1500);
-  }, [selectedRegionCode]);
+  }, [selectedRegionCode, locateTick]);
 
   useEffect(() => {
     if (!selectedNodeId) return;
@@ -770,6 +775,11 @@ export function DotGlobe({
               <span>↑ {formatReading(tipRegion.up, formatCompactRate)}</span>
               <span>↓ {formatReading(tipRegion.down, formatCompactRate)}</span>
             </div>
+          )}
+          {showDetailLink && selectedNodeId && (
+            <Link className="earth-tooltip-detail" to={`/node/${encodeURIComponent(selectedNodeId)}`}>
+              {t('action.detail')}
+            </Link>
           )}
         </div>
       )}

@@ -1,0 +1,158 @@
+@media (width >= 1024px) {
+  .globe-monitor-layout {
+    height: max(256px, calc(100dvh - 8.25rem));
+  }
+  .globe-stage:has(.globe-roster-trigger) {
+    --globe-roster-button-height: max(44px, 2.5rem);
+  }
+  .globe-stage:has(.globe-roster-trigger) .globe-stage-threats {
+    margin-block-start: calc(var(--globe-roster-button-height) + 6px);
+  }
+}
+
+.globe-roster-trigger,
+.globe-roster-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  border: 1px solid var(--border);
+  border-radius: var(--monitor-control-radius, 8px);
+  color: var(--foreground);
+  background: var(--card);
+  cursor: pointer;
+}
+
+.globe-roster-trigger {
+  position: absolute;
+  z-index: 48;
+  inset-block-start: var(--globe-stage-inset);
+  inset-inline-end: var(--globe-stage-inset);
+  block-size: var(--globe-roster-button-height);
+  gap: 7px;
+  padding-inline: 12px;
+  font-size: var(--monitor-type-label, 0.875rem);
+  font-weight: 600;
+}
+
+.globe-roster-drawer {
+  position: absolute;
+  z-index: 49;
+  inset-block: var(--globe-stage-inset);
+  inset-inline-end: var(--globe-stage-inset);
+  display: flex;
+  flex-direction: column;
+  inline-size: min(22rem, calc(100% - 2 * var(--globe-stage-inset)));
+  min-block-size: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--monitor-panel-radius, 10px);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 18%);
+}
+
+.globe-roster-drawer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 10px 6px 14px;
+}
+
+.globe-roster-drawer-head h2 {
+  margin: 0;
+  font-size: var(--monitor-type-title, 1rem);
+  font-weight: 650;
+}
+
+.globe-roster-close { border-color: transparent; }
+
+.globe-roster-search {
+  display: flex;
+  min-block-size: 44px;
+  align-items: center;
+  gap: 8px;
+  margin: 0 12px 8px;
+  padding-inline: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--monitor-control-radius, 8px);
+  color: var(--muted-foreground);
+}
+
+.globe-roster-search > input {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 42px;
+  color: var(--foreground);
+  background: transparent;
+  outline: none;
+}
+
+.globe-roster-list {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 8px 8px;
+  border-block-start: 1px solid var(--border);
+}
+
+.globe-roster-list > p {
+  margin: 12px;
+  color: var(--muted-foreground);
+  font-size: var(--monitor-type-meta, 0.8125rem);
+}
+
+.globe-roster-item {
+  display: flex;
+  inline-size: 100%;
+  min-block-size: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: var(--monitor-control-radius, 8px);
+  text-align: start;
+  cursor: pointer;
+}
+
+.globe-roster-item-name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.globe-roster-item[aria-current] { background: var(--muted); }
+.globe-roster-item:hover,
+.globe-roster-trigger:hover,
+.globe-roster-close:hover { background: var(--muted); }
+
+.globe-roster-trigger:focus-visible,
+.globe-roster-close:focus-visible,
+.globe-roster-item:focus-visible,
+.globe-roster-search:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.earth-tooltip-detail {
+  display: inline-flex;
+  min-block-size: 24px;
+  align-items: center;
+  gap: 4px;
+  color: var(--earth-accent);
+  font-size: var(--monitor-type-meta, 0.8125rem);
+  font-weight: 600;
+}
+
+.earth-tooltip-detail:hover { text-decoration: underline; }
+.earth-tooltip-detail:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .earth-tooltip-detail { min-block-size: 44px; }
+}
+
+@media (width < 1024px) {
+  .globe-roster-trigger, .globe-roster-drawer, .earth-tooltip-detail { display: none; }
+}
