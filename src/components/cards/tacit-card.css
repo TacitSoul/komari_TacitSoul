@@ -71,11 +71,6 @@
   padding: var(--tc-pad) var(--tc-pad) 8px;
 }
 
-.mcard-head > .probe-anomaly {
-  grid-column: 1 / -1;
-  justify-self: start;
-}
-
 .mcard-identity {
   display: flex;
   min-width: 0;

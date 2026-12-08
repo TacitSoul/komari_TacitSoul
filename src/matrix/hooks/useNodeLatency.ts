@@ -68,8 +68,6 @@ export interface NodeLatencySummary {
   enabled: boolean;
   /** A probe is assigned to this node. */
   configured: boolean;
-  /** The backend has confirmed the assignment and the overview loaded successfully. */
-  confirmed: boolean;
   loading: boolean;
   error: boolean;
   /** Task name in three-line mode. */
@@ -154,7 +152,6 @@ export function useNodeLatency(uuid: string, bucketCount = 24): NodeLatencySumma
       return {
         enabled: settings.showLatency,
         configured: false,
-        confirmed: false,
         loading: false,
         error: false,
         taskName: null,
@@ -169,7 +166,6 @@ export function useNodeLatency(uuid: string, bucketCount = 24): NodeLatencySumma
     return {
       enabled: true,
       configured: true,
-      confirmed: item?.isAssigned === true && loadState === "ready",
       loading: loadState === "pending",
       error: loadState === "error",
       taskName: line?.taskName ?? null,

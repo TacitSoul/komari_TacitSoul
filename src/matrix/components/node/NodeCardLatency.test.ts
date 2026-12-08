@@ -9,9 +9,8 @@ import { NodeCard } from "./NodeCard";
 const state = vi.hoisted(() => ({
   showLatency: true,
   multi: false,
-  online: true,
   probes: [] as Partial<HomepagePingDisplayLine>[],
-  single: null as { item: Partial<PingOverviewItem>; buckets: PingOverviewBucket[]; bound: boolean } | null,
+  single: null as { item: Partial<PingOverviewItem>; buckets: PingOverviewBucket[] } | null,
 }));
 vi.mock("@/lib/rpc2", () => ({ rpc2Client: {} }));
 // Rendering the histories uses canvas colors read from document; this test targets the surrounding markup.
@@ -51,11 +50,11 @@ vi.mock("@/matrix/hooks/useNodeCardModel", () => ({
     loadFraction: 0,
     upRate: { value: "0", unit: "B/s" },
     downRate: { value: "0", unit: "B/s" },
-    hasRealHomepagePingBinding: state.single?.bound ?? false,
+    hasRealHomepagePingBinding: state.single !== null,
     shouldRenderPingBars: false,
     pingLoading: false,
     pingError: false,
-    isOnline: state.online,
+    isOnline: true,
     isOffline: false,
     osName: "Linux",
   }),
@@ -64,7 +63,6 @@ vi.mock("@/matrix/hooks/useNodeCardModel", () => ({
 afterEach(() => {
   state.showLatency = true;
   state.multi = false;
-  state.online = true;
   state.probes = [];
   state.single = null;
 });
@@ -107,32 +105,24 @@ describe("matrix card latency visibility", () => {
     expect(html).toMatch(/<span class="server-card-os"><img[^>]+alt="Linux"/);
   });
 
-  it("links just the worst confirmed failure to its original loss cell", () => {
+  it("shows nonzero, zero and missing results in their own rows without a failure badge", () => {
     const buckets = [{ index: 0, value: null, loss: 100, total: 1, lost: 1, startAt: 0, endAt: 1 }];
     state.multi = true;
-    state.probes = [{ loss: 2, buckets }, { loss: 20, buckets }, { loss: 100, buckets, loadState: "error" }];
+    state.probes = [{ loss: 0 }, { loss: 20, buckets }, { lastValue: null, loss: null }];
     const html = renderCard();
-    const trigger = html.match(/<button[^>]+class="probe-anomaly is-critical"[^>]+aria-controls="([^"]+)"[^>]*>/);
-    expect(trigger).not.toBeNull();
-    expect(html.match(/class="probe-anomaly is-/g)).toHaveLength(1);
-    expect(html).toContain('> · Probe 2</span>');
-    expect(html).toContain(`data-probe-metric="loss" id="${trigger?.[1]}" tabindex="-1" data-probe-anomaly-target="" role="group" aria-label="Probe 2 · Probe failure rate 20.0%"`);
-
-    state.online = false;
-    expect(renderCard()).not.toContain('class="probe-anomaly');
-    state.online = true;
-    state.showLatency = false;
-    expect(renderCard()).not.toContain('class="probe-anomaly');
+    expect(html).toContain('title="Probe 1 · Probe failure rate 0.0%"');
+    expect(html).toContain('title="Probe 2 · Probe failure rate 20.0%"');
+    expect(html).toContain('title="Probe 3 · Probe failure rate No samples"');
+    expect(html).not.toContain('probe-anomaly');
   });
 
-  it("ignores a previous single-line result after its configured binding is removed", () => {
+  it("keeps a measured single-probe failure rate without adding a card alert", () => {
     state.single = {
       item: { lastValue: null, loss: 5, isAssigned: true, loadState: "ready" },
       buckets: [{ index: 0, value: null, loss: 100, total: 1, lost: 1, startAt: 0, endAt: 1 }],
-      bound: true,
     };
-    expect(renderCard()).toContain('class="probe-anomaly is-degraded"');
-    state.single.bound = false;
-    expect(renderCard()).not.toContain('class="probe-anomaly');
+    const html = renderCard();
+    expect(html).toContain('5.0<span class="server-health-unit">%</span>');
+    expect(html).not.toContain('probe-anomaly');
   });
 });

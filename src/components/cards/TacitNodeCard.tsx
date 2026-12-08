@@ -1,12 +1,10 @@
-import { memo, useCallback, useId, useMemo, type CSSProperties, type MouseEvent } from 'react';
+import { memo, useCallback, useMemo, type CSSProperties, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChartLine, Folder, MessageSquareText } from 'lucide-react';
 import dayjs from 'dayjs';
 import type { NodeWithStatus } from '@/services/api';
 import { FlagIcon } from '@/components/FlagIcon';
-import { ProbeAnomaly } from '@/components/fleet/ProbeAnomaly';
-import { confirmedProbeFailure } from '@/components/fleet/probeIssue';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn, formatUptime, getRegionDisplayName } from '@/lib/utils';
 import { formatBytes } from '@/matrix/utils/format';
@@ -120,8 +118,6 @@ export const TacitNodeCard = memo(function TacitNodeCard({
   const navigate = useNavigate();
   const now = useMinuteClock();
   const latency = useNodeLatency(node.uuid);
-  const failureId = useId();
-  const probeFailure = confirmedProbeFailure(node.status === 'online' && latency.confirmed, latency.loss, latency.buckets);
 
   const offline = node.status === 'offline';
   const stats = node.status === 'online' ? node.stats : undefined;
@@ -222,7 +218,6 @@ export const TacitNodeCard = memo(function TacitNodeCard({
             </TooltipContent>
           </Tooltip>
         </div>
-        {probeFailure !== null && <ProbeAnomaly rate={probeFailure} targetId={failureId} taskName={latency.taskName} />}
       </header>
 
       <div className="mcard-content">
@@ -318,7 +313,6 @@ export const TacitNodeCard = memo(function TacitNodeCard({
             latency={latency}
             up={readWireRate(stats, 'up')}
             down={readWireRate(stats, 'down')}
-            failureId={probeFailure !== null ? failureId : undefined}
           />
 
           {chips.length > 0 && (

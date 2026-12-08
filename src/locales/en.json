@@ -609,8 +609,6 @@
   },
   "mcard": {
     "probeProtocolGuide": "ICMP reports packet loss. TCP and HTTP report failed checks, not packet loss. Percentages use only recorded probe attempts.",
-    "probeAnomaly": "Probe failures: {{value}}",
-    "jumpToProbeResult": "Jump to probe result",
     "latencyHourAverage": "1 h avg.",
     "memory": "Memory",
     "disk": "Disk",

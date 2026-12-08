@@ -602,8 +602,6 @@
   },
   "mcard": {
     "probeProtocolGuide": "ICMP 统计丢包；TCP/HTTP 统计探测失败。百分比仅按已记录的探测次数计算。",
-    "probeAnomaly": "探测失败：{{value}}",
-    "jumpToProbeResult": "跳到探测结果",
     "latencyHourAverage": "1 小时均值",
     "memory": "内存",
     "disk": "硬盘",

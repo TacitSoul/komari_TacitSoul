@@ -77,12 +77,10 @@ export const PingSummary = memo(function PingSummary({
   latency,
   up,
   down,
-  failureId,
 }: {
   latency: NodeLatencySummary;
   up: number | null;
   down: number | null;
-  failureId?: string;
 }) {
   const { t } = useTranslation();
 
@@ -125,11 +123,6 @@ export const PingSummary = memo(function PingSummary({
           </section>
           <section
             className={`mcard-ping-panel${hasLoss ? '' : ' is-empty'}`}
-            id={failureId}
-            tabIndex={failureId ? -1 : undefined}
-            data-probe-anomaly-target={failureId ? '' : undefined}
-            role={failureId ? 'group' : undefined}
-            aria-label={failureId ? lossTitle : undefined}
             style={hasLoss ? ({ '--tc-curve': lossHeatColor(latency.loss) } as CSSProperties) : undefined}
             title={lossTitle}
           >

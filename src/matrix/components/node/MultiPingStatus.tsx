@@ -28,14 +28,12 @@ const MultiPingMetricCell = memo(function MultiPingMetricCell({
   density,
   label,
   redrawKey,
-  targetId,
 }: {
   line: HomepagePingDisplayLine;
   metric: MultiPingMetric;
   density: MultiPingStatusDensity;
   label: string;
   redrawKey: string;
-  targetId?: string;
 }) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const isLoading = line.loadState === "pending";
@@ -69,11 +67,6 @@ const MultiPingMetricCell = memo(function MultiPingMetricCell({
     <div
       className="multi-ping-metric-row"
       data-probe-metric={metric}
-      id={targetId}
-      tabIndex={targetId ? -1 : undefined}
-      data-probe-anomaly-target={targetId ? "" : undefined}
-      role={targetId ? "group" : undefined}
-      aria-label={targetId ? readingLabel : undefined}
       data-load-state={line.loadState ?? "ready"}
       data-assigned={line.isAssigned ? "true" : "false"}
       title={readingLabel}
@@ -123,14 +116,10 @@ export const MultiPingStatus = memo(function MultiPingStatus({
   lines,
   density,
   className,
-  failureTaskId,
-  failureTargetId,
 }: {
   lines: HomepagePingDisplayLine[];
   density: MultiPingStatusDensity;
   className?: string;
-  failureTaskId?: number;
-  failureTargetId?: string;
 }) {
   const { t } = useTranslation();
   const { resolvedAppearance } = usePreferences();
@@ -160,7 +149,6 @@ export const MultiPingStatus = memo(function MultiPingStatus({
               label={failureLabel}
               density={density}
               redrawKey={redrawKey}
-              targetId={failureTaskId === line.taskId ? failureTargetId : undefined}
             />
           </div>
         ))}

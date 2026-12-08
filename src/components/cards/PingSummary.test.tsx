@@ -7,7 +7,7 @@ import en from '@/locales/en.json';
 import { PingSummary } from './PingSummary';
 
 const latency: NodeLatencySummary = {
-  enabled: true, configured: true, confirmed: true, loading: false, error: false,
+  enabled: true, configured: true, loading: false, error: false,
   taskName: 'Relay', latest: 10, avgLatency: 50, loss: 0, buckets: [],
 };
 
@@ -25,4 +25,10 @@ it('labels a measured one-hour average and never substitutes the latest latency'
   expect(html).not.toContain('<strong class="mcard-ping-value">10 ms</strong>');
   expect(html).toMatch(/class="mcard-ping-basis">[^<]+/);
   expect(await render({ avgLatency: null })).not.toContain('mcard-ping-basis');
+});
+
+it.each([[50, '50%'], [0, '0.0%'], [null, '—']])('keeps the original inline loss reading (%s)', async (loss, text) => {
+  const html = await render({ loss });
+  expect(html).toContain(`<strong class="mcard-ping-value">${text}</strong>`);
+  expect(html).not.toContain('probe-anomaly');
 });

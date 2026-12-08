@@ -104,11 +104,6 @@
   height: 30px;
 }
 
-.server-card-header > .probe-anomaly {
-  grid-column: 1 / -1;
-  justify-self: start;
-}
-
 .server-card-subtitle {
   display: inline-flex;
   width: fit-content;
