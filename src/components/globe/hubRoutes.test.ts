@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ScreenPoint } from './cobeProjection';
-import { drawHubRoutes, focusedRouteId, prepareHubRoutes, traceVisibleRoute } from './hubRoutes';
+import { drawHubRoutes, prepareHubRoutes, traceVisibleRoute } from './hubRoutes';
 
 class RecordingPath {
   ops: Array<[string, number, number]> = [];
@@ -13,9 +13,9 @@ const routes = prepareHubRoutes([
   { id: 'CA', startLat: 52, startLng: -100, endLat: 40, endLng: -98 },
 ]);
 const view = { phi: 0, theta: 0.15, size: 366, scale: 1 };
-const palette = { arcBase: '#155daf', arcCasing: '#f5f8fc', arcGuide: '#3a83c7', arcPulse: '#092e63' };
+const palette = { arcBase: 'rgba(29, 111, 209, 0.6)', arcGuide: 'rgba(29, 111, 209, 0.38)', arcPulse: '#1d6fd1' };
 
-function render(selected: string | null, motion = false, now = 500) {
+function render(motion = false, now = 500) {
   vi.stubGlobal('Path2D', RecordingPath);
   const strokes: Array<{ color: string; width: number; alpha: number; ops: RecordingPath['ops'] }> = [];
   let current = new RecordingPath();
@@ -27,20 +27,14 @@ function render(selected: string | null, motion = false, now = 500) {
     lineTo(x: number, y: number) { current.lineTo(x, y); },
     stroke(path = current) { strokes.push({ color: this.strokeStyle, width: this.lineWidth, alpha: this.globalAlpha, ops: path.ops }); },
   };
-  drawHubRoutes(ctx as unknown as CanvasRenderingContext2D, routes, view, palette, selected, motion, now);
+  drawHubRoutes(ctx as unknown as CanvasRenderingContext2D, routes, view, palette, motion, now);
   expect(ctx.save).toHaveBeenCalledOnce();
   expect(ctx.restore).toHaveBeenCalledOnce();
   return strokes;
 }
 afterEach(() => vi.unstubAllGlobals());
 
-describe('layered hub routes', () => {
-  it('chooses a real spoke and leaves the hub or an unbound region unfiltered', () => {
-    expect(focusedRouteId(routes, 'BR')).toBe('BR');
-    expect(focusedRouteId(routes, 'US')).toBeNull();
-    expect(focusedRouteId(routes, null)).toBeNull();
-  });
-
+describe('hub route strokes', () => {
   it('starts a new subpath after an occluded point', () => {
     const path = new RecordingPath();
     expect(traceVisibleRoute(path, [point(0), point(1), point(2, false), point(3), point(4)])).toBe(true);
@@ -48,24 +42,28 @@ describe('layered hub routes', () => {
     expect(traceVisibleRoute(new RecordingPath(), [point(1), point(2, false)])).toBe(false);
   });
 
-  it('lays all isolation strokes first and keeps the selected and quieter lines', () => {
-    const strokes = render('BR');
+  it('draws one thin, higher-opacity static guide per visible route without a casing', () => {
+    const strokes = render();
     expect(strokes.map(({ color, width, alpha }) => [color, width, alpha])).toEqual([
-      [palette.arcCasing, 3.45, 0.5], [palette.arcCasing, 3.45, 0.93],
-      [palette.arcBase, 2.05, 0.58], [palette.arcBase, 2.3, 1],
+      [palette.arcBase, 1.4, 1], [palette.arcBase, 1.4, 1],
     ]);
     expect(strokes.every(stroke => stroke.ops.some(([op]) => op === 'line'))).toBe(true);
-    expect(render('US').map(({ width, alpha }) => [width, alpha])).toEqual([[3.45, 0.93], [2.05, 1]]);
   });
 
-  it('keeps pulse geometry moving on the same guide and draws no pulses in static mode', () => {
-    const at = (time: number) => render(null, true, time).filter(({ color }) => color === palette.arcPulse);
+  it('keeps the original base and repeating travel window with a fading tail', () => {
+    const at = (time: number) => render(true, time).filter(({ color }) => color === palette.arcPulse);
     const a = at(500);
     const b = at(1000);
     expect(a.length).toBeGreaterThan(0);
     expect(b.length).toBeGreaterThan(0);
-    expect(a.every(({ width }) => width === 2.8)).toBe(true);
+    expect(a.every(({ width }) => width === 2.4)).toBe(true);
+    expect(a.some(({ alpha }) => alpha === 0.2)).toBe(true);
+    expect(a.some(({ alpha }) => alpha > 0.6)).toBe(true);
     expect(a.map(({ ops }) => ops)).not.toEqual(b.map(({ ops }) => ops));
-    expect(render(null).some(({ color }) => color === palette.arcPulse)).toBe(false);
+    expect(at(2700).map(({ ops }) => ops)).toEqual(a.map(({ ops }) => ops));
+    expect(render(true).filter(({ width }) => width === 1.4)).toEqual([
+      expect.objectContaining({ color: palette.arcGuide, width: 1.4, alpha: 1 }),
+      expect.objectContaining({ color: palette.arcGuide, width: 1.4, alpha: 1 }),
+    ]);
   });
 });

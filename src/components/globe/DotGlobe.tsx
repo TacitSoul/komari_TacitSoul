@@ -67,14 +67,13 @@ interface Palette extends HubRoutePalette {
   fill: string;
   fillSelected: string;
   countryStroke: string;
-  countryStrokeSelected: string;
   chinaStroke: string;
   online: string;
   mixed: string;
   offline: string;
 }
 
-/* Keep geography neutral so the solid hub routes read without the moving dash. */
+/* Original outline and pulse colors, with a more readable thin guide when motion is off. */
 const PALETTES: Record<VisualTheme, Palette> = {
   deepspace: {
     cobe: {
@@ -88,13 +87,11 @@ const PALETTES: Record<VisualTheme, Palette> = {
     },
     fill: 'rgba(146, 170, 192, 0.1)',
     fillSelected: 'rgba(146, 170, 192, 0.2)',
-    countryStroke: 'rgba(174, 190, 208, 0.83)',
-    countryStrokeSelected: 'rgba(193, 209, 225, 0.94)',
+    countryStroke: 'rgba(0, 255, 255, 0.85)',
     chinaStroke: '#fa6570',
-    arcCasing: '#0c2032',
-    arcPulse: '#c4f7ff',
-    arcGuide: '#268cad',
-    arcBase: '#52d2ee',
+    arcPulse: '#00e5ff',
+    arcGuide: 'rgba(0, 216, 255, 0.4)',
+    arcBase: 'rgba(0, 216, 255, 0.6)',
     online: '#21d7a7',
     mixed: '#f5aa26',
     offline: '#ff4f78',
@@ -111,13 +108,11 @@ const PALETTES: Record<VisualTheme, Palette> = {
     },
     fill: 'rgba(95, 116, 137, 0.1)',
     fillSelected: 'rgba(95, 116, 137, 0.2)',
-    countryStroke: 'rgba(82, 97, 118, 0.83)',
-    countryStrokeSelected: 'rgba(65, 81, 102, 0.93)',
+    countryStroke: 'rgba(29, 111, 209, 0.85)',
     chinaStroke: '#bd2637',
-    arcCasing: '#f5f8fc',
-    arcPulse: '#092e63',
-    arcGuide: '#3a83c7',
-    arcBase: '#155daf',
+    arcPulse: '#1d6fd1',
+    arcGuide: 'rgba(29, 111, 209, 0.38)',
+    arcBase: 'rgba(29, 111, 209, 0.6)',
     online: '#14936f',
     mixed: '#d98514',
     offline: '#d93a55',
@@ -182,7 +177,7 @@ export function DotGlobe({
     const outlines = buildEarthPolygons(stableRegions.map((r) => r.code));
     const china = outlines.find(({ code }) => code === 'CN');
     // Keep the atlas and its cache intact. Paint China last within the geography
-    // layer so neighboring gray strokes cannot cover the shared red edge.
+    // layer so neighboring outlines cannot cover the shared red edge.
     return china ? [...outlines.filter(outline => outline !== china), china] : outlines;
   }, [stableRegions]);
   const selectedRegionCode = useMemo(() => {
@@ -471,12 +466,12 @@ export function DotGlobe({
         path(polygon.geometry as Parameters<typeof path>[0]);
         ctx.fillStyle = selected ? s.palette.fillSelected : s.palette.fill;
         ctx.fill();
-        ctx.lineWidth = !china && selected ? 1.45 : 1.2;
-        ctx.strokeStyle = china ? s.palette.chinaStroke : selected ? s.palette.countryStrokeSelected : s.palette.countryStroke;
+        ctx.lineWidth = china ? 1.2 : selected ? 2 : 1.1;
+        ctx.strokeStyle = china ? s.palette.chinaStroke : s.palette.countryStroke;
         ctx.stroke();
       }
 
-      drawHubRoutes(ctx, s.arcs, view, s.palette, s.selected, s.animateArcs, now);
+      drawHubRoutes(ctx, s.arcs, view, s.palette, s.animateArcs, now);
 
       // flags follow their regions
       buildMarkers();
