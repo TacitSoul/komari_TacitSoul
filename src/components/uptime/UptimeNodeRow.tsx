@@ -18,7 +18,6 @@ interface UptimeNodeRowProps {
 export const UptimeNodeRow = memo(function UptimeNodeRow({ node, uptime, loading, failed, onRetry }: UptimeNodeRowProps) {
   const { t } = useTranslation();
   const coverage = !uptime ? null : uptime.observedMs === 0 ? 'none' : uptime.unknownMs > 0 ? 'partial' : 'complete';
-  const pct = coverage === 'complete' ? uptime?.uptimePercent : null;
   const incidents = uptime?.offlineSlots ?? 0;
 
   return (
@@ -29,15 +28,10 @@ export const UptimeNodeRow = memo(function UptimeNodeRow({ node, uptime, loading
           <span className="node-name min-w-0 text-sm group-hover:text-primary transition-colors">{node.name}</span>
           {node.group && <span className="uptime-row-group" title={node.group}>{node.group}</span>}
         </span>
-        {(pct != null || incidents > 0) && (
-          <span className="uptime-row-history">
-            {incidents > 0 && (
-              <span className="uptime-row-incidents">
-                <AlertTriangle className="h-3 w-3" aria-hidden />
-                {t('uptime.downSlots', { count: incidents })}
-              </span>
-            )}
-            {pct != null && <span className="uptime-row-pct">{pct.toFixed(2)}%</span>}
+        {incidents > 0 && (
+          <span className="uptime-row-incidents">
+            <AlertTriangle className="h-3 w-3" aria-hidden />
+            {t('uptime.downSlots', { count: incidents })}
           </span>
         )}
         <ChevronRight className="uptime-row-chevron" aria-hidden />

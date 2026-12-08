@@ -12,18 +12,16 @@ import {
 } from '@/matrix/utils/homeNodes';
 import { MOBILE_VIEWPORT_QUERY } from '@/matrix/utils/mediaQuery';
 import { GroupTabs, RegionTabs } from './FilterTabs';
-import { FleetProbeHelp } from './FleetProbeHelp';
 import '@/matrix/styles/filters.css';
 
 /**
  * Group tabs + region bar, shared by the card, matrix and table views.
  * `nodes` is the full (unfiltered) list; the selection lives in `fleetFilter`.
  */
-export function FleetFilterBars({ nodes, selection: { group, region }, settings, withProbeHelp }: {
+export function FleetFilterBars({ nodes, selection: { group, region }, settings }: {
   nodes: NodeWithStatus[];
   selection: { group: string; region: string };
   settings: ThemeSettingsState;
-  withProbeHelp: boolean;
 }) {
   const order = useHomeFilterOrder();
   const isMobile = useMediaQuery(MOBILE_VIEWPORT_QUERY, true);
@@ -47,8 +45,6 @@ export function FleetFilterBars({ nodes, selection: { group, region }, settings,
   const showGroups = settings.isReady && settings.showGroupTabs && groupOptions.length > 0;
   // A single region is no filter at all.
   const showRegions = settings.isReady && settings.showRegionBar && regionOptions.length > 1;
-  const showProbeHelp = withProbeHelp && settings.isReady && settings.showLatency && nodes.length > 0;
-
   const { reorder } = order;
   const reorderGroups = useCallback(
     (visibleOrder: string[]) => reorder({ field: 'homeGroupOrder', visibleOrder, availableOrder: groupOptions }),
@@ -59,7 +55,7 @@ export function FleetFilterBars({ nodes, selection: { group, region }, settings,
     [reorder, availableRegions],
   );
 
-  if (!showGroups && !showRegions && !showProbeHelp) return null;
+  if (!showGroups && !showRegions) return null;
 
   return (
     <div className="fleet-filter-bars">
@@ -85,7 +81,6 @@ export function FleetFilterBars({ nodes, selection: { group, region }, settings,
           onReorder={reorderRegions}
         />
       )}
-      {showProbeHelp && <FleetProbeHelp />}
     </div>
   );
 }

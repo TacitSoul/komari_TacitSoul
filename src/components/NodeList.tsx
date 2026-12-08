@@ -113,7 +113,7 @@ export function NodeList({ nodes = [], fleetNodes = nodes, loading = false, defa
           </button>
         </div>
       )}
-      <FleetFilterBars nodes={nodes} selection={fleetFilter} settings={filterSettings} withProbeHelp={defaultView !== 'table'} />
+      <FleetFilterBars nodes={nodes} selection={fleetFilter} settings={filterSettings} />
 
       {/* Node list content */}
       {nodes.length === 0 ? (

@@ -29,11 +29,13 @@ async function render(overrides: Partial<ComponentProps<typeof UptimeNodeRow>> =
     createElement(UptimeNodeRow, { node, uptime: null, loading: false, failed: false, onRetry: () => {}, ...overrides }))));
 }
 
-it('keeps fully covered history and its percentage when the node is now offline', async () => {
+it('keeps fully covered history without showing a 100% badge', async () => {
   expect(complete).toMatchObject({ observedMs: 10 * minute, unknownMs: 0 });
   const html = await render({ node: { ...node, status: 'offline' }, uptime: complete });
-  expect(html).toMatch(/data-history-coverage="complete"[^>]*>.*100\.00%/);
-  expect(html).not.toMatch(/data-live-state|Live: Offline|Full reporting coverage/i);
+  expect(html).toContain('data-history-coverage="complete"');
+  expect(html).toContain('data-status="online"');
+  expect(html).toContain('role="slider"');
+  expect(html).not.toMatch(/100\.00%|uptime-row-pct|uptime-row-incidents|data-live-state|Live: Offline|Full reporting coverage/i);
   expect(html).toContain('data-status="unknown"'); // pre-registration buckets do not count
   expect(html).not.toContain('data-status="offline"');
 });

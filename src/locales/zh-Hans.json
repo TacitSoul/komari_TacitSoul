@@ -596,7 +596,6 @@
     "matrixOnly": "仅矩阵视图。"
   },
   "mcard": {
-    "probeProtocolGuide": "ICMP 统计丢包；TCP/HTTP 统计探测失败。百分比仅按已记录的探测次数计算。",
     "latencyHourAverage": "1 小时均值",
     "memory": "内存",
     "disk": "硬盘",

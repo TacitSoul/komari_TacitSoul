@@ -1,7 +1,7 @@
 {
   "name": "komari-theme-tacit-soul",
   "private": true,
-  "version": "1.0.7-rc.6",
+  "version": "1.0.7-rc.7",
   "description": "A Komari Monitor theme: globe, matrix, card, table and uptime views.",
   "license": "MIT",
   "author": "Tacit Soul",

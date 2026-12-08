@@ -67,6 +67,7 @@ interface Palette extends HubRoutePalette {
   fillSelected: string;
   countryStroke: string;
   countryStrokeSelected: string;
+  chinaStroke: string;
   online: string;
   mixed: string;
   offline: string;
@@ -88,6 +89,7 @@ const PALETTES: Record<VisualTheme, Palette> = {
     fillSelected: 'rgba(146, 170, 192, 0.2)',
     countryStroke: 'rgba(174, 190, 208, 0.83)',
     countryStrokeSelected: 'rgba(193, 209, 225, 0.94)',
+    chinaStroke: '#fa6570',
     arcCasing: '#0c2032',
     arcPulse: '#c4f7ff',
     arcGuide: '#268cad',
@@ -110,6 +112,7 @@ const PALETTES: Record<VisualTheme, Palette> = {
     fillSelected: 'rgba(95, 116, 137, 0.2)',
     countryStroke: 'rgba(82, 97, 118, 0.83)',
     countryStrokeSelected: 'rgba(65, 81, 102, 0.93)',
+    chinaStroke: '#bd2637',
     arcCasing: '#f5f8fc',
     arcPulse: '#092e63',
     arcGuide: '#3a83c7',
@@ -174,7 +177,13 @@ export function DotGlobe({
   regionsRef.current = regions;
   const arcs = useMemo(() => prepareHubRoutes(buildHubArcs(stableRegions, hubNodeUuid)), [stableRegions, hubNodeUuid]);
   const hubCode = useMemo(() => hubRegionCode(stableRegions, hubNodeUuid), [stableRegions, hubNodeUuid]);
-  const polygons = useMemo(() => buildEarthPolygons(stableRegions.map((r) => r.code)), [stableRegions]);
+  const polygons = useMemo(() => {
+    const outlines = buildEarthPolygons(stableRegions.map((r) => r.code));
+    const china = outlines.find(({ code }) => code === 'CN');
+    // Keep the atlas and its cache intact. Paint China last within the geography
+    // layer so neighboring gray strokes cannot cover the shared red edge.
+    return china ? [...outlines.filter(outline => outline !== china), china] : outlines;
+  }, [stableRegions]);
   const selectedRegionCode = useMemo(() => {
     if (!selectedNodeId) return null;
     return regions.find((r) => r.nodes.some((n) => n.uuid === selectedNodeId))?.code ?? null;
@@ -456,12 +465,13 @@ export function DotGlobe({
       ctx.lineJoin = 'round';
       for (const polygon of s.polygons) {
         const selected = polygon.code === s.selected;
+        const china = polygon.code === 'CN';
         ctx.beginPath();
         path(polygon.geometry as Parameters<typeof path>[0]);
         ctx.fillStyle = selected ? s.palette.fillSelected : s.palette.fill;
         ctx.fill();
-        ctx.lineWidth = selected ? 1.45 : 1.2;
-        ctx.strokeStyle = selected ? s.palette.countryStrokeSelected : s.palette.countryStroke;
+        ctx.lineWidth = !china && selected ? 1.45 : 1.2;
+        ctx.strokeStyle = china ? s.palette.chinaStroke : selected ? s.palette.countryStrokeSelected : s.palette.countryStroke;
         ctx.stroke();
       }
 

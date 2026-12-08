@@ -141,29 +141,20 @@
 .uptime-row-identity { flex: 1 1 12rem; flex-wrap: wrap; }
 .uptime-row-identity .node-name { flex: 1 1 6rem; overflow-wrap: anywhere; }
 .uptime-row-identity .uptime-row-group { flex-shrink: 1; min-inline-size: 0; }
-.uptime-row-history {
+.uptime-row-incidents {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   margin-inline-start: auto;
   max-inline-size: 100%;
-  gap: 2px 6px;
-  color: var(--muted-foreground);
+  gap: 4px;
+  color: var(--destructive);
   font-size: var(--monitor-type-meta);
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-/* Keep real outage counts available; they need not take a line on a phone. */
-.uptime-row-incidents {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--destructive);
-}
 @media (width < 640px) {
   .uptime-row-incidents { display: none; }
-  .uptime-row-history:not(:has(.uptime-row-pct)) { display: none; }
 }
 
 .uptime-row-group {
@@ -178,13 +169,6 @@
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.uptime-row-pct {
-  color: var(--foreground);
-  font-size: var(--monitor-type-row);
-  font-variant-numeric: tabular-nums;
-  font-weight: 720;
 }
 
 /* Per-server history cells. */
