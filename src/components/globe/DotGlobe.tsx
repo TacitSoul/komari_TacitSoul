@@ -69,7 +69,8 @@ interface Palette {
   fillSelected: string;
   countryStroke: string;
   countryStrokeSelected: string;
-  arc: string;
+  arcPulse: string;
+  arcGuide: string;
   arcBase: string;
   online: string;
   mixed: string;
@@ -92,7 +93,8 @@ const PALETTES: Record<VisualTheme, Palette> = {
     fillSelected: 'rgba(146, 170, 192, 0.2)',
     countryStroke: 'rgba(153, 172, 194, 0.68)',
     countryStrokeSelected: 'rgba(163, 183, 206, 0.82)',
-    arc: '#00e5ff',
+    arcPulse: '#c4f7ff',
+    arcGuide: '#268cad',
     arcBase: '#52d2ee',
     online: '#21d7a7',
     mixed: '#f5aa26',
@@ -112,7 +114,8 @@ const PALETTES: Record<VisualTheme, Palette> = {
     fillSelected: 'rgba(95, 116, 137, 0.2)',
     countryStroke: 'rgba(69, 91, 112, 0.58)',
     countryStrokeSelected: 'rgba(69, 91, 112, 0.8)',
-    arc: '#1d6fd1',
+    arcPulse: '#092e63',
+    arcGuide: '#3a83c7',
     arcBase: '#155daf',
     online: '#14936f',
     mixed: '#d98514',
@@ -466,9 +469,11 @@ export function DotGlobe({
         ctx.stroke();
       }
 
-      // Arcs stay legible in lite/reduced-motion mode without the travelling dash.
+      // When motion is allowed, reserve the strongest contrast for the travelling dash.
+      // Without it, use a stronger static line so the topology is still legible.
       if (s.arcs.length > 0) {
         const hubRegion = s.regions.find((region) => region.code === s.hubCode);
+        const arcGuide = s.animateArcs ? s.palette.arcGuide : s.palette.arcBase;
         for (let index = 0; index < s.arcs.length; index += 1) {
           const arc = s.arcs[index];
           if (!hubRegion) break;
@@ -476,7 +481,7 @@ export function DotGlobe({
           const projected = points.map((p: Vec3) => projectVector(p, view));
           // Break the line where it disappears behind the globe.
           ctx.lineWidth = 1.9;
-          ctx.strokeStyle = s.palette.arcBase;
+          ctx.strokeStyle = arcGuide;
           ctx.beginPath();
           let pen = false;
           for (const p of projected) {
@@ -501,8 +506,8 @@ export function DotGlobe({
               if (!a.visible || !b.visible) continue;
               const alpha = (i - tail) / Math.max(1, head - tail);
               ctx.globalAlpha = 0.2 + 0.8 * alpha;
-              ctx.strokeStyle = s.palette.arc;
-              ctx.lineWidth = 2.4;
+              ctx.strokeStyle = s.palette.arcPulse;
+              ctx.lineWidth = 2.8;
               ctx.lineCap = 'round';
               ctx.beginPath();
               ctx.moveTo(a.x, a.y);
