@@ -68,19 +68,14 @@ export function ClusterStatusPanel({ nodes, onOpenAssetStats }: { nodes: NodeWit
   const rosterKey = useMemo(() => JSON.stringify([...new Set(nodes.map(n => n.uuid))].sort()), [nodes]);
   // Retain the last successful response while the chart is folded, but pause all polling.
   const day = useFleetRateDay(rosterKey, trendsOpen && mode === 'day');
-  const titleId = useId();
   const trendsId = useId();
 
   const { online, unknown } = useMemo(() => countNodeStatuses(nodes), [nodes]);
   const { up, down } = useMemo(() => summarizeNetworkRates(nodes), [nodes]);
 
   return (
-    <section className="cluster-panel" aria-labelledby={titleId}>
+    <section className="cluster-panel" aria-label={`${t('fleet.status')} · ${t('fleet.siteScope')}`}>
       <header className="cluster-head">
-        <div className="cluster-title-wrap">
-          <h2 id={titleId} className="fleet-status-title">{t('fleet.status')}</h2>
-          <span className="cluster-scope">{t('fleet.siteScope')}</span>
-        </div>
         <FleetStatusCounts online={online} total={nodes.length} unknown={unknown} className="cluster-counts" />
         <div className="cluster-rates">
           <span className="cluster-rate is-up">

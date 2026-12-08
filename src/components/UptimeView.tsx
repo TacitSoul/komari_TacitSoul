@@ -365,14 +365,9 @@ function UptimeRangeView({ nodes, rangeHours, retentionHours, uptimeRanges, rang
   }, [cache, rangeHours]);
 
   return (
-    <section className="uptime-view uptime-list" aria-labelledby="uptime-list-heading" aria-describedby="uptime-reporting-basis">
+    <section className="uptime-view uptime-list" aria-labelledby="uptime-list-heading">
       <header className="uptime-list-toolbar">
-        <div>
-          <h2 id="uptime-list-heading">{t('uptime.serverAvailability')}</h2>
-          <p id="uptime-reporting-basis" className="uptime-reporting-basis">
-            {t('uptime.reportingBasis', { defaultValue: 'Based on node reports, not a service SLA.' })}
-          </p>
-        </div>
+        <h2 id="uptime-list-heading">{t('uptime.serverAvailability')}</h2>
         {visibleList.length > 0 && (
           <UptimeListControls
             ranges={uptimeRanges}
@@ -385,27 +380,21 @@ function UptimeRangeView({ nodes, rangeHours, retentionHours, uptimeRanges, rang
         )}
       </header>
       {visibleList.length > 0 ? (
-        <>
-          <p className="uptime-reporting-legend">
-            <span className="uptime-legend-swatch" aria-hidden />
-            <span>{t('uptime.unknownLegend', { defaultValue: 'Gray means insufficient evidence, not downtime.' })}</span>
-          </p>
-          <div className="uptime-list-rows">
-            {visibleList.map((node, index) => (
-              <LazyNodeRow
-                key={node.uuid}
-                node={node}
-                rangeHours={rangeHours}
-                retentionHours={retentionHours}
-                cache={cache}
-                now={now}
-                onResult={handleResult}
-                forceKey={forceKey}
-                indexHint={index}
-              />
-            ))}
-          </div>
-        </>
+        <div className="uptime-list-rows">
+          {visibleList.map((node, index) => (
+            <LazyNodeRow
+              key={node.uuid}
+              node={node}
+              rangeHours={rangeHours}
+              retentionHours={retentionHours}
+              cache={cache}
+              now={now}
+              onResult={handleResult}
+              forceKey={forceKey}
+              indexHint={index}
+            />
+          ))}
+        </div>
       ) : <p className="uptime-list-empty">{t('uptime.noVisibleServers')}</p>}
     </section>
   );

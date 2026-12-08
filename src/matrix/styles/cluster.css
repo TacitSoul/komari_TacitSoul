@@ -12,32 +12,15 @@
 
 .cluster-head {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  grid-template-areas: "title counts rates actions";
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "counts rates actions";
   align-items: center;
   column-gap: 16px;
-  min-block-size: 70px;
-  padding: 12px 14px;
-}
-
-.cluster-title-wrap {
-  grid-area: title;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 7px;
-  min-inline-size: 0;
-}
-
-.cluster-scope {
-  color: var(--muted-foreground);
-  font-size: var(--monitor-type-meta);
-  white-space: nowrap;
+  padding: 9px 14px;
 }
 
 .cluster-counts {
   grid-area: counts;
-  border-inline-start: 1px solid var(--border);
-  padding-inline-start: 14px;
 }
 
 .cluster-rates {
@@ -180,14 +163,14 @@
 @media (width < 900px) {
   .cluster-head {
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "title actions" "counts rates";
+    grid-template-areas: "counts actions" "rates rates";
     gap: 2px 8px;
   }
-  .cluster-counts { border-inline-start: 0; padding-inline-start: 0; }
+  .cluster-rates { justify-content: flex-start; }
 }
 
 @media (width < 640px) {
-  .cluster-head { row-gap: 6px; padding: 7px 10px 12px; }
+  .cluster-head { padding: 5px 10px 9px; }
   .cluster-action-btn,
   .cluster-trends-toggle { min-inline-size: 44px; min-block-size: 44px; }
   .cluster-head-actions .cluster-action-btn span { display: none; }
@@ -208,9 +191,6 @@
 }
 
 @media (width < 380px) {
-  .cluster-head {
-    grid-template-areas: "title actions" "counts counts" "rates rates";
-  }
   .cluster-counts,
   .cluster-rates { column-gap: 5px; }
   .cluster-rates { justify-content: flex-start; column-gap: 14px; }

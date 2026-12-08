@@ -326,7 +326,6 @@ it('U10 renders a real keyboard-focusable node detail link with a visible focus 
   const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(UptimeView, { nodes: [node] })));
   expect(html).toContain('href="/node/node-link"');
   expect(html).toMatch(/<a[^>]*focus-visible:outline-ring[^>]*>.*Keyboard node.*<\/a>/);
-  expect(html).toContain('aria-describedby="uptime-reporting-basis"');
-  expect(html).toContain('Based on node reports, not a service SLA.');
-  expect(html).toContain('Gray means insufficient evidence, not downtime.');
+  expect(html).toContain('aria-labelledby="uptime-list-heading"');
+  expect(html).not.toMatch(/uptime-reporting-basis|uptime-reporting-legend|Based on node reports|Gray means insufficient/);
 });

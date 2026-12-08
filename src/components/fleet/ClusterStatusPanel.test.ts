@@ -43,11 +43,13 @@ async function panel(nodes: NodeWithStatus[], language: Language = languages[2],
 }
 
 describe.each(languages)('whole-fleet status strip: $lng', (language) => {
-  it('keeps the live summary visible and trend charts folded until requested', async () => {
+  it('keeps the counts and controls visible without repeating the fleet heading', async () => {
     const html = await panel([node('first', 'online', 42, 77)], language);
     expect(html).toContain(language.expand);
-    expect(html).toContain(language.status);
-    expect(html).toContain(language.resource.fleet.siteScope);
+    expect(html).toContain(`aria-label="${language.status} · ${language.resource.fleet.siteScope}"`);
+    expect(html).not.toContain('cluster-title-wrap');
+    expect(html).not.toContain('class="cluster-scope"');
+    expect(html).toContain('<strong>1/1</strong>');
     expect(html).toMatch(/aria-expanded="false"[^>]*aria-controls="([^"]+)"/);
     const controls = html.match(/aria-controls="([^"]+)"/)?.[1];
     expect(html).toContain(`id="${controls}"`);

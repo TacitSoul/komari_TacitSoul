@@ -304,13 +304,8 @@
     "now": "现在"
   },
   "uptime": {
-    "reportingBasis": "基于节点上报记录，不代表服务可用率。",
-    "unknownLegend": "灰色表示记录不足，不是离线。",
-    "coverageComplete": "上报覆盖完整",
-    "coveragePartial": "上报覆盖不足",
-    "coverageNone": "无上报记录",
-    "liveStatus": "实时：{{status}}",
-    "slotInsufficientEvidence": "上报记录不足",
+    "slotReported": "有上报",
+    "slotInsufficientEvidence": "记录不足",
     "nodeReportingTimeline": "{{name}} 的上报记录",
     "historyAvailability": "历史可用率",
     "serverAvailability": "服务器可用性",

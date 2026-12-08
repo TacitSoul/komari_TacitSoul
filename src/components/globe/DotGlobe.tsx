@@ -11,16 +11,14 @@ import { buildEarthPolygons } from '@/components/earth/earthPolygons';
 import { earthSpinFps, type EarthMarkerStyle } from '@/components/earth/earthPerformance';
 import { createFrameProbe } from './frameProbe';
 import { markerClassName, regionCardPosition, regionsKey, type RegionCardLayout } from './globeState';
+import { drawHubRoutes, prepareHubRoutes, type HubRoutePalette } from './hubRoutes';
 import {
   anglesFor,
-  arcPoints,
   d3Rotation,
   nearestAngle,
   projectLatLng,
-  projectVector,
   screenRadius,
   type CobeView,
-  type Vec3,
 } from './cobeProjection';
 import './dot-globe.css';
 
@@ -55,7 +53,7 @@ export interface DotGlobeProps {
 
 type RGB = [number, number, number];
 
-interface Palette {
+interface Palette extends HubRoutePalette {
   cobe: {
     dark: number;
     baseColor: RGB;
@@ -69,9 +67,6 @@ interface Palette {
   fillSelected: string;
   countryStroke: string;
   countryStrokeSelected: string;
-  arcPulse: string;
-  arcGuide: string;
-  arcBase: string;
   online: string;
   mixed: string;
   offline: string;
@@ -91,8 +86,9 @@ const PALETTES: Record<VisualTheme, Palette> = {
     },
     fill: 'rgba(146, 170, 192, 0.1)',
     fillSelected: 'rgba(146, 170, 192, 0.2)',
-    countryStroke: 'rgba(153, 172, 194, 0.68)',
-    countryStrokeSelected: 'rgba(163, 183, 206, 0.82)',
+    countryStroke: 'rgba(174, 190, 208, 0.83)',
+    countryStrokeSelected: 'rgba(193, 209, 225, 0.94)',
+    arcCasing: '#0c2032',
     arcPulse: '#c4f7ff',
     arcGuide: '#268cad',
     arcBase: '#52d2ee',
@@ -112,8 +108,9 @@ const PALETTES: Record<VisualTheme, Palette> = {
     },
     fill: 'rgba(95, 116, 137, 0.1)',
     fillSelected: 'rgba(95, 116, 137, 0.2)',
-    countryStroke: 'rgba(69, 91, 112, 0.58)',
-    countryStrokeSelected: 'rgba(69, 91, 112, 0.8)',
+    countryStroke: 'rgba(82, 97, 118, 0.83)',
+    countryStrokeSelected: 'rgba(65, 81, 102, 0.93)',
+    arcCasing: '#f5f8fc',
     arcPulse: '#092e63',
     arcGuide: '#3a83c7',
     arcBase: '#155daf',
@@ -126,8 +123,6 @@ const PALETTES: Record<VisualTheme, Palette> = {
 /** Auto-spin speed (radians per second). */
 const SPIN_RATE = 0.16;
 const INTERACTION_FPS = 60;
-/** Dash travel time along an arc. */
-const ARC_PERIOD_MS = 2200;
 
 function dprFor(size: number) {
   const dpr = window.devicePixelRatio || 1;
@@ -177,7 +172,7 @@ export function DotGlobe({
   const stableRegions = useMemo(() => regions, [key]);
   const regionsRef = useRef(regions);
   regionsRef.current = regions;
-  const arcs = useMemo(() => buildHubArcs(stableRegions, hubNodeUuid), [stableRegions, hubNodeUuid]);
+  const arcs = useMemo(() => prepareHubRoutes(buildHubArcs(stableRegions, hubNodeUuid)), [stableRegions, hubNodeUuid]);
   const hubCode = useMemo(() => hubRegionCode(stableRegions, hubNodeUuid), [stableRegions, hubNodeUuid]);
   const polygons = useMemo(() => buildEarthPolygons(stableRegions.map((r) => r.code)), [stableRegions]);
   const selectedRegionCode = useMemo(() => {
@@ -358,6 +353,7 @@ export function DotGlobe({
         }
         button.className = `${markerClassName(region, s.markerStyle, s.selected, s.hubCode)}${button.inert ? ' is-hidden' : ''}`;
         button.setAttribute('aria-label', region.unknown === region.nodes.length ? region.code : `${region.code} · ${region.online}/${region.nodes.length}`);
+        button.setAttribute('aria-pressed', String(region.code === s.selected));
         const image = button.querySelector('img');
         const badge = button.querySelector('.dot-marker-count');
         if (s.markerStyle === 'lite') {
@@ -464,60 +460,12 @@ export function DotGlobe({
         path(polygon.geometry as Parameters<typeof path>[0]);
         ctx.fillStyle = selected ? s.palette.fillSelected : s.palette.fill;
         ctx.fill();
-        ctx.lineWidth = selected ? 1.35 : 1;
+        ctx.lineWidth = selected ? 1.45 : 1.2;
         ctx.strokeStyle = selected ? s.palette.countryStrokeSelected : s.palette.countryStroke;
         ctx.stroke();
       }
 
-      // When motion is allowed, reserve the strongest contrast for the travelling dash.
-      // Without it, use a stronger static line so the topology is still legible.
-      if (s.arcs.length > 0) {
-        const hubRegion = s.regions.find((region) => region.code === s.hubCode);
-        const arcGuide = s.animateArcs ? s.palette.arcGuide : s.palette.arcBase;
-        for (let index = 0; index < s.arcs.length; index += 1) {
-          const arc = s.arcs[index];
-          if (!hubRegion) break;
-          const { points } = arcPoints({ lat: arc.startLat, lng: arc.startLng }, { lat: arc.endLat, lng: arc.endLng });
-          const projected = points.map((p: Vec3) => projectVector(p, view));
-          // Break the line where it disappears behind the globe.
-          ctx.lineWidth = 1.9;
-          ctx.strokeStyle = arcGuide;
-          ctx.beginPath();
-          let pen = false;
-          for (const p of projected) {
-            if (!p.visible) {
-              pen = false;
-              continue;
-            }
-            if (pen) ctx.lineTo(p.x, p.y);
-            else ctx.moveTo(p.x, p.y);
-            pen = true;
-          }
-          ctx.stroke();
-          // dash: a moving window of ~30 % of the arc, fading at its tail
-          if (s.animateArcs) {
-            const phase = ((now / ARC_PERIOD_MS + index * 0.37) % 1) * 1.3 - 0.3;
-            const n = projected.length - 1;
-            const head = Math.floor(Math.min(1, phase + 0.3) * n);
-            const tail = Math.max(0, Math.floor(phase * n));
-            for (let i = tail; i < head; i += 1) {
-              const a = projected[i];
-              const b = projected[i + 1];
-              if (!a.visible || !b.visible) continue;
-              const alpha = (i - tail) / Math.max(1, head - tail);
-              ctx.globalAlpha = 0.2 + 0.8 * alpha;
-              ctx.strokeStyle = s.palette.arcPulse;
-              ctx.lineWidth = 2.8;
-              ctx.lineCap = 'round';
-              ctx.beginPath();
-              ctx.moveTo(a.x, a.y);
-              ctx.lineTo(b.x, b.y);
-              ctx.stroke();
-            }
-            ctx.globalAlpha = 1;
-          }
-        }
-      }
+      drawHubRoutes(ctx, s.arcs, view, s.palette, s.selected, s.animateArcs, now);
 
       // flags follow their regions
       buildMarkers();
@@ -543,6 +491,7 @@ export function DotGlobe({
         if (classesChanged) {
           el.classList.toggle('is-selected', region.code === s.selected);
           el.classList.toggle('is-hub', region.code === s.hubCode);
+          el.setAttribute('aria-pressed', String(region.code === s.selected));
         }
       }
       followCard(selectedPoint);

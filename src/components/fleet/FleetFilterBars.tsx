@@ -19,10 +19,11 @@ import '@/matrix/styles/filters.css';
  * Group tabs + region bar, shared by the card, matrix and table views.
  * `nodes` is the full (unfiltered) list; the selection lives in `fleetFilter`.
  */
-export function FleetFilterBars({ nodes, selection: { group, region }, settings }: {
+export function FleetFilterBars({ nodes, selection: { group, region }, settings, withProbeHelp }: {
   nodes: NodeWithStatus[];
   selection: { group: string; region: string };
   settings: ThemeSettingsState;
+  withProbeHelp: boolean;
 }) {
   const order = useHomeFilterOrder();
   const isMobile = useMediaQuery(MOBILE_VIEWPORT_QUERY, true);
@@ -46,7 +47,7 @@ export function FleetFilterBars({ nodes, selection: { group, region }, settings 
   const showGroups = settings.isReady && settings.showGroupTabs && groupOptions.length > 0;
   // A single region is no filter at all.
   const showRegions = settings.isReady && settings.showRegionBar && regionOptions.length > 1;
-  const showProbeHelp = settings.isReady && settings.showLatency && nodes.length > 0;
+  const showProbeHelp = withProbeHelp && settings.isReady && settings.showLatency && nodes.length > 0;
 
   const { reorder } = order;
   const reorderGroups = useCallback(

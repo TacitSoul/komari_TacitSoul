@@ -305,13 +305,8 @@
     "now": "Now"
   },
   "uptime": {
-    "reportingBasis": "Based on node reports, not a service uptime measure.",
-    "unknownLegend": "Gray means insufficient evidence, not downtime.",
-    "coverageComplete": "Full reporting coverage",
-    "coveragePartial": "Partial reporting coverage",
-    "coverageNone": "No reports",
-    "liveStatus": "Live: {{status}}",
-    "slotInsufficientEvidence": "Insufficient reporting evidence",
+    "slotReported": "Reported",
+    "slotInsufficientEvidence": "Insufficient records",
     "nodeReportingTimeline": "Reporting history for {{name}}",
     "historyAvailability": "Historical availability",
     "serverAvailability": "Server availability",

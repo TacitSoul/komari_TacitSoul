@@ -304,13 +304,8 @@
     "now": "現在"
   },
   "uptime": {
-    "reportingBasis": "依據節點回報記錄，不代表服務可用率。",
-    "unknownLegend": "灰色表示記錄不足，不是離線。",
-    "coverageComplete": "回報覆蓋完整",
-    "coveragePartial": "回報覆蓋不足",
-    "coverageNone": "無回報記錄",
-    "liveStatus": "即時：{{status}}",
-    "slotInsufficientEvidence": "回報記錄不足",
+    "slotReported": "有回報",
+    "slotInsufficientEvidence": "記錄不足",
     "nodeReportingTimeline": "{{name}} 的回報記錄",
     "historyAvailability": "歷史可用率",
     "serverAvailability": "伺服器可用性",

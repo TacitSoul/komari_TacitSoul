@@ -32,27 +32,27 @@ async function render(overrides: Partial<ComponentProps<typeof UptimeNodeRow>> =
 it('keeps fully covered history and its percentage when the node is now offline', async () => {
   expect(complete).toMatchObject({ observedMs: 10 * minute, unknownMs: 0 });
   const html = await render({ node: { ...node, status: 'offline' }, uptime: complete });
-  expect(html).toMatch(/data-live-state="offline"[^>]*>.*Live: Offline/i);
-  expect(html).toMatch(/data-history-coverage="complete"[^>]*>.*Full reporting coverage.*100\.00%/);
+  expect(html).toMatch(/data-history-coverage="complete"[^>]*>.*100\.00%/);
+  expect(html).not.toMatch(/data-live-state|Live: Offline|Full reporting coverage/i);
   expect(html).toContain('data-status="unknown"'); // pre-registration buckets do not count
   expect(html).not.toContain('data-status="offline"');
 });
 
-it('reports partial coverage even when every display bucket is gray and the node is live', async () => {
+it('preserves gray buckets without a summary badge or a misleading percentage', async () => {
   expect(incomplete).toMatchObject({ observedMs: 10 * minute, unknownMs: 50 * minute });
   expect(incomplete.slots.every(slot => slot.status === 'unknown')).toBe(true);
   const html = await render({ uptime: incomplete });
-  expect(html).toContain('data-live-state="online"');
-  expect(html).toMatch(/data-history-coverage="partial"[^>]*>.*Partial reporting coverage/);
-  expect(html).not.toMatch(/uptime-row-pct|No reports|data-status="offline"/);
+  expect(html).toContain('data-history-coverage="partial"');
+  expect(html).toContain('data-status="unknown"');
+  expect(html).not.toMatch(/uptime-row-pct|uptime-row-history|Partial reporting coverage|No reports|data-status="offline"/);
 });
 
 it('distinguishes an empty response, pending history, and a first-load failure', async () => {
   const noReports = computeUptime([], 24, now - hour, now);
   const html = await render({ node: { ...node, liveState: 'stale' }, uptime: noReports });
-  expect(html).toMatch(/data-history-coverage="none"[^>]*>.*No reports/);
+  expect(html).toContain('data-history-coverage="none"');
   expect(html).toContain('role="slider"');
-  expect(html).not.toMatch(/data-live-state|uptime-row-pct|<button/);
+  expect(html).not.toMatch(/data-live-state|uptime-row-history|No reports|<button/);
   expect(await render()).not.toContain('data-history-coverage');
   const pending = await render({ loading: true });
   expect(pending).toContain('aria-busy="true"');

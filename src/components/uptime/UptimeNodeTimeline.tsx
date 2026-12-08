@@ -21,10 +21,10 @@ export const UptimeNodeTimeline = memo(function UptimeNodeTimeline({ slots, name
   }), [i18n.language]);
   const period = (slot: UptimeSlot) => slot.end > slot.start && typeof stamp.formatRange === 'function'
     ? stamp.formatRange(slot.start, slot.end) : stamp.format(slot.start);
-  const status = (slot: UptimeSlot) => slot.status === 'online' ? t('uptime.coverageComplete', { defaultValue: 'Full reporting coverage' })
+  const status = (slot: UptimeSlot) => slot.status === 'online' ? t('uptime.slotReported', { defaultValue: 'Reported' })
     : slot.status === 'offline' ? t('status.offline')
       : slot.status === 'partial' ? t('uptime.slotDegraded')
-        : t('uptime.slotInsufficientEvidence', { defaultValue: 'Insufficient reporting evidence' });
+        : t('uptime.slotInsufficientEvidence', { defaultValue: 'Insufficient records' });
   const title = t('uptime.nodeReportingTimeline', { defaultValue: 'Reporting history for {{name}}', name });
 
   const cells = useMemo(() => slots.map((slot, i) => <span key={slot.start} aria-hidden data-idx={i}

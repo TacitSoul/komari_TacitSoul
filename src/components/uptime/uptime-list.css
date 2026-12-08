@@ -49,29 +49,6 @@
   overflow-wrap: anywhere;
 }
 
-.uptime-reporting-basis,
-.uptime-reporting-legend {
-  color: var(--muted-foreground);
-  font-size: var(--monitor-type-meta);
-  line-height: 1.4;
-}
-
-.uptime-reporting-legend {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 8px clamp(16px, 2.4vw, 26px);
-  border-block-end: 1px solid var(--us-hair);
-}
-
-.uptime-legend-swatch {
-  inline-size: 0.8em;
-  block-size: 0.8em;
-  flex: none;
-  border-radius: 2px;
-  background: var(--us-unobserved);
-}
-
 .uptime-list-controls,
 .uptime-range {
   display: flex;
@@ -151,60 +128,42 @@
 }
 
 .uptime-row-head,
-.uptime-row-identity,
-.uptime-row-summary {
+.uptime-row-identity {
   display: flex;
   min-inline-size: 0;
   align-items: center;
   gap: 4px 8px;
 }
-.uptime-row-head,
-.uptime-row-summary { flex-wrap: wrap; }
+.uptime-row-head { flex-wrap: wrap; }
 /* WCAG 2.5.8: the row link and its timeline slider are stacked 11px apart. */
 .uptime-row-head { min-block-size: 24px; }
-/* Name keeps a readable measure: the group chip wraps below it, then the
-   status/percentage summary wraps to its own line, before the name is squeezed. */
+/* Wrap the group or history rather than squeezing the node name. */
 .uptime-row-identity { flex: 1 1 12rem; flex-wrap: wrap; }
 .uptime-row-identity .node-name { flex: 1 1 6rem; overflow-wrap: anywhere; }
 .uptime-row-identity .uptime-row-group { flex-shrink: 1; min-inline-size: 0; }
-.uptime-row-summary {
-  margin-inline-start: auto;
-  justify-content: flex-end;
-  gap: 4px 14px;
-}
-.uptime-row-status,
 .uptime-row-history {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  max-inline-size: 100%;
   gap: 2px 6px;
   color: var(--muted-foreground);
   font-size: var(--monitor-type-meta);
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.uptime-row-history { flex-wrap: wrap; }
-
-@media (width < 36rem) {
-  .uptime-row-summary { flex: 1 1 100%; justify-content: space-between; }
-  .uptime-row-history { margin-inline-start: auto; }
+/* Keep real outage counts available; they need not take a line on a phone. */
+.uptime-row-incidents {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--destructive);
 }
-
-.uptime-row-dot {
-  width: 7px;
-  height: 7px;
-  flex: 0 0 auto;
-  border-radius: 999px;
-  background: var(--muted-foreground);
-}
-
-.uptime-row-dot.is-online {
-  background: var(--us-ok);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--us-ok) 16%, transparent);
-}
-
-.uptime-row-dot.is-offline {
-  background: var(--us-bad);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--us-bad) 16%, transparent);
+@media (width < 640px) {
+  .uptime-row-incidents { display: none; }
+  .uptime-row-history:not(:has(.uptime-row-pct)) { display: none; }
 }
 
 .uptime-row-group {
@@ -322,16 +281,15 @@
 .uptime-row-chevron {
   position: absolute;
   top: 50%;
-  right: 6px;
-  width: 14px;
-  height: 14px;
+  inset-inline-end: 3px;
+  width: 12px;
+  height: 12px;
   color: var(--muted-foreground);
   opacity: 0;
-  transform: translate(-4px, -50%);
-  transition: opacity 160ms ease, transform 160ms ease;
+  transform: translateY(-50%);
+  transition: opacity 160ms ease;
 }
 
-.uptime-row:hover .uptime-row-chevron {
+.uptime-row-head:is(:hover, :focus-visible) .uptime-row-chevron {
   opacity: 1;
-  transform: translate(0, -50%);
 }
