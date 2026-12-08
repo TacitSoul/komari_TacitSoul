@@ -228,6 +228,7 @@ export function NodeTodayTrafficPopover({
         ref={triggerRef}
         type="button"
         className="node-traffic-trigger"
+        aria-label={tsText("今日流量")}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? popoverId : undefined}
@@ -236,7 +237,6 @@ export function NodeTodayTrafficPopover({
         onPointerLeave={fineHover ? scheduleClose : undefined}
       >
         <BarChart3 size={size} strokeWidth={2.1} aria-hidden />
-        <span>{tsText("今日流量")}</span>
       </button>
       {open &&
         createPortal(

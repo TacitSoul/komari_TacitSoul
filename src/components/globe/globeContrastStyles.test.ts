@@ -9,12 +9,6 @@ function ruleColor(css: string, selector: string) {
 }
 
 describe('globe readable ink', () => {
-  it('uses the readable direction tokens rather than chart fill colors for fleet rate arrows', () => {
-    const css = read('../fleet/fleet-panel.css');
-    expect(ruleColor(css, '.fleet-rate-arrow.is-up')).toBe('var(--ts-readable-up)');
-    expect(ruleColor(css, '.fleet-rate-arrow.is-down')).toBe('var(--ts-readable-down)');
-  });
-
   it('uses light ink on the muted count only for unknown markers in the light theme', () => {
     const css = read('./dot-globe.css');
     expect(ruleColor(css, '.dot-marker-count')).toBe('#06121a');

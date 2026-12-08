@@ -1,6 +1,6 @@
 import { Suspense, useState, useMemo, useCallback } from 'react';
 import { Link, useLocation, useParams, useNavigate } from 'react-router-dom';
-import { canReturnToGlobeRoster, rememberNetworkOrigin } from '@/lib/globeRosterReturn';
+import { rememberNetworkOrigin } from '@/lib/globeRosterReturn';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Network } from 'lucide-react';
 import { NodeInfoPanel } from '@/components/NodeInfoPanel';
@@ -23,7 +23,7 @@ export function NodeDetailPage() {
   const { t, i18n } = useTranslation();
   const { uuid } = useParams<{ uuid: string }>();
   const navigate = useNavigate();
-  const { state: navigationState, key: detailKey } = useLocation();
+  const { key: detailKey } = useLocation();
   const { nodes } = useNodesContext();
   const appConfig = useAppConfig();
   const { maskName } = usePrivacyMode();
@@ -93,10 +93,7 @@ export function NodeDetailPage() {
           type="button"
           variant="ghost"
           size="sm"
-          onClick={() => {
-            if (canReturnToGlobeRoster(navigationState, uuid)) navigate(-1);
-            else navigate('/');
-          }}
+          onClick={() => navigate('/')}
           className="node-detail-back px-2 text-xs hover:bg-primary/15 hover:text-primary"
         >
           <ArrowLeft className="h-3.5 w-3.5 mr-1" aria-hidden />

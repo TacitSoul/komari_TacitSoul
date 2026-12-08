@@ -28,8 +28,7 @@ describe('shared monitoring typography', () => {
     expect(variable(css, '--ts-font-numeric')).toBe('var(--font-sans)');
   });
 
-  it('removes hard-coded monospace overrides from fleet and table UI', () => {
-    expect(read('src/components/fleet/fleet-panel.css')).not.toMatch(/font-family:\s*ui-monospace/);
+  it('uses the shared font rather than hard-coded monospace in table UI', () => {
     expect(variable(read('src/components/table/tacit-table.css'), '--tt-mono')).toBe('var(--font-sans)');
   });
 
@@ -53,7 +52,7 @@ describe('shared monitoring typography', () => {
   it('defines shared surface and control styling for all five views', () => {
     const name = new URL('src/styles/monitor-ui.css', root);
     const css = existsSync(name) ? readFileSync(name, 'utf8') : '';
-    for (const selector of ['.mcard', '.server-card', '.ztable', '.fleet-panel', '.uptime-list', '.view-tabs']) expect(css).toContain(selector);
+    for (const selector of ['.mcard', '.server-card', '.ztable', '.globe-monitor-layout', '.uptime-list', '.view-tabs']) expect(css).toContain(selector);
     expect(css).toContain('min-height: 44px');
     expect(css).not.toContain('!important');
     expect(read('src/main.tsx')).toContain("import './styles/monitor-ui.css'");
@@ -66,7 +65,7 @@ describe('shared monitoring typography', () => {
     expect(source).toMatch(/ctx\.font\s*=\s*`[^`]*\$\{style\.fontFamily\}`/);
   });
 
-  it('reserves measured phone chrome space so the fleet peek row stays above the footer', () => {
+  it('sizes the phone globe stage within the available space above the footer', () => {
     const css = read('src/styles/monitor-ui.css');
     expect(css).toMatch(/main \.globe-monitor-layout\s*\{\s*height:\s*calc\(100dvh - var\(--monitor-mobile-chrome, 9\.5rem\)\)/);
     expect(read('src/components/GlobeView.tsx')).toContain('globe-monitor-layout');

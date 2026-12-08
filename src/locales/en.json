@@ -257,7 +257,6 @@
   },
   "fleet": {
     "roster": "Nodes",
-    "locator": "Nodes",
     "title": "FLEET",
     "status": "Node status",
     "siteScope": "All nodes",

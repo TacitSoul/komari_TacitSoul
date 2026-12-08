@@ -1,5 +1,4 @@
 import { Suspense, useState, useCallback, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { wsService } from '@/services/api';
 import { ViewLoadingFallback } from '@/components/ViewLoadingFallback';
@@ -22,17 +21,8 @@ function DashboardPanels({ active, children }: { active: ViewMode; children: Rea
 export function Dashboard() {
   const { viewMode } = useViewMode();
   const [chartModal, setChartModal] = useState<{ uuid: string; name: string; tab?: 'ping' } | null>(null);
-  const navigate = useNavigate();
   const { t } = useTranslation();
   const { nodes, loading, hubNodeUuid, rosterSource, refreshNodes } = useNodesContext();
-
-  const handleViewCharts = useCallback((uuid: string, name: string) => {
-    if (viewMode === 'globe') {
-      setChartModal({ uuid, name });
-    } else {
-      navigate(`/node/${uuid}`);
-    }
-  }, [viewMode, navigate]);
 
   const handleOpenLatencyChart = useCallback((uuid: string, name: string) => {
     setChartModal({ uuid, name, tab: 'ping' });
@@ -60,7 +50,6 @@ export function Dashboard() {
               <GlobeView
                 nodes={nodes}
                 loading={loading}
-                onViewCharts={handleViewCharts}
                 hubNodeUuid={hubNodeUuid}
               />
             ) : viewMode === 'uptime' ? (

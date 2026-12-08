@@ -358,6 +358,12 @@ pre, code, kbd, samp {
   .header-mobile-site-name { display: none; }
 }
 
+@media (width >= 1024px) {
+  [data-theme] main .globe-monitor-layout {
+    height: max(256px, calc(100dvh - 8.25rem));
+  }
+}
+
 @media (width < 1024px) {
   [data-theme] main .globe-monitor-layout {
     height: calc(100dvh - var(--monitor-mobile-chrome, 9.5rem));

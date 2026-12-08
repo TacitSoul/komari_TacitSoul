@@ -2,16 +2,15 @@
 .node-traffic-trigger {
   display: inline-flex;
   flex: 0 0 auto;
-  min-height: 30px;
+  min-block-size: 30px;
+  min-inline-size: 30px;
   align-items: center;
-  gap: 5px;
-  padding-inline: 5px;
+  justify-content: center;
+  padding: 0;
   border: 0;
   border-radius: 8px;
   background: transparent;
   color: var(--ts-text-secondary);
-  font-size: var(--monitor-type-meta);
-  white-space: nowrap;
   cursor: pointer;
   transition:
     color 160ms ease,
@@ -32,7 +31,8 @@
 
 @media (pointer: coarse) {
   .node-traffic-trigger {
-    min-height: 44px;
+    min-block-size: 44px;
+    min-inline-size: 44px;
   }
 }
 
