@@ -67,6 +67,8 @@ interface Palette extends HubRoutePalette {
   fill: string;
   fillSelected: string;
   countryStroke: string;
+  chinaFill: string;
+  chinaFillSelected: string;
   chinaStroke: string;
   online: string;
   mixed: string;
@@ -88,6 +90,8 @@ const PALETTES: Record<VisualTheme, Palette> = {
     fill: 'rgba(0, 216, 255, 0.16)',
     fillSelected: 'rgba(0, 216, 255, 0.3)',
     countryStroke: 'rgba(0, 255, 255, 0.85)',
+    chinaFill: 'rgba(248, 122, 136, 0.2)',
+    chinaFillSelected: 'rgba(248, 122, 136, 0.32)',
     chinaStroke: '#fa6570',
     arcPulse: '#00e5ff',
     arcGuide: 'rgba(0, 216, 255, 0.4)',
@@ -109,6 +113,8 @@ const PALETTES: Record<VisualTheme, Palette> = {
     fill: 'rgba(29, 111, 209, 0.14)',
     fillSelected: 'rgba(29, 111, 209, 0.3)',
     countryStroke: 'rgba(29, 111, 209, 0.85)',
+    chinaFill: 'rgba(224, 92, 111, 0.16)',
+    chinaFillSelected: 'rgba(224, 92, 111, 0.28)',
     chinaStroke: '#bd2637',
     arcPulse: '#1d6fd1',
     arcGuide: 'rgba(29, 111, 209, 0.38)',
@@ -464,7 +470,9 @@ export function DotGlobe({
         const china = polygon.code === 'CN';
         ctx.beginPath();
         path(polygon.geometry as Parameters<typeof path>[0]);
-        ctx.fillStyle = selected ? s.palette.fillSelected : s.palette.fill;
+        ctx.fillStyle = china
+          ? (selected ? s.palette.chinaFillSelected : s.palette.chinaFill)
+          : (selected ? s.palette.fillSelected : s.palette.fill);
         ctx.fill();
         ctx.lineWidth = china ? 1.2 : selected ? 2 : 1.1;
         ctx.strokeStyle = china ? s.palette.chinaStroke : s.palette.countryStroke;
