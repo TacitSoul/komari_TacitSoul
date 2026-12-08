@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { adaptNodeStatus, type NodeWithStatus } from '@/services/api';
 import type { RPC2NodeStatus } from '@/lib/rpc2';
 import { NodeNetwork } from './NodeNetwork';
+import { ProbeOverview } from './network/ProbeOverview';
 import { TooltipProvider } from './ui/tooltip';
 
 const state = vi.hoisted(() => ({ privacy: false, loadError: null as string | null, loadLoading: false, telemetry: 'fresh' as 'fresh' | 'stale' | 'waiting', sampledIds: ['node-1'] as string[] }));
@@ -45,13 +46,14 @@ const render = (props = {}) => renderToStaticMarkup(createElement(
 ));
 
 describe('network ping section', () => {
-  it('keeps the ping range picker and refresh visible when no ping samples exist', () => {
+  it('keeps the ping range picker and refresh visible while the first Ping request is pending', () => {
     const html = render();
     expect(html.match(/aria-label="chart.timeRange"/g)).toHaveLength(2);
     expect(html).toContain('chart.hours6');
     expect(html).toContain('chart.days1');
     expect(html.match(/aria-label="action.refresh"/g)).toHaveLength(2);
-    expect(html).toContain('chart.noPingData');
+    expect(html).toContain('chart.pingStatsLoading');
+    expect(html).not.toContain('chart.noPingData');
   });
 
   it.each(['loading', 'error'])('keeps ping controls independent of load %s', kind => {
@@ -60,7 +62,17 @@ describe('network ping section', () => {
     const html = render();
     expect(html.match(/aria-label="chart.timeRange"/g)).toHaveLength(2);
     expect(html).toContain('chart.hours6');
+    expect(html).toContain('chart.pingStatsLoading');
+    expect(html).not.toContain('chart.noPingData');
+  });
+  it('distinguishes a completed empty Ping response from a pending request', () => {
+    const html = renderToStaticMarkup(createElement(ProbeOverview, {
+      probes: [], loading: false, error: null, rangeLabel: '1 h', rangeControlId: 'ping-ranges', onJumpToRange: () => {},
+    }));
+    expect(html).toContain('href="#ping-ranges"');
     expect(html).toContain('chart.noPingData');
+    expect(html).not.toContain('chart.pingStatsLoading');
+    expect(html).not.toContain('network-probe-table');
   });
 });
 

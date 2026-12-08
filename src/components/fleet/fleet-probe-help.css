@@ -1,0 +1,59 @@
+.fleet-probe-help,
+.fleet-probe-help-close {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--ts-border);
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  font-size: var(--monitor-type-meta);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fleet-probe-help > svg {
+  flex: none;
+}
+
+.fleet-probe-help:hover,
+.fleet-probe-help[aria-expanded="true"],
+.fleet-probe-help-close:hover {
+  background: var(--ts-fill-tertiary);
+  color: var(--foreground);
+}
+
+.fleet-probe-help:focus-visible,
+.fleet-probe-help-close:focus-visible {
+  outline: 2px solid var(--ts-ring);
+  outline-offset: 2px;
+}
+
+.fleet-probe-help-panel {
+  display: grid;
+  z-index: 90;
+  width: min(22rem, var(--radix-popover-content-available-width));
+  max-height: var(--radix-popover-content-available-height);
+  overflow: auto;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--ts-border-strong);
+  border-radius: 12px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.fleet-probe-help-close {
+  justify-self: end;
+}
+
+@media (pointer: coarse) {
+  .fleet-probe-help,
+  .fleet-probe-help-close {
+    min-height: 44px;
+  }
+}

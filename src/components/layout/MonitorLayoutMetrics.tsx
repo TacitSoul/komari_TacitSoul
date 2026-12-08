@@ -3,7 +3,10 @@ import { useLayoutEffect } from 'react';
 /** Reserve actual mobile chrome space without touching the globe renderer. */
 export function MonitorLayoutMetrics() {
   useLayoutEffect(() => {
-    const style = document.documentElement.style;
+    const root = document.documentElement;
+    const style = root.style;
+    const shortStage = 'data-monitor-short-stage';
+    const wasShort = root.hasAttribute(shortStage);
     const chrome = '--monitor-mobile-chrome';
     const stickyTop = '--monitor-sticky-top';
     const stickyBottom = '--monitor-sticky-bottom';
@@ -23,8 +26,10 @@ export function MonitorLayoutMetrics() {
         const value = `${Math.ceil(pixels)}px`;
         if (style.getPropertyValue(name) !== value) style.setProperty(name, value);
       };
-      set(chrome, headerHeight + footerHeight
-        + (Number.parseFloat(padding.paddingTop) || 0) + (Number.parseFloat(padding.paddingBottom) || 0));
+      const chromeHeight = headerHeight + footerHeight
+        + (Number.parseFloat(padding.paddingTop) || 0) + (Number.parseFloat(padding.paddingBottom) || 0);
+      set(chrome, chromeHeight);
+      root.toggleAttribute(shortStage, window.innerHeight - Math.ceil(chromeHeight) < 240);
       set(stickyTop, getComputedStyle(header).position === 'sticky' ? headerHeight : 0);
       set(stickyBottom, getComputedStyle(footer).position === 'sticky' ? footerHeight : 0);
     };
@@ -39,6 +44,7 @@ export function MonitorLayoutMetrics() {
     return () => {
       observer?.disconnect();
       window.removeEventListener('resize', schedule);
+      root.toggleAttribute(shortStage, wasShort);
       if (frame) cancelAnimationFrame(frame);
       for (const [name, value] of previous) {
         if (value) style.setProperty(name, value);

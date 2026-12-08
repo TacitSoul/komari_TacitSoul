@@ -22,7 +22,7 @@ import type { ResolvedThemeSettings } from "@/matrix/utils/themeSettings";
 
 /*
  * One latency source for the card and table views: the store, settings and selection rules the
- * matrix view uses, so every view shows the same numbers for a node.
+ * matrix view uses. Cards show the hour average, while the table prefers the latest reading.
  *
  * - Three-line mode with three tasks resolved for the node: its first line.
  * - Otherwise: the node's single-line binding.
@@ -68,6 +68,8 @@ export interface NodeLatencySummary {
   enabled: boolean;
   /** A probe is assigned to this node. */
   configured: boolean;
+  /** The backend has confirmed the assignment and the overview loaded successfully. */
+  confirmed: boolean;
   loading: boolean;
   error: boolean;
   /** Task name in three-line mode. */
@@ -76,7 +78,7 @@ export interface NodeLatencySummary {
   latest: number | null;
   /** Last hour's latency, weighted by successful samples (ms). */
   avgLatency: number | null;
-  /** Last hour's packet loss (%). */
+  /** Last hour's probe failure rate (%); packet loss only for ICMP probes. */
   loss: number | null;
   /** Time-ordered buckets covering the last hour. */
   buckets: PingOverviewBucket[];
@@ -117,6 +119,12 @@ function finiteOrNull(value: number | null | undefined): number | null {
   return value != null && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
+export function resolveTableLatencyReading({ latest, avgLatency, loading }: Pick<NodeLatencySummary, "latest" | "avgLatency" | "loading">) {
+  if (latest !== null) return { value: latest, source: "latest" } as const;
+  if (!loading && avgLatency !== null) return { value: avgLatency, source: "average" } as const;
+  return null;
+}
+
 /** Latest latency for sorting (undefined = no value, sorts last). Reads the store directly. */
 export function readNodeLatestLatency(uuid: string, settings: LatencySettings): number | undefined {
   const source = resolveLatencySource(uuid, settings);
@@ -146,6 +154,7 @@ export function useNodeLatency(uuid: string, bucketCount = 24): NodeLatencySumma
       return {
         enabled: settings.showLatency,
         configured: false,
+        confirmed: false,
         loading: false,
         error: false,
         taskName: null,
@@ -160,6 +169,7 @@ export function useNodeLatency(uuid: string, bucketCount = 24): NodeLatencySumma
     return {
       enabled: true,
       configured: true,
+      confirmed: item?.isAssigned === true && loadState === "ready",
       loading: loadState === "pending",
       error: loadState === "error",
       taskName: line?.taskName ?? null,

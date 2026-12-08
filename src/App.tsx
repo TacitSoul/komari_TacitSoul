@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, useEffect, useCallback, useMemo } from 'react';
-import { Routes, Route, useParams } from 'react-router-dom';
+import { Routes, Route, useMatch, useParams } from 'react-router-dom';
 import { EffectsOverlay } from '@/components/EffectsOverlay';
 import { Starfield } from '@/components/Starfield';
 import { AppHeader } from '@/components/layout/AppHeader';
@@ -37,6 +37,7 @@ function PublicNodeRoute({ network = false }: { network?: boolean }) {
 
 function App() {
   const { mainRef, onFocusCapture } = useNodeRouteFocus();
+  const isDashboard = Boolean(useMatch('/'));
   const [preferredView, setPreferredView] = useState(readPreferredViewMode);
 
   const { nodes, loading, refreshNodes, rosterSource, sample } = useNodes();
@@ -135,10 +136,11 @@ function App() {
             </main>
 
             <AppFooter
-              avgCpu={avgCpu}
-              cpuSampled={cpuSampled}
-              totalUp={currentRates.up}
-              totalDown={currentRates.down}
+              fleetMetrics={isDashboard && telemetry === 'fresh' ? {
+                avgCpu: cpuSampled > 0 ? avgCpu : null,
+                up: currentRates.up,
+                down: currentRates.down,
+              } : undefined}
               version={version}
               customFooter={themeConfig.custom_footer}
               hideCredit={themeConfig.hide_footer_credit}

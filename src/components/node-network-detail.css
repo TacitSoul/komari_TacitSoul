@@ -49,6 +49,141 @@
 }
 .node-network-rate-spark { max-inline-size: 100%; overflow: hidden; }
 .network-probe-name { min-inline-size: 0; overflow-wrap: anywhere; }
+
+.network-probe-overview,
+.node-network-ping-range-target { container: node-network-ping / inline-size; }
+.network-probe-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+.network-probe-heading-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-inline-size: 0;
+}
+.network-probe-heading-toggle { overflow-wrap: anywhere; }
+.network-probe-window {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  padding-inline: 8px;
+  border-radius: var(--monitor-control-radius);
+  overflow-wrap: anywhere;
+  text-underline-offset: .2em;
+}
+.network-probe-heading-toggle,
+.network-probe-window,
+.network-probe-help { min-block-size: 44px; }
+.network-probe-help { inline-size: 44px; block-size: 44px; }
+.network-probe-window:hover,
+.network-probe-window:focus-visible { text-decoration: underline; }
+.network-probe-health { padding-inline: 8px; }
+.network-probe-heading-toggle:focus-visible,
+.network-probe-window:focus-visible,
+.network-probe-help:focus-visible,
+.network-probe-trigger:focus-visible,
+.node-network-ping-range-target:focus-visible,
+.node-network-ping-ranges button:focus-visible,
+.node-network-ping-retry:focus-visible {
+  outline: 2px solid var(--monitor-focus-ink);
+  outline-offset: -2px;
+}
+.node-network-ping-ranges > div {
+  flex-wrap: wrap;
+  justify-content: center;
+  overflow: visible;
+}
+.node-network-ping-ranges button { max-inline-size: 100%; overflow-wrap: anywhere; }
+
+/* Reflow the original rows by available space, including in a narrow desktop pane.
+   Keep the real column headers for assistive tech; only the secondary columns move into details. */
+@container node-network-ping (inline-size < 42rem) {
+  .network-probe-window { padding-inline: 16px 8px; }
+  .network-probe-health,
+  .network-probe-wide-only,
+  .node-network-ping-ranges > div > div { display: none; }
+  .network-probe-table-scroll { max-block-size: none; overflow: visible; }
+  .network-probe-table,
+  .network-probe-table > tbody { display: block; min-inline-size: 0; }
+  .network-probe-table { position: relative; }
+  .network-probe-table-head {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .network-probe-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "task task" "current outcome";
+    column-gap: 12px;
+    padding: 0 12px 10px;
+  }
+  .network-probe-trigger-cell {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 4px;
+    inline-size: 44px;
+    padding: 0;
+  }
+  .network-probe-task-cell {
+    grid-area: task;
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+    min-block-size: 44px;
+    padding: 7px 0;
+    padding-inline-end: 44px;
+  }
+  .network-probe-identity { min-inline-size: 0; align-items: flex-start; line-height: 1.35; }
+  .network-probe-dot { margin-block-start: .4em; }
+  .network-probe-alert { margin-block-start: .25em; }
+  .network-probe-name,
+  .network-probe-reading { font-size: var(--monitor-type-row); line-height: 1.35; }
+  .network-probe-protocol {
+    align-self: flex-start;
+    max-inline-size: 40%;
+    margin-block-start: .1em;
+    font-size: var(--monitor-type-meta);
+    overflow-wrap: anywhere;
+  }
+  .network-probe-current { grid-area: current; align-items: flex-start; text-align: start; }
+  .network-probe-outcome { grid-area: outcome; align-items: flex-end; text-align: end; }
+  .network-probe-current,
+  .network-probe-outcome { display: flex; flex-direction: column; min-inline-size: 0; padding: 0; }
+  .network-probe-reading { display: block; max-inline-size: 100%; padding-block: 2px; white-space: normal; overflow-wrap: anywhere; }
+  .network-probe-reading-label {
+    display: block;
+    font-size: var(--monitor-type-meta);
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .network-probe-details:not([hidden]),
+  .network-probe-details > td { display: block; }
+  .network-probe-details-inner { padding-inline: 0; }
+  .network-probe-details-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+    column-gap: 12px;
+    overflow-wrap: anywhere;
+  }
+  .network-probe-trigger { inline-size: 44px; block-size: 44px; }
+  .node-network-ping-ranges button { min-inline-size: 44px; min-block-size: 44px; }
+}
+
+@media (any-pointer: coarse) {
+  .network-probe-trigger,
+  .node-network-ping-ranges button,
+  .node-network-ping-retry { min-inline-size: 44px; min-block-size: 44px; }
+}
+
 @media (min-width: 640px) {
   .node-network-rates-heading { padding-inline: 16px; }
   .node-network-rates { padding-inline: 16px; }
@@ -61,6 +196,6 @@
   .node-network-rate-spark { grid-area: spark; }
 }
 @media (width < 640px) {
-  .network-probe-identity { max-inline-size: min(100%, 12rem); }
-  .node-network-route-heading > button { min-block-size: 44px; }
+  .node-network-route-heading > button,
+  .node-network-ping-retry { min-block-size: 44px; }
 }

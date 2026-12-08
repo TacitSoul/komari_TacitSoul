@@ -162,6 +162,11 @@
     "partialHistory": "Current status is unavailable for {{count}} nodes; historical availability is still shown."
   },
   "chart": {
+    "pingStatsWindow": "Ping statistics window: {{range}}",
+    "pingRangeControl": "Ping time range",
+    "jumpToPingRange": "Go to the Ping time range controls.",
+    "latestProbeLatency": "Latest latency",
+    "pingStatsLoading": "Loading Ping statistics…",
     "expandColumn": "Expand",
     "nodeTrends": "Metric trends",
     "expandProbe": "Show statistics for {{name}}",
@@ -258,7 +263,7 @@
     "upload": "Upload",
     "download": "Download",
     "expandNodes": "Show nodes",
-    "expandList": "Full list",
+    "expandList": "View all nodes",
     "collapseNodes": "Hide nodes"
   },
   "assetStats": {
@@ -300,6 +305,14 @@
     "now": "Now"
   },
   "uptime": {
+    "reportingBasis": "Based on node reports, not a service uptime measure.",
+    "unknownLegend": "Gray means insufficient evidence, not downtime.",
+    "coverageComplete": "Full reporting coverage",
+    "coveragePartial": "Partial reporting coverage",
+    "coverageNone": "No reports",
+    "liveStatus": "Live: {{status}}",
+    "slotInsufficientEvidence": "Insufficient reporting evidence",
+    "nodeReportingTimeline": "Reporting history for {{name}}",
     "historyAvailability": "Historical availability",
     "serverAvailability": "Server availability",
     "historyRange": "Time range",
@@ -363,6 +376,7 @@
     "failedNodes": "{{count}} nodes failed to load"
   },
   "footer": {
+    "sampledAt": "Sampled at {{time}}",
     "poweredBy": "Powered by",
     "theme": "Theme"
   },
@@ -389,6 +403,10 @@
     "orbitalMonitoring": "Orbital Monitoring",
     "globalTelemetry": "Global Telemetry",
     "activeThreats": "High-load nodes",
+    "nodeWentOffline": "{{name}} went offline",
+    "nodeReturned": "{{name}} is back online",
+    "moreHighLoad_one": "{{count}} more high-load node",
+    "moreHighLoad_other": "{{count}} more high-load nodes",
     "criticalLoad": "CRITICAL LOAD",
     "criticalLoadBanner": "High CPU or memory on one or more nodes",
     "criticalLoadShort": "High load",
@@ -591,6 +609,10 @@
     "matrixOnly": "Matrix view only."
   },
   "mcard": {
+    "probeProtocolGuide": "ICMP reports packet loss. TCP and HTTP report failed checks, not packet loss. Percentages use only recorded probe attempts.",
+    "probeAnomaly": "Probe failures: {{value}}",
+    "jumpToProbeResult": "Jump to probe result",
+    "latencyHourAverage": "1 h avg.",
     "memory": "Memory",
     "disk": "Disk",
     "traffic": "Traffic",
@@ -629,6 +651,12 @@
     }
   },
   "ztable": {
+    "latencyLatest": "Latest",
+    "liveRate": "Live rate",
+    "sortDefault": "Default order",
+    "sortDescending": "Descending order",
+    "sortLatencyHint": "Sort uses latest readings only.",
+    "sortLiveRateHint": "Sort uses upload + download.",
     "openRemark": "Show note for {{name}}",
     "closeRemark": "Close",
     "name": "Name",

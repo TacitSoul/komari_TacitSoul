@@ -1,6 +1,6 @@
 import { LIVE_LINE_GAP_MS, formatReading, measuredTrafficUsed, readMetric, readNodeTotal, readWireRate } from '@/lib/liveTelemetry';
 import './node-network-detail.css';
-import { useEffect, useMemo, useState, useCallback, useRef, useId, Fragment } from "react";
+import { useEffect, useMemo, useState, useCallback, useRef, useId } from "react";
 import { useLocation, useParams, useNavigate } from "react-router-dom";
 import { canReturnToNodeDetail } from '@/lib/globeRosterReturn';
 import { useTranslation } from 'react-i18next';
@@ -11,8 +11,9 @@ import { Sparkline } from './Sparkline';
 import { ChartTimeRangeBar } from './ChartTimeRangeBar';
 import { PingCurveModeToggle } from './PingCurveModeToggle';
 import { OfflineNodeState } from './OfflineNodeState';
-import { ArrowLeft, Signal, WifiOff, ArrowUp, ArrowDown, ArrowUpDown, Gauge, Unplug, ChevronDown, ChevronRight, Info, AlertTriangle, RotateCw } from 'lucide-react';
+import { ArrowLeft, Signal, WifiOff, ArrowUp, ArrowDown, ArrowUpDown, Gauge, Unplug, AlertTriangle, RotateCw } from 'lucide-react';
 import { HudSpinner } from './HudSpinner';
+import { ProbeOverview, type ProbeSummary } from './network/ProbeOverview';
 import { apiService, type NodeWithStatus } from '../services/api';
 import { useAppConfig } from '@/hooks/useAppConfig';
 import { usePrivacyMode } from '@/hooks/usePrivacyMode';
@@ -32,7 +33,6 @@ import {
   PingLatencyLineChart,
 } from '@/components/metric-charts';
 import {
-  chartColors,
   chartCardClass,
   chartContainerClass,
   processPingRecords,
@@ -52,10 +52,17 @@ interface NodeNetworkProps {
   node?: NodeWithStatus;
 }
 
+type PingHistoryState = { uuid: string; range: PingTimeRangeId; refreshKey: number } & (
+  | { status: 'loading' }
+  | { status: 'ready'; records: PingRecord[]; tasks: TaskInfo[] }
+  | { status: 'error'; error: string }
+);
+const EMPTY_PING_TASKS: TaskInfo[] = [];
+
 export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: propNode }: NodeNetworkProps) {
   const { t } = useTranslation();
-  const taskIdPrefix = useId();
-  const failureLabel = (protocol: string | null) => t(protocol?.toLowerCase() === 'icmp' ? 'chart.icmpLoss' : 'chart.probeFailure');
+  const pingRangeControlId = useId();
+  const pingRangeControl = useRef<HTMLDivElement>(null);
   const params = useParams<{ uuid: string }>();
   const navigate = useNavigate();
   const { state: navigationState } = useLocation();
@@ -79,18 +86,20 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
   const [historicalLoadData, setHistoricalLoadData] = useState<LoadRecord[] | null>(null);
   const [historicalLoadLoading, setHistoricalLoadLoading] = useState(false);
   const [historicalLoadError, setHistoricalLoadError] = useState<string | null>(null);
-  const [pingData, setPingData] = useState<PingRecord[] | null>(null);
-  const [tasks, setTasks] = useState<TaskInfo[]>([]);
-  const [pingLoading, setPingLoading] = useState(false);
-  const [pingError, setPingError] = useState<string | null>(null);
+  const [pingHistory, setPingHistory] = useState<PingHistoryState | null>(null);
   const pingRequest = useRef(createChartRequestGuard());
   const loadRequest = useRef(createChartRequestGuard());
   const [hiddenLines, setHiddenLines] = useState<Record<string, boolean>>({});
   const [smooth, setSmooth] = useState(false);
-  const [latencyCollapsed, setLatencyCollapsed] = useState(false);
-  const [probeHelp, setProbeHelp] = useState(false);
-  const [expandedTasks, setExpandedTasks] = useState<Set<number>>(new Set());
   const isMobile = useIsMobile();
+
+  // Hide results from the previous request even before the next fetch effect runs.
+  const currentPing = pingHistory?.uuid === nodeUuid && pingHistory.range === pingTimeRange &&
+    pingHistory.refreshKey === pingRefreshKey ? pingHistory : null;
+  const pingLoading = !currentPing || currentPing.status === 'loading';
+  const pingError = currentPing?.status === 'error' ? currentPing.error : null;
+  const pingData = currentPing?.status === 'ready' ? currentPing.records : null;
+  const tasks = currentPing?.status === 'ready' ? currentPing.tasks : EMPTY_PING_TASKS;
 
   // Accept node data from parent context if available
   const state = propNode?.liveState ?? 'waiting';
@@ -159,29 +168,20 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
   const fetchPingData = useCallback(() => {
     if (!nodeUuid) return;
     const isCurrent = pingRequest.current.start();
-    setPingLoading(true);
-    setPingError(null);
-    setPingData(null);
-    setTasks([]);
+    const request = { uuid: nodeUuid, range: pingTimeRange, refreshKey: pingRefreshKey };
+    setPingHistory({ ...request, status: 'loading' });
     apiService.getPingHistory(nodeUuid, pingTimeRange, { throwOnError: true })
-      .then((pingHistory) => {
+      .then((history) => {
         if (!isCurrent()) return;
-        if (pingHistory?.records) {
-          const records = (pingHistory.records || []) as PingRecord[];
-          records.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
-          setPingData(records);
-          setTasks(pingHistory.tasks || []);
-        } else {
-          setPingData([]);
-        }
-        setPingLoading(false);
+        const records = history?.records ?? [];
+        records.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
+        setPingHistory({ ...request, status: 'ready', records, tasks: history?.tasks ?? [] });
       })
       .catch(() => {
         if (!isCurrent()) return;
-        setPingError(t('chart.fetchError'));
-        setPingLoading(false);
+        setPingHistory({ ...request, status: 'error', error: t('chart.fetchError') });
       });
-  }, [nodeUuid, pingTimeRange, t]);
+  }, [nodeUuid, pingTimeRange, pingRefreshKey, t]);
 
   const fetchHistoricalLoad = useCallback(() => {
     if (!nodeUuid || isLoadRealtime || typeof loadTimeRange !== 'number') return;
@@ -212,7 +212,7 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
     const guard = pingRequest.current;
     fetchPingData();
     return () => guard.invalidate();
-  }, [fetchPingData, pingRefreshKey]);
+  }, [fetchPingData]);
   useEffect(() => {
     const guard = loadRequest.current;
     if (!isLoadRealtime) fetchHistoricalLoad();
@@ -248,28 +248,28 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
   }, [pingData, tasks, pingTimeRange, smooth]);
 
   // Latency summary — uses backend stats when available, falls back to local calculation
-  const latencySummary = useMemo(() => {
+  const latencySummary = useMemo<ProbeSummary[]>(() => {
     if (!tasks.length) return [];
     const localStats = summarizePingRecords(pingData || [], pingTimeRange);
 
     return tasks.map(task => {
       // Use backend-provided stats when available
       if (task.avg !== undefined && task.latest !== undefined) {
-        const jitter = task.p99 !== undefined && task.p50 !== undefined
-          ? (task.p99 - task.p50) / Math.max(Math.min(task.p50, 50), 10)
-          : null;
+        const p50 = task.p50 ?? null;
+        const p99 = task.p99 ?? null;
+        const jitter = p99 !== null && p50 !== null ? (p99 - p50) / Math.max(Math.min(p50, 50), 10) : null;
         return {
           id: task.id,
           name: task.name,
-          current: task.latest,
-          avg: task.avg,
+          current: task.latest ?? null,
+          avg: task.avg ?? null,
           min: task.min ?? null,
           max: task.max ?? null,
-          p50: task.p50 ?? null,
-          p99: task.p99 ?? null,
+          p50,
+          p99,
           loss: typeof task.loss === 'number' && task.total !== 0 ? task.loss : null,
           jitter,
-          interval: task.interval,
+          interval: task.interval ?? null,
           type: task.type ?? null,
           total: task.total ?? null,
         };
@@ -282,30 +282,11 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
           current: null, avg: null, min: null, max: null,
           p50: null, p99: null, loss: null, jitter: null, total: 0,
         }),
-        interval: task.interval,
+        interval: task.interval ?? null,
         type: task.type ?? null,
       };
     });
   }, [pingData, tasks, pingTimeRange]);
-
-  // Health overview — one-line answer for "is the network healthy right now?"
-  const healthOverview = useMemo(() => {
-    if (!latencySummary.length) {
-      return { level: 'unknown' as const, avgCurrent: null, maxLoss: 0, issueCount: 0 };
-    }
-    const currents = latencySummary
-      .map(i => i.current)
-      .filter((v): v is number => v !== null);
-    const avgCurrent = currents.length
-      ? currents.reduce((a, b) => a + b, 0) / currents.length
-      : null;
-    const maxLoss = latencySummary.reduce((m, i) => Math.max(m, i.loss ?? 0), 0);
-    const issueCount = latencySummary.filter(i => (i.loss ?? 0) > 5).length;
-    const warnCount = latencySummary.filter(i => i.loss !== null && i.loss > 0 && i.loss <= 5).length;
-    const level: 'nominal' | 'degraded' | 'critical' =
-      maxLoss > 5 ? 'critical' : warnCount > 0 ? 'degraded' : 'nominal';
-    return { level, avgCurrent, maxLoss, issueCount, warnCount };
-  }, [latencySummary]);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handleLegendClick = useCallback((e: any) => {
@@ -317,7 +298,9 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
 
   if (!nodeUuid) return null;
   const displayName = maskName(nodeUuid, propName || propNode?.name || (nodeName.uuid === nodeUuid ? nodeName.name : '') || nodeUuid);
-  const latencyPanelId = `${taskIdPrefix}-latency-overview`;
+  const pingRangeLabel = pingTimeRange >= 24 && pingTimeRange % 24 === 0
+    ? t('chart.days', { count: pingTimeRange / 24 })
+    : t('chart.hours', { count: pingTimeRange });
 
   return (
     <div className="w-full space-y-5 overflow-hidden">
@@ -503,217 +486,22 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
         </div>
       )}
 
-      {/* Latency overview table — collapsible with max-height scroll + expandable detail rows */}
-      {latencySummary.length > 0 && (
-        <div className="rounded-lg border border-border/50 bg-card/80 backdrop-blur-xl overflow-hidden">
-          <div className="flex items-stretch border-b border-border/30">
-          <h2 className="min-w-0 flex-1"><button
-            type="button"
-            onClick={() => setLatencyCollapsed(c => !c)}
-            aria-expanded={!latencyCollapsed} aria-controls={latencyPanelId} aria-labelledby={`${latencyPanelId}-label ${latencyPanelId}-count`}
-            className="w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-inset"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <Signal className="h-3.5 w-3.5 text-primary shrink-0" />
-              <span id={`${latencyPanelId}-label`} className="type-panel-title">{t('chart.latencyOverview')}</span>
-              <span id={`${latencyPanelId}-count`} className="network-probe-count font-metric tabular-nums text-muted-foreground">({latencySummary.length})</span>
-              {/* Collapsed-state summary badges — remain informative when the section is closed */}
-              {latencyCollapsed && healthOverview.avgCurrent !== null && (
-                <span className="ml-2 hidden items-center gap-2 sm:flex">
-                  <span className="text-xxs font-mono text-muted-foreground tabular-nums">
-                    ~{Math.round(healthOverview.avgCurrent)}
-                    <span className="ml-0.5 text-muted-foreground">ms</span>
-                  </span>
-                  <span
-                    className={cn(
-                      'rounded px-1.5 py-px text-xxs font-mono font-bold tabular-nums',
-                      healthOverview.maxLoss > 5
-                        ? 'bg-destructive/10 text-destructive'
-                        : healthOverview.maxLoss > 0
-                          ? 'bg-warning/10 text-warning'
-                          : 'bg-success/10 text-success',
-                    )}
-                  >
-                    {t('chart.probeIssuePct', { pct: healthOverview.maxLoss.toFixed(1) })}
-                  </span>
-                </span>
-              )}
-
-            </div>
-            <ChevronDown className={cn('h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 shrink-0', latencyCollapsed && '-rotate-90')} />
-          </button></h2>
-          <button type="button" aria-label={t('chart.probeHelpLabel')} aria-expanded={probeHelp} aria-controls={`${latencyPanelId}-help`}
-            onClick={() => setProbeHelp(open => !open)} className="grid size-11 shrink-0 self-center place-items-center rounded text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
-            <Info size={15} aria-hidden />
-          </button>
-          </div>
-          <p id={`${latencyPanelId}-help`} hidden={!probeHelp} className="whitespace-pre-line px-4 py-3 text-sm text-muted-foreground">{t('chart.probeDisclaimer')}</p>
-          <div id={latencyPanelId} hidden={latencyCollapsed}>
-          {!latencyCollapsed && (
-              <div className="overflow-x-auto max-h-128 overflow-y-auto">
-                <table className="w-full min-w-140">
-                  <thead className="sticky top-0 bg-card/95 backdrop-blur-sm z-10">
-                    <tr className="border-b border-border/20">
-                      <th className="w-8 px-2 py-2.5"><span className="sr-only">{t('chart.expandColumn')}</span></th>
-                      <th className="type-hud-column px-4 py-2.5 text-left">{t('chart.taskName')}</th>
-                      <th className="type-hud-column px-4 py-2.5 text-right">{t('chart.current')}</th>
-                      <th className="type-hud-column px-4 py-2.5 text-right">{t('chart.average')}</th>
-                      <th className="type-hud-column px-4 py-2.5 text-right">{t('chart.probeOutcome')}</th>
-                      <th className="type-hud-column px-4 py-2.5 text-right">{t('chart.jitter')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {latencySummary.map(item => {
-                      const isExpanded = expandedTasks.has(item.id);
-                      const detailsId = `${taskIdPrefix}-probe-${item.id}`;
-                      const toggleExpand = () => setExpandedTasks(prev => {
-                        const next = new Set(prev);
-                        if (next.has(item.id)) next.delete(item.id); else next.add(item.id);
-                        return next;
-                      });
-                      const lossTone = item.loss === null ? 'none' : item.loss > 5 ? 'destructive' : item.loss > 0 ? 'warning' : 'success';
-                      const failure = item.loss === null ? '—' : `${item.loss.toFixed(1)}%`;
-                      return (
-                        <Fragment key={item.id}>
-                          <tr
-                            className={cn(
-                              'group cursor-pointer border-b transition-colors',
-                              isExpanded
-                                ? 'border-border/20 bg-primary/[0.07] shadow-[inset_3px_0_0_0_var(--color-primary)] hover:bg-primary/[0.09]'
-                                : lossTone === 'destructive'
-                                  ? 'border-destructive/15 bg-destructive/[0.04] shadow-[inset_3px_0_0_0_color-mix(in_oklch,var(--destructive)_45%,transparent)] hover:bg-destructive/[0.07]'
-                                  : 'border-border/10 hover:bg-muted/10 last:border-0',
-                            )}
-                            onClick={toggleExpand}
-                          >
-                            <td className="w-9 px-1 text-center align-middle">
-                              <button type="button" className="inline-grid size-11 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:size-8"
-                                aria-label={t(isExpanded ? 'chart.collapseProbe' : 'chart.expandProbe', { name: item.name })}
-                                aria-expanded={isExpanded} aria-controls={detailsId}
-                                onClick={event => { event.stopPropagation(); toggleExpand(); }}>
-                                {isExpanded ? <ChevronDown size={16} aria-hidden className="text-primary" /> : <ChevronRight size={16} aria-hidden />}
-                              </button>
-                            </td>
-                            <td className="px-4 py-2.5">
-                              <div className="network-probe-identity flex items-center gap-2">
-                                <span
-                                  className={cn(
-                                    'h-2 w-2 shrink-0 rounded-full ring-2 ring-offset-1 ring-offset-background transition-shadow',
-                                    isExpanded ? 'ring-primary/35' : 'ring-transparent',
-                                  )}
-                                  style={{ backgroundColor: chartColors[tasks.findIndex(t => t.id === item.id) % chartColors.length] }}
-                                />
-                                <span
-                                  className={cn(
-                                    'network-probe-name font-mono text-xs transition-colors',
-                                    isExpanded ? 'font-semibold text-foreground' : 'font-medium text-foreground/90',
-                                  )}
-                                >
-                                  {item.name}
-                                  </span>
-                                  {item.type && <span className="network-probe-protocol shrink-0 text-[11px] uppercase text-muted-foreground">{item.type}</span>}
-                                {lossTone === 'destructive' && !isExpanded && (
-                                  <AlertTriangle className="h-3 w-3 shrink-0 text-destructive" aria-hidden />
-                                )}
-                              </div>
-                            </td>
-                            <td className="px-4 py-2.5 text-right align-middle">
-                              <span className="whitespace-nowrap text-xs font-metric font-bold tabular-nums">
-                                {item.current !== null ? `${Math.round(item.current)} ms` : '—'}
-                              </span>
-                            </td>
-                            <td className="px-4 py-2.5 text-right align-middle">
-                              <span className="whitespace-nowrap text-xs font-metric tabular-nums text-muted-foreground">
-                                {item.avg !== null ? `${Math.round(item.avg)} ms` : '—'}
-                              </span>
-                            </td>
-                            <td className="px-4 py-2.5 text-right align-middle">
-                              <span
-                                className={cn(
-                                  'inline-flex items-center rounded px-1.5 py-0.5 text-xs font-metric font-bold tabular-nums',
-                                  lossTone === 'destructive' && 'bg-destructive/12 text-destructive ring-1 ring-destructive/25',
-                                  lossTone === 'warning' && 'bg-warning/12 text-warning ring-1 ring-warning/25',
-                                  lossTone === 'success' && 'text-success',
-                                )}
-                              >
-                                {failure}
-                                </span>
-                                <span className="block whitespace-nowrap text-[11px] text-muted-foreground">{failureLabel(item.type)}</span>
-                            </td>
-                            <td className="px-4 py-2.5 text-right align-middle">
-                              <span className={cn('text-xs font-metric tabular-nums', item.jitter !== null && item.jitter > 1 ? 'text-warning' : 'text-muted-foreground')}>
-                                {item.jitter !== null ? item.jitter.toFixed(2) : '—'}
-                              </span>
-                            </td>
-                          </tr>
-                            <tr id={detailsId} hidden={!isExpanded} className="border-b border-border/10 bg-muted/[0.12]">
-                              <td colSpan={6} className="p-0">
-                                {isExpanded && (
-                                <div className="border-t border-primary/15 px-3 pb-3 pt-0">
-                                  <div className="px-4 py-3.5">
-                                    <div className="grid grid-cols-3 gap-x-6 gap-y-3 sm:grid-cols-4 lg:grid-cols-6">
-                                  <div>
-                                    <div className="text-xs font-mono text-muted-foreground uppercase">{t('chart.min')}</div>
-                                    <div className="text-xs font-metric font-bold tabular-nums">{item.min !== null ? `${Math.round(item.min)} ms` : '—'}</div>
-                                  </div>
-                                  <div>
-                                    <div className="text-xs font-mono text-muted-foreground uppercase">{t('chart.max')}</div>
-                                    <div className="text-xs font-metric font-bold tabular-nums">{item.max !== null ? `${Math.round(item.max)} ms` : '—'}</div>
-                                  </div>
-                                  <div>
-                                    <div className="text-xs font-mono text-muted-foreground uppercase">{t('chart.average')}</div>
-                                    <div className="text-xs font-metric font-bold tabular-nums">{item.avg !== null ? `${Math.round(item.avg)} ms` : '—'}</div>
-                                  </div>
-                                  <div>
-                                    <div className="text-xs font-mono text-muted-foreground uppercase">{t('chart.current')}</div>
-                                    <div className="text-xs font-metric font-bold tabular-nums">{item.current !== null ? `${Math.round(item.current)} ms` : '—'}</div>
-                                  </div>
-                                  <div>
-                                    <div className="text-xs font-mono text-muted-foreground uppercase">{t('chart.jitter')}</div>
-                                    <div className="text-xs font-metric font-bold tabular-nums">{item.jitter !== null ? item.jitter.toFixed(2) : '—'}</div>
-                                  </div>
-                                  <div>
-                                    <div className="text-xs font-mono text-muted-foreground uppercase">P50</div>
-                                    <div className="text-xs font-metric font-bold tabular-nums">{item.p50 !== null ? `${Math.round(item.p50)} ms` : '—'}</div>
-                                  </div>
-                                  <div>
-                                    <div className="text-xs font-mono text-muted-foreground uppercase">P99</div>
-                                    <div className="text-xs font-metric font-bold tabular-nums">{item.p99 !== null ? `${Math.round(item.p99)} ms` : '—'}</div>
-                                  </div>
-                                  <div>
-                                    <div className="text-xs font-mono text-muted-foreground uppercase">{failureLabel(item.type)}</div>
-                                    <div className={cn('text-xs font-metric font-bold tabular-nums', lossTone === 'destructive' ? 'text-destructive' : lossTone === 'warning' ? 'text-warning' : 'text-foreground')}>
-                                      {failure}
-                                    </div>
-                                  </div>
-                                  <div>
-                                    <div className="text-xs font-mono text-muted-foreground uppercase">{t('chart.checkInterval')}</div>
-                                    <div className="text-xs font-metric font-bold tabular-nums">{item.interval}s</div>
-                                  </div>
-                                  <div>
-                                    <div className="text-xs font-mono text-muted-foreground uppercase">{t('chart.checkType')}</div>
-                                    <div className="text-xs font-mono font-bold uppercase">{item.type || '—'}</div>
-                                  </div>
-                                  <div>
-                                    <div className="text-xs font-mono text-muted-foreground uppercase">{t('chart.sampleCount')}</div>
-                                    <div className="text-xs font-metric font-bold tabular-nums">{item.total !== null ? item.total : '—'}</div>
-                                  </div>
-                                    </div>
-                                  </div>
-                                </div>
-                                )}
-                              </td>
-                            </tr>
-                        </Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-          )}
-          </div>
-        </div>
-      )}
+      <ProbeOverview
+        probes={latencySummary}
+        loading={pingLoading}
+        error={pingError}
+        rangeLabel={pingRangeLabel}
+        rangeControlId={pingRangeControlId}
+        onJumpToRange={() => {
+          const group = pingRangeControl.current;
+          if (!group) return;
+          const target = group.querySelector<HTMLButtonElement>('button[aria-pressed="true"]:not(:disabled)')
+            ?? group.querySelector<HTMLButtonElement>('button[aria-pressed]:not(:disabled)')
+            ?? group;
+          target.focus({ preventScroll: true });
+          target.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
+        }}
+      />
 
       {/* Load charts — time range aligned with node detail page */}
       <ChartTimeRangeBar
@@ -785,14 +573,23 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
       )}
 
       <div className="grid w-full grid-cols-1 gap-4 lg:grid-cols-2">
-        <ChartTimeRangeBar
-          value={pingTimeRange}
-          onChange={setPingTimeRange}
-          onRefresh={() => setPingRefreshKey(k => k + 1)}
-          options={pingTimeRangeOptions}
-          loading={pingLoading}
-          className="lg:col-span-2"
-        />
+        <div
+          id={pingRangeControlId}
+          ref={pingRangeControl}
+          role="group"
+          aria-label={t('chart.pingRangeControl', { defaultValue: 'Ping time range' })}
+          tabIndex={-1}
+          className="node-network-ping-range-target min-w-0 lg:col-span-2"
+        >
+          <ChartTimeRangeBar
+            value={pingTimeRange}
+            onChange={setPingTimeRange}
+            onRefresh={() => setPingRefreshKey(k => k + 1)}
+            options={pingTimeRangeOptions}
+            loading={pingLoading}
+            className="node-network-ping-ranges"
+          />
+        </div>
         <Card className={`${chartCardClass} lg:col-span-2`}>
           <CardHeader className="px-4 pt-3 pb-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold leading-none">
@@ -818,7 +615,7 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
                 <button
                   type="button"
                   onClick={fetchPingData}
-                  className="px-3 py-1.5 text-xs font-mono rounded border border-primary/30 text-primary hover:bg-primary/15 transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                  className="node-network-ping-retry px-3 py-1.5 text-xs font-mono rounded border border-primary/30 text-primary hover:bg-primary/15 transition-colors cursor-pointer inline-flex items-center gap-1.5"
                 >
                   <RotateCw className="h-3 w-3" aria-hidden />
                   {t('action.retry')}

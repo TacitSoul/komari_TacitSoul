@@ -13,6 +13,8 @@ interface MobileFleetSheetProps {
   /** Whether a new roster selection should open the sheet. */
   autoExpandOnSelect?: boolean;
   initiallyOpen?: boolean;
+  /** Keep current alerts reachable when the list covers the whole globe. */
+  openNotice?: ReactNode;
   children: ReactNode;
 }
 
@@ -28,7 +30,7 @@ const SHEET_HEIGHT: Record<SheetState, string> = {
   open: '100%',
 };
 
-export function MobileFleetSheet({ nodes, selectedNodeId, onClearSelection, autoExpandOnSelect = true, initiallyOpen = false, children }: MobileFleetSheetProps) {
+export function MobileFleetSheet({ nodes, selectedNodeId, onClearSelection, autoExpandOnSelect = true, initiallyOpen = false, openNotice, children }: MobileFleetSheetProps) {
   const { t } = useTranslation();
   const contentId = useId();
   const [{ state, compact }, setSheet] = useState<{ state: SheetState; compact: boolean }>({ state: initiallyOpen ? 'open' : 'peek', compact: false });
@@ -92,7 +94,10 @@ export function MobileFleetSheet({ nodes, selectedNodeId, onClearSelection, auto
   }, [clearRosterSelection]);
 
   // One stop per drag. Prefer sustained displacement to release velocity.
-  const onDragEnd = useCallback((_: unknown, info: PanInfo) => {
+  const onDragEnd = useCallback((event: Event, info: PanInfo) => {
+    // Motion also ends its pan session on pointercancel. Only a release
+    // commits the new stop; cancellation leaves selection and position intact.
+    if (event.type !== 'pointerup' && event.type !== 'mouseup' && event.type !== 'touchend') return;
     const direction = Math.abs(info.offset.y) > 40 ? -Math.sign(info.offset.y)
       : Math.abs(info.velocity.y) > 300 ? -Math.sign(info.velocity.y) : 0;
     if (!direction || (direction < 0 ? state === 'peek' : state === 'open')) return;
@@ -135,7 +140,7 @@ export function MobileFleetSheet({ nodes, selectedNodeId, onClearSelection, auto
         <motion.button
           type="button"
           ref={handleRef}
-          onPointerDown={() => { draggedRef.current = false; }}
+          onPointerDown={event => { if (event.isPrimary) draggedRef.current = false; }}
           onClick={toggle}
           drag="y"
           dragConstraints={{ top: 0, bottom: 0 }}
@@ -185,12 +190,13 @@ export function MobileFleetSheet({ nodes, selectedNodeId, onClearSelection, auto
       <div
         id={contentId}
         className={cn(
-          'fleet-sheet-body flex-1 min-h-0 overflow-y-auto',
+          'fleet-sheet-body flex-1 min-h-0 overflow-y-auto flex flex-col',
           expanded ? 'pointer-events-auto' : 'pointer-events-none opacity-0 invisible',
         )}
         aria-hidden={!expanded}
         inert={!expanded}
       >
+        {isOpen && openNotice}
         {children}
       </div>
     </section>

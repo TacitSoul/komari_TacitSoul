@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveLatencySource, summarizeSamples } from "@/matrix/hooks/useNodeLatency";
+import { resolveLatencySource, resolveTableLatencyReading, summarizeSamples } from "@/matrix/hooks/useNodeLatency";
 import { buildPingBuckets } from "@/matrix/hooks/usePingOverview";
 import type { PingOverviewItem } from "@/matrix/types/komari";
 
@@ -10,6 +10,18 @@ const base = {
   homepageMultiPingTaskIds: [] as number[],
   homepageMultiPingNodeTaskIds: {},
 };
+
+describe("table latency readout", () => {
+  it("prefers even a measured zero over the hour average", () => {
+    expect(resolveTableLatencyReading({ latest: 0, avgLatency: 12, loading: false })).toEqual({ value: 0, source: "latest" });
+  });
+
+  it("identifies a fallback average without substituting it for pending or missing reads", () => {
+    expect(resolveTableLatencyReading({ latest: null, avgLatency: 12, loading: false })).toEqual({ value: 12, source: "average" });
+    expect(resolveTableLatencyReading({ latest: null, avgLatency: 12, loading: true })).toBeNull();
+    expect(resolveTableLatencyReading({ latest: null, avgLatency: null, loading: false })).toBeNull();
+  });
+});
 
 describe("shared latency source", () => {
   it("is not configured without a binding, and never when latency is switched off", () => {

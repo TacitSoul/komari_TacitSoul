@@ -18,7 +18,9 @@ import { apiService, type NodeWithStatus } from '@/services/api';
 import { rpc2Client } from '@/lib/rpc2';
 import { UptimeView } from '@/components/UptimeView';
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key, i18n: { language: 'en' } }),
+}));
 vi.mock('@/lib/rpc2', () => ({ rpc2Client: { call: vi.fn() } }));
 
 afterEach(() => {
@@ -324,4 +326,7 @@ it('U10 renders a real keyboard-focusable node detail link with a visible focus 
   const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(UptimeView, { nodes: [node] })));
   expect(html).toContain('href="/node/node-link"');
   expect(html).toMatch(/<a[^>]*focus-visible:outline-ring[^>]*>.*Keyboard node.*<\/a>/);
+  expect(html).toContain('aria-describedby="uptime-reporting-basis"');
+  expect(html).toContain('Based on node reports, not a service SLA.');
+  expect(html).toContain('Gray means insufficient evidence, not downtime.');
 });

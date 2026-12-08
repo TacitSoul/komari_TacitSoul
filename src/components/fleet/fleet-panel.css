@@ -352,7 +352,9 @@
 }
 
 .fleet-row-metrics > .fleet-rate {
-  min-width: 48px;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline-start: auto;
   flex: 0 0 auto;
 }
 
@@ -441,15 +443,14 @@
 .fleet-rate {
   display: grid;
   min-width: 0;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  column-gap: 3px;
+  column-gap: 4px;
   row-gap: 0;
   font-family: var(--font-sans);
   font-size: var(--monitor-type-meta);
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
-  white-space: nowrap;
 }
 
 .fleet-rate-value {
@@ -486,11 +487,6 @@
   box-shadow: 0 0 10px color-mix(in oklch, var(--primary) 70%, transparent);
 }
 
-/* arrow sits right after the number ("239 KB/s ↑"); numbers right-aligned in the column */
-.fleet-rate-value {
-  order: 0;
-}
-
 [data-theme="deepspace"] .fleet-panel {
   --fp-ok: #34d399;
 }
@@ -504,6 +500,26 @@
 .fleet-rate-arrow {
   font-weight: 700;
 }
+
+/* Shared with the detail page's native hardware disclosure, but inside the preview. */
+.fleet-hardware-details { border-block-start: 1px solid var(--border); }
+.fleet-hardware-details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-block-size: 44px;
+  padding: 6px 10px;
+  color: var(--foreground);
+  font-size: .875rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.fleet-hardware-details > summary::-webkit-details-marker { display: none; }
+.fleet-hardware-details > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.fleet-hardware-details > summary svg { flex: none; }
+.fleet-hardware-details[open] > summary svg { transform: rotate(180deg); }
 
 /* list: thin scrollbar in the palette, fade at the bottom while more rows are below */
 .fleet-panel-list {

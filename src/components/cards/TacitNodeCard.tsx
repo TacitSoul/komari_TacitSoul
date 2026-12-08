@@ -1,10 +1,12 @@
-import { memo, useCallback, useMemo, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { memo, useCallback, useId, useMemo, type CSSProperties, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ChartLine, Folder, MessageSquareText } from 'lucide-react';
 import dayjs from 'dayjs';
 import type { NodeWithStatus } from '@/services/api';
 import { FlagIcon } from '@/components/FlagIcon';
+import { ProbeAnomaly } from '@/components/fleet/ProbeAnomaly';
+import { confirmedProbeFailure } from '@/components/fleet/probeIssue';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn, formatUptime, getRegionDisplayName } from '@/lib/utils';
 import { formatBytes } from '@/matrix/utils/format';
@@ -29,7 +31,7 @@ import { formatResourceUsage } from '@/lib/resourceUsage';
 /*
  *   header      flag + name · latency-chart button + OS logo
  *   resources   CPU (with load 1/5/15), memory, disk, traffic in a 2×2 grid of capsule bars
- *   ping        last-hour latency / packet-loss curves + live upload / download
+ *   ping        last-hour latency / probe-failure curves + live upload / download
  *   tags        node tags, group, remark (on hover), expiry and price chips
  *   offline     overlay with name, last-online time and tags; hover reveals the last snapshot
  */
@@ -118,6 +120,8 @@ export const TacitNodeCard = memo(function TacitNodeCard({
   const navigate = useNavigate();
   const now = useMinuteClock();
   const latency = useNodeLatency(node.uuid);
+  const failureId = useId();
+  const probeFailure = confirmedProbeFailure(node.status === 'online' && latency.confirmed, latency.loss, latency.buckets);
 
   const offline = node.status === 'offline';
   const stats = node.status === 'online' ? node.stats : undefined;
@@ -168,17 +172,7 @@ export const TacitNodeCard = memo(function TacitNodeCard({
     options.isLoggedIn && node.remark ? `${t('label.privateRemark')}: ${node.remark}` : null,
   ].filter((line): line is string => Boolean(line));
 
-  const open = useCallback(() => navigate(`/node/${node.uuid}`), [navigate, node.uuid]);
-  const onKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLElement>) => {
-      if (event.target !== event.currentTarget) return;
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        open();
-      }
-    },
-    [open],
-  );
+  const detailPath = `/node/${encodeURIComponent(node.uuid)}`;
   const openChart = useCallback(
     (event: MouseEvent) => {
       event.stopPropagation();
@@ -194,17 +188,13 @@ export const TacitNodeCard = memo(function TacitNodeCard({
     <div
       data-node-uuid={node.uuid}
       className={`mcard is-${node.status}`}
-      role="link"
-      tabIndex={0}
-      aria-label={node.name}
-      onClick={open}
-      onKeyDown={onKeyDown}
+      onClick={() => navigate(detailPath)}
     >
       <header className="mcard-head">
         <div className="mcard-identity">
           <FlagIcon region={node.region} size={22} className="mcard-flag" title={regionName} />
           <h3 className="mcard-name" title={node.name}>
-            {node.name}
+            <Link to={detailPath} onClick={event => event.stopPropagation()}>{node.name}</Link>
           </h3>
         </div>
         <div className="mcard-actions">
@@ -215,7 +205,6 @@ export const TacitNodeCard = memo(function TacitNodeCard({
               title={t('mcard.latencyChart')}
               aria-label={t('mcard.latencyChart')}
               onClick={openChart}
-              onKeyDown={(event) => event.stopPropagation()}
             >
               <ChartLine size={20} aria-hidden />
             </button>
@@ -233,6 +222,7 @@ export const TacitNodeCard = memo(function TacitNodeCard({
             </TooltipContent>
           </Tooltip>
         </div>
+        {probeFailure !== null && <ProbeAnomaly rate={probeFailure} targetId={failureId} taskName={latency.taskName} />}
       </header>
 
       <div className="mcard-content">
@@ -324,7 +314,12 @@ export const TacitNodeCard = memo(function TacitNodeCard({
             </div>
           </div>
 
-          <PingSummary latency={latency} up={readWireRate(stats, 'up')} down={readWireRate(stats, 'down')} />
+          <PingSummary
+            latency={latency}
+            up={readWireRate(stats, 'up')}
+            down={readWireRate(stats, 'down')}
+            failureId={probeFailure !== null ? failureId : undefined}
+          />
 
           {chips.length > 0 && (
             <div className="mcard-row is-tags" aria-label={t('mcard.tags')}>

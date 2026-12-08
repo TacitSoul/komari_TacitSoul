@@ -28,12 +28,14 @@ const MultiPingMetricCell = memo(function MultiPingMetricCell({
   density,
   label,
   redrawKey,
+  targetId,
 }: {
   line: HomepagePingDisplayLine;
   metric: MultiPingMetric;
   density: MultiPingStatusDensity;
   label: string;
   redrawKey: string;
+  targetId?: string;
 }) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const isLoading = line.loadState === "pending";
@@ -62,13 +64,19 @@ const MultiPingMetricCell = memo(function MultiPingMetricCell({
   const unavailable = isUnassigned ? tsText("后台未绑定") : waiting ? tsText("加载中") : isError ? tsText("加载失败") : tsText("无样本");
   const text = value === null ? unavailable : `${displayValue}${unit}`;
   const lastValueNotice = isError && value !== null ? tsText(" · 刷新失败，显示上次数据") : "";
+  const readingLabel = `${line.taskName} · ${label} ${text}${lastValueNotice}`;
   return (
     <div
       className="multi-ping-metric-row"
       data-probe-metric={metric}
+      id={targetId}
+      tabIndex={targetId ? -1 : undefined}
+      data-probe-anomaly-target={targetId ? "" : undefined}
+      role={targetId ? "group" : undefined}
+      aria-label={targetId ? readingLabel : undefined}
       data-load-state={line.loadState ?? "ready"}
       data-assigned={line.isAssigned ? "true" : "false"}
-      title={`${line.taskName} · ${label} ${text}${lastValueNotice}`}
+      title={readingLabel}
     >
       <div className="multi-ping-reading">
         {metric === "latency" && (
@@ -115,10 +123,14 @@ export const MultiPingStatus = memo(function MultiPingStatus({
   lines,
   density,
   className,
+  failureTaskId,
+  failureTargetId,
 }: {
   lines: HomepagePingDisplayLine[];
   density: MultiPingStatusDensity;
   className?: string;
+  failureTaskId?: number;
+  failureTargetId?: string;
 }) {
   const { t } = useTranslation();
   const { resolvedAppearance } = usePreferences();
@@ -142,7 +154,14 @@ export const MultiPingStatus = memo(function MultiPingStatus({
         {lines.map(line => (
           <div className="multi-ping-line" key={line.taskId} role="listitem">
             <MultiPingMetricCell line={line} metric="latency" label={latencyLabel} density={density} redrawKey={redrawKey} />
-            <MultiPingMetricCell line={line} metric="loss" label={failureLabel} density={density} redrawKey={redrawKey} />
+            <MultiPingMetricCell
+              line={line}
+              metric="loss"
+              label={failureLabel}
+              density={density}
+              redrawKey={redrawKey}
+              targetId={failureTaskId === line.taskId ? failureTargetId : undefined}
+            />
           </div>
         ))}
       </div>

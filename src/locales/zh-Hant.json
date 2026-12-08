@@ -162,6 +162,11 @@
     "partialHistory": "有 {{count}} 台節點的目前狀態未知，仍可查看歷史可用性。"
   },
   "chart": {
+    "pingStatsWindow": "Ping 統計時段：{{range}}",
+    "pingRangeControl": "Ping 時間範圍",
+    "jumpToPingRange": "前往 Ping 時間範圍切換。",
+    "latestProbeLatency": "最近延遲",
+    "pingStatsLoading": "正在載入 Ping 統計資料…",
     "expandColumn": "展開",
     "nodeTrends": "指標趨勢",
     "expandProbe": "展開 {{name}} 的統計",
@@ -258,7 +263,7 @@
     "upload": "上行",
     "download": "下行",
     "expandNodes": "展開節點",
-    "expandList": "展開清單",
+    "expandList": "查看全部節點",
     "collapseNodes": "收合節點"
   },
   "assetStats": {
@@ -299,6 +304,14 @@
     "now": "現在"
   },
   "uptime": {
+    "reportingBasis": "依據節點回報記錄，不代表服務可用率。",
+    "unknownLegend": "灰色表示記錄不足，不是離線。",
+    "coverageComplete": "回報覆蓋完整",
+    "coveragePartial": "回報覆蓋不足",
+    "coverageNone": "無回報記錄",
+    "liveStatus": "即時：{{status}}",
+    "slotInsufficientEvidence": "回報記錄不足",
+    "nodeReportingTimeline": "{{name}} 的回報記錄",
     "historyAvailability": "歷史可用率",
     "serverAvailability": "伺服器可用性",
     "historyRange": "時間範圍",
@@ -362,6 +375,7 @@
     "failedNodes": "{{count}} 個節點載入失敗"
   },
   "footer": {
+    "sampledAt": "採樣於 {{time}}",
     "poweredBy": "基於",
     "theme": "主題"
   },
@@ -384,6 +398,9 @@
     "orbitalMonitoring": "軌道監控",
     "globalTelemetry": "全球遙測",
     "activeThreats": "高負載節點",
+    "nodeWentOffline": "{{name}} 離線",
+    "nodeReturned": "{{name}} 恢復上線",
+    "moreHighLoad": "另有 {{count}} 台高負載",
     "criticalLoad": "負載嚴重",
     "criticalLoadBanner": "一個或多個節點 CPU 或記憶體占用過高",
     "criticalLoadShort": "高負載",
@@ -585,6 +602,10 @@
     "matrixOnly": "僅矩陣檢視。"
   },
   "mcard": {
+    "probeProtocolGuide": "ICMP 統計丟包；TCP/HTTP 統計探測失敗。百分比僅依已記錄的探測次數計算。",
+    "probeAnomaly": "探測失敗：{{value}}",
+    "jumpToProbeResult": "跳至探測結果",
+    "latencyHourAverage": "1 小時平均",
     "memory": "記憶體",
     "disk": "硬碟",
     "traffic": "流量",
@@ -623,6 +644,12 @@
     }
   },
   "ztable": {
+    "latencyLatest": "最近值",
+    "liveRate": "即時速率",
+    "sortDefault": "預設順序",
+    "sortDescending": "遞減排序",
+    "sortLatencyHint": "僅依最近值排序。",
+    "sortLiveRateHint": "依上下行速率總和排序。",
     "openRemark": "查看 {{name}} 的備註",
     "closeRemark": "關閉",
     "name": "節點名稱",

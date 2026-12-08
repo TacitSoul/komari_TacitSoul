@@ -77,10 +77,12 @@ export const PingSummary = memo(function PingSummary({
   latency,
   up,
   down,
+  failureId,
 }: {
   latency: NodeLatencySummary;
   up: number | null;
   down: number | null;
+  failureId?: string;
 }) {
   const { t } = useTranslation();
 
@@ -114,17 +116,28 @@ export const PingSummary = memo(function PingSummary({
           >
             <div className="mcard-ping-head" data-ping-metric="latency">
               <span className="mcard-ping-label">{t('mcard.latencyLabel')}</span>
-              <strong className="mcard-ping-value">{latencyText}</strong>
+              <span className="mcard-ping-reading">
+                <strong className="mcard-ping-value">{latencyText}</strong>
+                {hasLatency && <small className="mcard-ping-basis">{' '}{t('mcard.latencyHourAverage', { defaultValue: '1 h avg' })}</small>}
+              </span>
             </div>
             <Sparkline buckets={latency.buckets} metric="latency" label={`${latencyTitle} · ${t('mcard.lastHour')}`} />
           </section>
           <section
             className={`mcard-ping-panel${hasLoss ? '' : ' is-empty'}`}
+            id={failureId}
+            tabIndex={failureId ? -1 : undefined}
+            data-probe-anomaly-target={failureId ? '' : undefined}
+            role={failureId ? 'group' : undefined}
+            aria-label={failureId ? lossTitle : undefined}
             style={hasLoss ? ({ '--tc-curve': lossHeatColor(latency.loss) } as CSSProperties) : undefined}
             title={lossTitle}
           >
             <div className="mcard-ping-head" data-ping-metric="failure">
-              <span className="mcard-ping-label">{t('mcard.probeFailureLabel')}</span>
+              <span className="mcard-ping-label">
+                <span className="sr-only">{t('chart.probeFailure')}</span>
+                <span aria-hidden>{t('mcard.probeFailureLabel')}</span>
+              </span>
               <strong className="mcard-ping-value">{lossText}</strong>
             </div>
             <Sparkline buckets={latency.buckets} metric="loss" label={`${lossTitle} · ${t('mcard.lastHour')}`} />

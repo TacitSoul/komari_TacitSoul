@@ -27,7 +27,7 @@ describe('a11y audit guards', () => {
 
   it('gives the dashboard a page heading and the probe table a named expand column', () => {
     expect(read('App.tsx')).toMatch(/<h1 className="sr-only">\{siteName\}<\/h1><Dashboard \/>/);
-    expect(read('components/NodeNetwork.tsx')).toMatch(/<th className="w-8[^"]*"><span className="sr-only">\{t\('chart\.expandColumn'\)\}<\/span><\/th>/);
+    expect(read('components/network/ProbeOverview.tsx')).toMatch(/<th scope="col" role="columnheader"[^>]+><span className="sr-only">\{t\('chart\.expandColumn'\)\}<\/span><\/th>/);
   });
 
   it('does not turn a grid card into an article link or a duplicate landmark', () => {
@@ -36,10 +36,9 @@ describe('a11y audit guards', () => {
     expect(read('components/cards/PingSummary.tsx')).not.toMatch(/<section className="mcard-ping-panel is-speed"/);
   });
 
-  it('moves the feed scanline by transform and drops the steady label colour pulse', () => {
-    const css = read('index.css');
-    expect(css).not.toMatch(/@keyframes globe-feed-scanline \{[^}]*background-position/);
-    expect(css).toMatch(/@keyframes globe-feed-scanline \{\s*from \{ transform: translateX/);
-    expect(css).not.toMatch(/animation: globe-feed-label-pulse 3\.2s/);
+  it('keeps fake frame readings and the always-on ticker out of the globe', () => {
+    expect(read('components/GlobeView.tsx')).not.toMatch(/FrameCounter|globe-frame-counter/);
+    expect(read('index.css')).not.toMatch(/@keyframes globe-feed|globe-feed-scanline/);
+    expect(read('components/globe/DotGlobe.tsx')).toContain('earthSpinFps');
   });
 });

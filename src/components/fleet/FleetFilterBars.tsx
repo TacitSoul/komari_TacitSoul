@@ -12,6 +12,7 @@ import {
 } from '@/matrix/utils/homeNodes';
 import { MOBILE_VIEWPORT_QUERY } from '@/matrix/utils/mediaQuery';
 import { GroupTabs, RegionTabs } from './FilterTabs';
+import { FleetProbeHelp } from './FleetProbeHelp';
 import '@/matrix/styles/filters.css';
 
 /**
@@ -45,8 +46,7 @@ export function FleetFilterBars({ nodes, selection: { group, region }, settings 
   const showGroups = settings.isReady && settings.showGroupTabs && groupOptions.length > 0;
   // A single region is no filter at all.
   const showRegions = settings.isReady && settings.showRegionBar && regionOptions.length > 1;
-
-
+  const showProbeHelp = settings.isReady && settings.showLatency && nodes.length > 0;
 
   const { reorder } = order;
   const reorderGroups = useCallback(
@@ -58,7 +58,7 @@ export function FleetFilterBars({ nodes, selection: { group, region }, settings 
     [reorder, availableRegions],
   );
 
-  if (!showGroups && !showRegions) return null;
+  if (!showGroups && !showRegions && !showProbeHelp) return null;
 
   return (
     <div className="fleet-filter-bars">
@@ -84,6 +84,7 @@ export function FleetFilterBars({ nodes, selection: { group, region }, settings 
           onReorder={reorderRegions}
         />
       )}
+      {showProbeHelp && <FleetProbeHelp />}
     </div>
   );
 }

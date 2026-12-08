@@ -1,0 +1,46 @@
+.probe-anomaly {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 28px;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 5px;
+  border-radius: 5px;
+  color: var(--ts-readable-warning);
+  font-size: var(--monitor-type-meta);
+  font-weight: 650;
+  text-align: start;
+  cursor: pointer;
+}
+
+.probe-anomaly > svg {
+  flex: none;
+}
+
+.probe-anomaly.is-critical {
+  color: var(--ts-readable-error);
+}
+
+.probe-anomaly:hover {
+  background: var(--ts-fill-tertiary);
+}
+
+.probe-anomaly-task {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.probe-anomaly:focus-visible,
+[data-probe-anomaly-target]:focus {
+  outline: 2px solid var(--ts-ring);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .probe-anomaly {
+    min-height: 44px;
+  }
+}

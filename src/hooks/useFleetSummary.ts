@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { NodeWithStatus } from '@/services/api';
-import { readCapacity, readMetric, readWireRate, summarizeNetworkRates } from '@/lib/liveTelemetry';
+import { readMetric, readWireRate, summarizeNetworkRates } from '@/lib/liveTelemetry';
+import { isResourceCritical } from '@/lib/globeFleetStats';
 
 export interface FleetSummary {
   networkStats: { totalUp: number; totalDown: number; sampled: number };
@@ -40,7 +41,7 @@ export function useFleetSummary(nodes: NodeWithStatus[]): FleetSummary {
         cpuSum += cpu;
         cpuSampled++;
       }
-      hasCriticalNode ||= (cpu ?? 0) > 90 || (readCapacity(node.stats, 'ram', node.mem_total).percent ?? 0) > 95;
+      hasCriticalNode ||= isResourceCritical(node);
     });
 
     return {

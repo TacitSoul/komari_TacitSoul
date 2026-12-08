@@ -5,6 +5,7 @@
   --us-ok: #22a35a;
   --us-warn: #d97706;
   --us-bad: #dc2626;
+  --us-unobserved: color-mix(in oklch, var(--foreground) 16%, var(--card));
   --us-hair: color-mix(in oklch, var(--border) 75%, transparent);
 }
 
@@ -46,6 +47,29 @@
   font-weight: 650;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+.uptime-reporting-basis,
+.uptime-reporting-legend {
+  color: var(--muted-foreground);
+  font-size: var(--monitor-type-meta);
+  line-height: 1.4;
+}
+
+.uptime-reporting-legend {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 8px clamp(16px, 2.4vw, 26px);
+  border-block-end: 1px solid var(--us-hair);
+}
+
+.uptime-legend-swatch {
+  inline-size: 0.8em;
+  block-size: 0.8em;
+  flex: none;
+  border-radius: 2px;
+  background: var(--us-unobserved);
 }
 
 .uptime-list-controls,
@@ -143,15 +167,28 @@
 .uptime-row-identity { flex: 1 1 12rem; flex-wrap: wrap; }
 .uptime-row-identity .node-name { flex: 1 1 6rem; overflow-wrap: anywhere; }
 .uptime-row-identity .uptime-row-group { flex-shrink: 1; min-inline-size: 0; }
-.uptime-row-summary { margin-inline-start: auto; justify-content: flex-end; }
-.uptime-row-status {
+.uptime-row-summary {
+  margin-inline-start: auto;
+  justify-content: flex-end;
+  gap: 4px 14px;
+}
+.uptime-row-status,
+.uptime-row-history {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 2px 6px;
   color: var(--muted-foreground);
   font-size: var(--monitor-type-meta);
   line-height: 1.35;
+  overflow-wrap: anywhere;
 }
+.uptime-row-history { flex-wrap: wrap; }
+
+@media (width < 36rem) {
+  .uptime-row-summary { flex: 1 1 100%; justify-content: space-between; }
+  .uptime-row-history { margin-inline-start: auto; }
+}
+
 .uptime-row-dot {
   width: 7px;
   height: 7px;
@@ -185,20 +222,11 @@
 }
 
 .uptime-row-pct {
-  display: inline-flex;
-  justify-content: flex-end;
-  align-items: center;
-  inline-size: 8ch;
-  min-block-size: 1.35em;
+  color: var(--foreground);
   font-size: var(--monitor-type-row);
   font-variant-numeric: tabular-nums;
   font-weight: 720;
 }
-
-.uptime-row-pct.is-ok { color: var(--ts-readable-success); }
-.uptime-row-pct.is-warn { color: var(--ts-readable-warning); }
-.uptime-row-pct.is-bad { color: var(--ts-readable-error); }
-.uptime-row-pct.is-none { color: var(--muted-foreground); }
 
 /* Per-server history cells. */
 .uptime-cells {
@@ -284,7 +312,7 @@
 .uptime-cell.is-online { background: var(--us-ok); }
 .uptime-cell.is-partial { background: var(--us-warn); }
 .uptime-cell.is-offline { background: var(--us-bad); }
-.uptime-cell.is-unknown { background: color-mix(in oklch, var(--foreground) 8%, transparent); }
+.uptime-cell.is-unknown { background: var(--us-unobserved); }
 
 [data-theme="deepspace"] .uptime-cell.is-online {
   background: color-mix(in oklch, var(--us-ok) 82%, transparent);

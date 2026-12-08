@@ -348,6 +348,18 @@
 }
 
 /* latency history blocks */
+.ztable-latency-reading {
+  display: grid;
+  gap: 1px;
+}
+
+.ztable-latency-basis {
+  color: var(--tt-fg-muted);
+  font-size: var(--monitor-type-meta);
+  font-weight: 400;
+  line-height: 1.2;
+}
+
 .ztable-blocks .ztable-seg-slot {
   display: flex;
   min-width: 0;
@@ -497,6 +509,71 @@
 }
 
 /* ── phones / tablets: stacked rows ── */
+
+.ztable-stacked-sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--tt-line);
+  color: var(--tt-fg-muted);
+  font-size: 0.8125rem;
+}
+
+.ztable-stacked-sort :is(select, button) {
+  display: inline-grid;
+  min-height: 32px;
+  place-items: center;
+  border: 1px solid var(--tt-line-strong);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--tt-fg);
+  cursor: pointer;
+}
+
+.ztable-stacked-sort select {
+  min-width: 0;
+  max-width: 65%;
+  padding-inline: 8px;
+}
+
+.ztable-stacked-sort button {
+  min-width: 32px;
+}
+
+.ztable-stacked-sort button:disabled {
+  color: var(--tt-fg-muted);
+  cursor: default;
+}
+
+.ztable-stacked-sort :is(select, button:enabled):hover {
+  border-color: var(--tt-fg-muted);
+}
+
+.ztable-stacked-sort :is(select, button):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.ztable-sort-hint {
+  flex-basis: 100%;
+  font-size: var(--monitor-type-meta);
+}
+
+@media (pointer: coarse) {
+  .ztable-stacked-sort :is(select, button) {
+    min-height: 44px;
+  }
+
+  .ztable-stacked-sort select {
+    font-size: 1rem;
+  }
+
+  .ztable-stacked-sort button {
+    min-width: 44px;
+  }
+}
 
 .ztable-list {
   font-family: var(--tt-mono);

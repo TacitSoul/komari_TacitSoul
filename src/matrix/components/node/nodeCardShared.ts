@@ -54,14 +54,6 @@ export function formatOsLabel(osName: string, rawOs?: string | null): string {
   return match ? `${osName} ${match[0]}` : osName;
 }
 
-/** 节点卡片头部"查看实例详情"链接的 title 和 aria-label。 */
-export function nodeDetailLinkLabels(name: string, osName: string) {
-  return {
-    title: tsText("{0} · 查看详情", osName),
-    ariaLabel: tsText("查看 {0} 详情，系统 {1}", name, osName),
-  };
-}
-
 /** 极小但非零流量只显示一段内的细提示，避免夸大用量。 */
 export const TRAFFIC_SLIVER_RATIO = 0.1;
 

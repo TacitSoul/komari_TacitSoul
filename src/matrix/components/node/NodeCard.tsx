@@ -1,4 +1,4 @@
-import { memo, useCallback, useState, type ReactNode } from "react";
+import { memo, useCallback, useId, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -15,6 +15,8 @@ import {
   RefreshCw,
   Network,
 } from "lucide-react";
+import { ProbeAnomaly } from "@/components/fleet/ProbeAnomaly";
+import { confirmedProbeFailure, mostSevereProbeFailure } from "@/components/fleet/probeIssue";
 import { useNodeCardModel } from "@/matrix/hooks/useNodeCardModel";
 import { usePreferences } from "@/matrix/hooks/usePreferences";
 import { useMetricColorsVersion } from "@/matrix/hooks/useMetricColors";
@@ -36,7 +38,6 @@ import { NodeTodayTrafficPopover } from "./NodeTodayTrafficPopover";
 import { TrafficQuotaLabel } from "./TrafficQuotaLabel";
 import type { TrafficResetDisplay } from "@/matrix/utils/trafficReset";
 import {
-  nodeDetailLinkLabels,
   pingEmptyLabels,
   TRAFFIC_SLIVER_RATIO,
 } from "./nodeCardShared";
@@ -69,6 +70,7 @@ export const NodeCard = memo(function NodeCard({
   const redrawKey = `${resolvedAppearance}:${colorsVersion}`;
   const themeSettings = useThemeSettings();
   const model = useNodeCardModel(uuid, { includeMultiPing: true });
+  const failureId = useId();
 
   if (!model.node) {
     return (
@@ -105,10 +107,18 @@ export const NodeCard = memo(function NodeCard({
     pingError,
     isOnline,
     isOffline,
-    osName,
   } = model;
   const showConnections = themeSettings.isReady && themeSettings.showConnections;
   const limited = node.traffic_limit > 0;
+  const showMultiPing = homepagePingLines.length === HOMEPAGE_MULTI_PING_TASK_COUNT;
+  const canShowProbeIssue = themeSettings.showLatency && isOnline;
+  const worstProbe = canShowProbeIssue && showMultiPing
+    ? mostSevereProbeFailure(homepagePingLines, (line) =>
+        confirmedProbeFailure(line.isAssigned && line.loadState === "ready", line.loss, line.buckets))
+    : null;
+  const singleFailure = canShowProbeIssue && !showMultiPing && hasRealHomepagePingBinding
+    ? confirmedProbeFailure(ping.isAssigned && ping.loadState === "ready", ping.loss, pingBuckets)
+    : null;
 
   return (
     <article
@@ -120,10 +130,12 @@ export const NodeCard = memo(function NodeCard({
           node={node}
           isOffline={isOffline}
           subtitle={subtitle}
-          osName={osName}
           showTodayTraffic={showTodayTraffic}
           tags={compactFooterTags}
           renewalPrice={showCosts ? renewalPrice : null}
+          probeAnomaly={worstProbe ? (
+            <ProbeAnomaly rate={worstProbe.rate} targetId={failureId} taskName={worstProbe.probe.taskName} />
+          ) : singleFailure !== null ? <ProbeAnomaly rate={singleFailure} targetId={failureId} /> : null}
         />
 
         <div className="server-card-stack">
@@ -167,11 +179,13 @@ export const NodeCard = memo(function NodeCard({
             </div>
           )}
 
-          {themeSettings.showLatency && (homepagePingLines.length === HOMEPAGE_MULTI_PING_TASK_COUNT ? (
+          {themeSettings.showLatency && (showMultiPing ? (
             <MultiPingStatus
               lines={homepagePingLines}
               density="large"
               className="card-metric-section"
+              failureTaskId={worstProbe?.probe.taskId}
+              failureTargetId={failureId}
             />
           ) : (
             <NodeHealthSection
@@ -184,6 +198,7 @@ export const NodeCard = memo(function NodeCard({
               pingError={pingError}
               latencyColor={latencyColor}
               lossColor={lossColor}
+              failureId={singleFailure !== null ? failureId : undefined}
             />
           ))}
         </div>
@@ -202,20 +217,19 @@ function NodeCardHeader({
   node,
   isOffline,
   subtitle,
-  osName,
   showTodayTraffic,
   tags,
   renewalPrice,
+  probeAnomaly,
 }: {
   node: NodeCardNode;
   isOffline: boolean;
   subtitle: string;
-  osName: string;
   showTodayTraffic: boolean;
   tags: DisplayTag[];
   renewalPrice: string | null;
+  probeAnomaly: ReactNode;
 }) {
-  const detailLabels = nodeDetailLinkLabels(node.name, osName);
   return (
     <header className="server-card-header">
       <div className="server-card-title-row">
@@ -231,14 +245,9 @@ function NodeCardHeader({
       </div>
       <div className="server-card-actions">
         {showTodayTraffic && <NodeTodayTrafficPopover uuid={node.uuid} />}
-        <Link
-          to={`/node/${encodeURIComponent(node.uuid)}`}
-          className="server-card-detail-link"
-          title={detailLabels.title}
-          aria-label={detailLabels.ariaLabel}
-        >
+        <span className="server-card-os">
           <OsLogo value={node.os} size={15} />
-        </Link>
+        </span>
       </div>
       <NodeCardMetadata
         subtitle={subtitle}
@@ -247,6 +256,7 @@ function NodeCardHeader({
         tags={tags}
         renewalPrice={renewalPrice}
       />
+      {probeAnomaly}
     </header>
   );
 }
@@ -435,6 +445,7 @@ const NodeHealthSection = memo(function NodeHealthSection({
   pingError,
   latencyColor,
   lossColor,
+  failureId,
 }: {
   ping: PingOverviewItem;
   pingBuckets: PingOverviewBucket[];
@@ -445,6 +456,7 @@ const NodeHealthSection = memo(function NodeHealthSection({
   pingError: boolean;
   latencyColor: string;
   lossColor: string;
+  failureId?: string;
 }) {
   const { t } = useTranslation();
   const [hoveredLatencyIndex, setHoveredLatencyIndex] = useState<number | null>(null);
@@ -479,7 +491,7 @@ const NodeHealthSection = memo(function NodeHealthSection({
         <div className="server-health-head">
           <div className="server-health-label">
             <Clock3 size={13} strokeWidth={2} />
-            <span>{tsText("延迟")}</span>
+            <span>{t("mcard.latencyLabel")}</span>
           </div>
           <span
             className="server-health-value tabular"
@@ -519,11 +531,21 @@ const NodeHealthSection = memo(function NodeHealthSection({
           />
         </div>
       </div>
-      <div className="server-health-block">
+      <div
+        className="server-health-block"
+        id={failureId}
+        tabIndex={failureId ? -1 : undefined}
+        data-probe-anomaly-target={failureId ? "" : undefined}
+        role={failureId ? "group" : undefined}
+        aria-label={failureId && ping.loss !== null ? t("mcard.avgLoss", { value: `${ping.loss.toFixed(1)}%` }) : undefined}
+      >
         <div className="server-health-head">
           <div className="server-health-label">
             <Unplug size={13} strokeWidth={2} />
-            <span title={t("chart.probeFailure")}>{t("mcard.probeFailureLabel")}</span>
+            <span>
+              <span className="sr-only">{t("chart.probeFailure")}</span>
+              <span aria-hidden>{t("mcard.probeFailureLabel")}</span>
+            </span>
           </div>
           <span
             className="server-health-value tabular"

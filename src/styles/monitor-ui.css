@@ -270,7 +270,6 @@ pre, code, kbd, samp {
   outline-offset: 3px;
 }
 .network-probe-count,
-.globe-feed-time { font-size: var(--monitor-type-meta); }
 .node-network-link { min-inline-size: 28px; min-block-size: 28px; }
 @media (any-pointer: coarse) {
   .node-network-link { min-inline-size: 44px; min-block-size: 44px; }
@@ -359,13 +358,26 @@ pre, code, kbd, samp {
   .header-mobile-site-name { display: none; }
 }
 
-@media (width < 40rem) {
-  /* Only the mobile layout wrapper that owns the fleet drawer. Its old
-     fixed header estimate cannot account for the larger touch controls. */
+@media (width < 1024px) {
   [data-theme] main .globe-monitor-layout {
     height: calc(100dvh - var(--monitor-mobile-chrome, 9.5rem));
-    min-height: min(350px, 75dvh);
+    min-height: 0;
   }
+  /* When the measured chrome leaves very little height, let the document
+     scroll normally instead of pinning two bars over a minimum-height stage. */
+  [data-monitor-short-stage]:has(.globe-monitor-layout) :is(.app-header, .app-footer) {
+    position: relative;
+    inset-block: auto;
+  }
+  [data-monitor-short-stage][data-theme] main .globe-monitor-layout {
+    min-height: 240px;
+  }
+  [data-monitor-short-stage] .globe-monitor-layout .dot-globe-host {
+    touch-action: pan-y;
+  }
+}
+
+@media (width < 40rem) {
   .app-header [data-mobile-header] > button {
     flex: 1 1 auto;
     /* Lets the name below react to the room it actually gets. The button only

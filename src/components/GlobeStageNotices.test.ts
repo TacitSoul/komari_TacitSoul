@@ -1,4 +1,4 @@
-import { createElement, type ReactNode } from 'react';
+import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createInstance } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
@@ -24,11 +24,11 @@ function node(overrides: Partial<NodeWithStatus> = {}): NodeWithStatus {
   };
 }
 
-async function render(language: typeof languages[number], nodes: NodeWithStatus[], loading = false, threatDetails?: ReactNode) {
+async function render(language: typeof languages[number], nodes: NodeWithStatus[], loading = false) {
   const i18n = createInstance();
   await i18n.init({ lng: language.language, fallbackLng: false, resources: { [language.language]: { translation: language.resource } }, interpolation: { escapeValue: false } });
   return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(GlobeStageNotices, {
-    nodes, loading, threatDetails,
+    nodes, loading,
   })));
 }
 
@@ -44,15 +44,6 @@ describe.each(languages)('globe stage notices: $language', language => {
     expect(html).not.toMatch(/<button\b|globe-rotation-btn/);
     expect(html).not.toContain(language.pause);
     expect(html).not.toContain(language.resume);
-  });
-
-  it('retains provided critical-node details without introducing a control', async () => {
-    const html = await render(language, [node()], false, createElement('span', null, 'Synthetic alert detail'));
-    expect(html).not.toContain(language.resume);
-    expect(html).not.toMatch(/<button\b|globe-rotation-btn/);
-    expect(html).not.toContain(language.pause);
-    expect(html).toContain('class="globe-stage-threats"');
-    expect(html).toContain('Synthetic alert detail');
   });
 
   it('does not claim all nodes are online when the list is empty', async () => {
@@ -78,7 +69,8 @@ describe.each(languages)('globe stage notices: $language', language => {
     };
     const html = await render(language, [node({ status: 'offline' }), node({ uuid: 'busy', stats })]);
     expect(html).toContain('is-offline');
-    expect(html).toContain('is-critical');
+    expect(html.match(/data-globe-load-notice="true"/g)).toHaveLength(1);
+    expect(html).toContain('CPU 96%');
     expect(html).not.toContain(language.healthy);
     expect(html).not.toContain('>01<');
     expect(html).toContain('role="status"');

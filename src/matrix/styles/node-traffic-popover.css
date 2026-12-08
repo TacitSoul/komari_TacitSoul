@@ -1,14 +1,18 @@
 /* 今日流量与峰值悬浮窗：卡片标题旁的触发按钮 + portal 弹层 */
 .node-traffic-trigger {
-  display: inline-grid;
+  display: inline-flex;
   flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
-  place-items: center;
+  min-height: 30px;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 5px;
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--ts-text-tertiary);
+  color: var(--ts-text-secondary);
+  font-size: var(--monitor-type-meta);
+  white-space: nowrap;
+  cursor: pointer;
   transition:
     color 160ms ease,
     background 160ms ease,
@@ -26,10 +30,10 @@
   outline-offset: 1px;
 }
 
-.mini-node-card .node-traffic-trigger {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+@media (pointer: coarse) {
+  .node-traffic-trigger {
+    min-height: 44px;
+  }
 }
 
 .node-traffic-popover {

@@ -1,15 +1,17 @@
 import { formatReading, presentWireRate, readCapacity, readMetric, readNodeTotal, readWireRate } from '@/lib/liveTelemetry';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import { MessageSquareText } from 'lucide-react';
+import { ArrowDown, ArrowDownUp, ArrowUp, MessageSquareText } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import {
   createColumnHelper,
   getCoreRowModel,
   getSortedRowModel,
   useReactTable,
+  type Header,
   type SortingState,
+  type Table,
 } from '@tanstack/react-table';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import dayjs from 'dayjs';
@@ -25,6 +27,7 @@ import { useMinuteClock } from '@/matrix/hooks/useClock';
 import { usePingStoreVersion } from '@/matrix/hooks/usePingOverview';
 import {
   readNodeLatestLatency,
+  resolveTableLatencyReading,
   useLatencyFeed,
   useNodeLatency,
   type NodeLatencySummary,
@@ -48,9 +51,8 @@ import './tacit-table.css';
 
 /*
  * tags), system + uptime, CPU / memory / disk as 10-segment bracketed bars, latency with history
- * blocks, bandwidth, traffic with its limit-type badge, expiry. Sorting (react-table) and window
- * virtualisation are kept from the base theme. Latency comes from the shared store, so the table,
- * cards and matrix agree; nodes without a probe show "not configured".
+ * blocks, live transfer rate, traffic with its limit-type badge, expiry. Stacked and wide rows
+ * share the same sort state, accessors and row model. Latency comes from the shared probe store.
  */
 
 const TAG_TONE: Record<TagColor, string> = {
@@ -101,21 +103,26 @@ function LatencyCell({ uuid, online }: { uuid: string; online: boolean }) {
   if (!online) return <span className="ztable-dim">—</span>;
   if (latency.loading && latency.latest == null) return <span className="ztable-dim">{t('mcard.loading')}</span>;
 
-  const value = latency.latest ?? latency.avgLatency;
+  const reading = resolveTableLatencyReading(latency);
+  const value = reading?.value ?? null;
+  const basis = reading?.source === 'average'
+    ? t('mcard.latencyHourAverage', { defaultValue: '1 h avg' })
+    : t('ztable.latencyLatest', { defaultValue: 'Latest' });
   const withData = latency.buckets.filter((bucket) => bucket.value != null).length;
-  const label = t('ztable.latencyHistory', { count: withData });
+  const historyWindow = t('mcard.lastHour');
+  const label = `${t('ztable.latencyHistory', { count: withData })} · ${historyWindow}`;
   return (
-    <span
-      className="ztable-metric ztable-blocks"
-      title={latency.taskName ? `${latency.taskName} · ${t('mcard.lastHour')}` : t('mcard.lastHour')}
-    >
-      <span
-        className="ztable-metric-value ztable-latency-value"
-        style={value != null ? ({ '--tt-value': latencyHeatColor(value) } as CSSProperties) : undefined}
-      >
-        {formatLatency(value)}
+    <span className="ztable-metric ztable-blocks">
+      <span className="ztable-metric-value ztable-latency-reading" data-latency-source={reading?.source}>
+        <span
+          className="ztable-latency-value"
+          style={value != null ? ({ '--tt-value': latencyHeatColor(value) } as CSSProperties) : undefined}
+        >
+          {formatLatency(value)}
+        </span>
+        {reading && <small className="ztable-latency-basis">{' '}{basis}</small>}
       </span>
-      <span className="ztable-track" role="img" aria-label={label}>
+      <span className="ztable-track" role="img" aria-label={label} title={latency.taskName ? `${latency.taskName} · ${historyWindow}` : historyWindow}>
         <span className="ztable-segments" style={{ gridTemplateColumns: `repeat(${LATENCY_BLOCKS}, minmax(0, 1fr))` }}>
           {latency.buckets.map((bucket) => {
             const has = bucket.value != null;
@@ -126,7 +133,7 @@ function LatencyCell({ uuid, online }: { uuid: string; online: boolean }) {
                 title={
                   has
                     ? `${clock(bucket.startAt)}–${clock(bucket.endAt)} · ${formatLatency(bucket.value)}${
-                        bucket.loss ? ` · ${t('ztable.loss', { value: bucket.loss.toFixed(1) })}` : ''
+                        bucket.loss ? ` · ${t('chart.probeFailure')} ${bucket.loss.toFixed(1)}%` : ''
                       }`
                     : undefined
                 }
@@ -178,14 +185,15 @@ function TagLine({ tags, max = 2 }: { tags: string; max?: number }) {
 
 function Remark({ node, isLoggedIn }: { node: NodeWithStatus; isLoggedIn: boolean }) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   const lines = [
     node.public_remark ? `${t('label.remark')}: ${node.public_remark}` : null,
     isLoggedIn && node.remark ? `${t('label.privateRemark')}: ${node.remark}` : null,
   ].filter((line): line is string => Boolean(line));
   if (lines.length === 0) return null;
   return (
-    <Popover.Root>
-      <Popover.Trigger asChild>
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild {...(!open && { 'aria-controls': undefined })}>
         <button
           type="button"
           className="ztable-remark"
@@ -287,7 +295,7 @@ function usage(node: NodeWithStatus, kind: 'cpu' | 'ram' | 'disk'): number | und
   return readCapacity(node.stats, kind, kind === 'ram' ? node.mem_total : node.disk_total).percent ?? undefined;
 }
 
-function bandwidth(node: NodeWithStatus): number | undefined {
+function liveRateSortValue(node: NodeWithStatus): number | undefined {
   const up = readWireRate(node.stats, 'up');
   const down = readWireRate(node.stats, 'down');
   return up === null || down === null ? undefined : up + down;
@@ -425,20 +433,74 @@ function SortHeader({
   label,
   sorted,
   onToggle,
+  hint,
 }: {
   label: string;
   sorted: false | 'asc' | 'desc';
   onToggle?: (event: unknown) => void;
+  hint?: string;
 }) {
+  const hintId = useId();
   return (
     <th scope="col" aria-sort={sorted ? (sorted === 'asc' ? 'ascending' : 'descending') : 'none'}>
-      <button type="button" className={`ztable-sort${sorted ? ' is-active' : ''}`} onClick={onToggle}>
+      <button
+        type="button"
+        className={`ztable-sort${sorted ? ' is-active' : ''}`}
+        aria-describedby={hint ? hintId : undefined}
+        title={hint}
+        onClick={onToggle}
+      >
         {label}
         <span className="ztable-sort-mark" aria-hidden>
           {sorted ? ` ${sorted === 'asc' ? '▲' : '▼'}` : ' ·'}
         </span>
       </button>
+      {hint && <span className="sr-only" id={hintId}>{hint}</span>}
     </th>
+  );
+}
+
+function sortLabel(header: Header<NodeWithStatus, unknown>) {
+  const label = header.column.columnDef.header;
+  return String(typeof label === 'function' ? label(header.getContext()) : label ?? '');
+}
+
+type SortHints = Partial<Record<string, string>>;
+
+function StackedSort({ table, sortHints }: { table: Table<NodeWithStatus>; sortHints: SortHints }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const headers = table.getFlatHeaders().filter(header => header.column.getCanSort());
+  const current = table.getState().sorting.find(sort => headers.some(header => header.column.id === sort.id));
+  const hint = current && sortHints[current.id];
+
+  return (
+    <div className="ztable-stacked-sort">
+      <label htmlFor={id}>{t('filter.sortShort')}</label>
+      <select
+        id={id}
+        value={current?.id ?? ''}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        onChange={event => {
+          const selected = event.currentTarget.value;
+          if (!selected) table.resetSorting(true);
+          else table.getColumn(selected)?.toggleSorting(undefined, false);
+        }}
+      >
+        <option value="">{t('ztable.sortDefault', { defaultValue: 'Default order' })}</option>
+        {headers.map(header => <option key={header.id} value={header.column.id}>{sortLabel(header)}</option>)}
+      </select>
+      <button
+        type="button"
+        aria-label={t('ztable.sortDescending', { defaultValue: 'Descending order' })}
+        aria-pressed={current?.desc ?? false}
+        disabled={!current}
+        onClick={() => table.setSorting(old => old.map(sort => sort.id === current?.id ? { ...sort, desc: !sort.desc } : sort))}
+      >
+        {!current ? <ArrowDownUp size={16} aria-hidden /> : current.desc ? <ArrowDown size={16} aria-hidden /> : <ArrowUp size={16} aria-hidden />}
+      </button>
+      {hint && <span id={`${id}-hint`} className="ztable-sort-hint">{hint}</span>}
+    </div>
   );
 }
 
@@ -463,9 +525,15 @@ export default function TacitNodeTable({ nodes, allNodes }: { nodes: NodeWithSta
     [settings, isLoggedIn, now],
   );
 
-  const sortingByLatency = sorting[0]?.id === 'latency';
-  // Re-sort when latency data changes, but only while the table is sorted by latency.
-  const pingVersion = usePingStoreVersion(sortingByLatency && settings.showLatency);
+  const sortingByLatency = settings.showLatency && sorting.some(sort => sort.id === 'latency');
+  const pingVersion = usePingStoreVersion(sortingByLatency);
+  // TanStack caches accessor values on the row model, not the column definitions.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const tableData = useMemo(() => sortingByLatency ? nodes.slice() : nodes, [nodes, sortingByLatency, pingVersion]);
+  const sortHints: SortHints = {
+    latency: t('ztable.sortLatencyHint', { defaultValue: 'Sort uses latest readings only.' }),
+    bandwidth: t('ztable.sortLiveRateHint', { defaultValue: 'Sort uses upload + download.' }),
+  };
 
   const columns = useMemo(
     () => [
@@ -483,20 +551,18 @@ export default function TacitNodeTable({ nodes, allNodes }: { nodes: NodeWithSta
             }),
           ]
         : []),
-      columnHelper.accessor((node) => bandwidth(node), { id: 'bandwidth', header: () => t('ztable.bandwidth'), sortUndefined: 'last' }),
+      columnHelper.accessor(liveRateSortValue, { id: 'bandwidth', header: () => t('ztable.liveRate', { defaultValue: 'Live rate' }), sortUndefined: 'last' }),
       columnHelper.accessor(
         (node) => nodeTrafficCell(node).sortValue,
         { id: 'traffic', header: () => t('mcard.traffic'), sortUndefined: 'last' },
       ),
       columnHelper.accessor((node) => expirySortValue(node), { id: 'expiry', header: () => t('ztable.expiry'), sortUndefined: 'last' }),
     ],
-    // pingVersion: rebuild accessors so a latency sort sees fresh values.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [settings, t, pingVersion],
+    [settings, t],
   );
 
   const table = useReactTable({
-    data: nodes,
+    data: tableData,
     columns,
     state: { sorting },
     onSortingChange: setSorting,
@@ -515,7 +581,11 @@ export default function TacitNodeTable({ nodes, allNodes }: { nodes: NodeWithSta
   useEffect(() => {
     updateScrollMargin();
     const observer = new ResizeObserver(updateScrollMargin);
-    if (bodyRef.current) observer.observe(bodyRef.current);
+    if (bodyRef.current) {
+      observer.observe(bodyRef.current);
+      // The sort hint can change the body offset without resizing the body itself.
+      if (bodyRef.current.parentElement) observer.observe(bodyRef.current.parentElement);
+    }
     window.addEventListener('resize', updateScrollMargin);
     return () => {
       observer.disconnect();
@@ -543,6 +613,7 @@ export default function TacitNodeTable({ nodes, allNodes }: { nodes: NodeWithSta
 
   return (
     <div className="ztable">
+      {stacked && rows.length > 0 && <StackedSort table={table} sortHints={sortHints} />}
       <div ref={bodyRef}>
         {stacked ? (
           <div className="ztable-list">
@@ -568,13 +639,10 @@ export default function TacitNodeTable({ nodes, allNodes }: { nodes: NodeWithSta
                     {group.headers.map((header) => (
                       <SortHeader
                         key={header.id}
-                        label={String(
-                          typeof header.column.columnDef.header === 'function'
-                            ? header.column.columnDef.header(header.getContext())
-                            : header.column.columnDef.header ?? '',
-                        )}
+                        label={sortLabel(header)}
                         sorted={header.column.getIsSorted()}
                         onToggle={header.column.getToggleSortingHandler()}
+                        hint={sortHints[header.column.id]}
                       />
                     ))}
                   </tr>

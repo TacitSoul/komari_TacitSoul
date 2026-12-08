@@ -162,6 +162,11 @@
     "partialHistory": "有 {{count}} 台节点的当前状态未知，仍可查看历史可用性。"
   },
   "chart": {
+    "pingStatsWindow": "Ping 统计窗口：{{range}}",
+    "pingRangeControl": "Ping 时间范围",
+    "jumpToPingRange": "前往 Ping 时间范围切换。",
+    "latestProbeLatency": "最近延迟",
+    "pingStatsLoading": "正在加载 Ping 统计数据…",
     "expandColumn": "展开",
     "nodeTrends": "指标趋势",
     "expandProbe": "展开 {{name}} 的统计",
@@ -258,7 +263,7 @@
     "upload": "上行",
     "download": "下行",
     "expandNodes": "展开节点",
-    "expandList": "展开列表",
+    "expandList": "查看全部节点",
     "collapseNodes": "收起节点"
   },
   "assetStats": {
@@ -299,6 +304,14 @@
     "now": "现在"
   },
   "uptime": {
+    "reportingBasis": "基于节点上报记录，不代表服务可用率。",
+    "unknownLegend": "灰色表示记录不足，不是离线。",
+    "coverageComplete": "上报覆盖完整",
+    "coveragePartial": "上报覆盖不足",
+    "coverageNone": "无上报记录",
+    "liveStatus": "实时：{{status}}",
+    "slotInsufficientEvidence": "上报记录不足",
+    "nodeReportingTimeline": "{{name}} 的上报记录",
     "historyAvailability": "历史可用率",
     "serverAvailability": "服务器可用性",
     "historyRange": "时间范围",
@@ -362,6 +375,7 @@
     "failedNodes": "{{count}} 个节点加载失败"
   },
   "footer": {
+    "sampledAt": "采样于 {{time}}",
     "poweredBy": "基于",
     "theme": "主题"
   },
@@ -384,6 +398,9 @@
     "orbitalMonitoring": "轨道监控",
     "globalTelemetry": "全球遥测",
     "activeThreats": "高负载节点",
+    "nodeWentOffline": "{{name}} 离线",
+    "nodeReturned": "{{name}} 恢复在线",
+    "moreHighLoad": "另有 {{count}} 台高负载",
     "criticalLoad": "负载严重",
     "criticalLoadBanner": "一个或多个节点 CPU 或内存占用过高",
     "criticalLoadShort": "高负载",
@@ -585,6 +602,10 @@
     "matrixOnly": "仅矩阵视图。"
   },
   "mcard": {
+    "probeProtocolGuide": "ICMP 统计丢包；TCP/HTTP 统计探测失败。百分比仅按已记录的探测次数计算。",
+    "probeAnomaly": "探测失败：{{value}}",
+    "jumpToProbeResult": "跳到探测结果",
+    "latencyHourAverage": "1 小时均值",
     "memory": "内存",
     "disk": "硬盘",
     "traffic": "流量",
@@ -623,6 +644,12 @@
     }
   },
   "ztable": {
+    "latencyLatest": "最近值",
+    "liveRate": "实时速率",
+    "sortDefault": "默认顺序",
+    "sortDescending": "降序",
+    "sortLatencyHint": "只按最近值排序。",
+    "sortLiveRateHint": "按上下行速率之和排序。",
     "openRemark": "查看 {{name}} 的备注",
     "closeRemark": "关闭",
     "name": "节点名称",

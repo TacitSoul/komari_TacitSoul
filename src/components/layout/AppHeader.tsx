@@ -228,6 +228,8 @@ export function AppHeader({ siteName, siteDescription, logoSrc, hasCriticalNode 
   const { themeConfig } = appConfig;
 
   const isDashboard = location.pathname === '/';
+  // The globe names the affected node and metric in its stage notice.
+  const showLoadBanner = hasCriticalNode && !(isDashboard && viewMode === 'globe');
 
   const viewButtons = useMemo<ViewTab<ViewMode>[]>(() => {
     const all: ViewTab<ViewMode>[] = [
@@ -277,7 +279,7 @@ export function AppHeader({ siteName, siteDescription, logoSrc, hasCriticalNode 
               <img src={logoSrc} alt="" aria-hidden className="h-7 w-7 shrink-0 rounded-md" />
               <span className="truncate text-xl font-bold font-display">{siteName}</span>
             </button>
-            {hasCriticalNode && <CriticalLoadBanner />}
+            {showLoadBanner && <CriticalLoadBanner />}
           </div>
           <div className="flex min-w-0 items-center gap-3">
             <ViewTabs
@@ -305,7 +307,7 @@ export function AppHeader({ siteName, siteDescription, logoSrc, hasCriticalNode 
             <span className="header-mobile-site-name truncate text-[clamp(1rem,4.6vw,1.125rem)] font-bold font-display leading-none tracking-[-0.02em]">{siteName}</span>
           </button>
           <div className="header-mobile-load-slot" aria-live="polite" aria-atomic="true">
-            {hasCriticalNode && <CriticalLoadBanner compact />}
+            {showLoadBanner && <CriticalLoadBanner compact />}
           </div>
           <HeaderUtilityControls layout="mobile" />
         </div>

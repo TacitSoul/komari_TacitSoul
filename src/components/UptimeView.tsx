@@ -1,15 +1,10 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
-import { AlertTriangle, ChevronRight } from 'lucide-react';
-import { HudSpinner } from './HudSpinner';
 import { UptimeListControls } from './uptime/UptimeListControls';
-import { UptimeNodeTimeline } from './uptime/UptimeNodeTimeline';
+import { UptimeNodeRow } from './uptime/UptimeNodeRow';
 import './uptime/uptime-list.css';
-import { RegionFlag } from './RegionFlag';
 import { apiService } from '@/services/api';
 import type { NodeWithStatus } from '@/services/api';
-import { cn } from '@/lib/utils';
 import { useAppConfig } from '@/hooks/useAppConfig';
 import {
   computeUptime,
@@ -27,9 +22,6 @@ import {
 /* ──────────────────────────────────────────────────────────────
    Constants
    ────────────────────────────────────────────────────────────── */
-/** SLO threshold for each node's availability reading. */
-const SLO_THRESHOLD = 99.9;
-
 /** Refresh histories at this cadence using one shared view timer. */
 const NODE_REFRESH_INTERVAL = 2 * 60_000;
 
@@ -88,86 +80,6 @@ function useLazyVisible() {
 
 
 
-/* ──────────────────────────────────────────────────────────────
-   Single node row — list-row treatment
-   ────────────────────────────────────────────────────────────── */
-interface NodeRowProps {
-  node: NodeWithStatus;
-  uptime: UptimeResult | null;
-  loading: boolean;
-  failed: boolean;
-  onRetry: () => void;
-}
-
-const NodeRow = memo(function NodeRow({ node, uptime, loading, failed, onRetry }: NodeRowProps) {
-  const { t } = useTranslation();
-  const current = node.liveState ?? node.status;
-  const statusKey = current === 'online' ? 'status.online' : 'status.offline';
-  const pct = uptime?.uptimePercent ?? null;
-  const incidents = uptime?.offlineSlots ?? 0;
-
-  const pctTone = pct === null ? 'is-none' : pct >= SLO_THRESHOLD ? 'is-ok' : pct >= 95 ? 'is-warn' : 'is-bad';
-
-  return (
-    <div data-node-uuid={node.uuid} className="uptime-row group relative px-3 py-2.5 sm:px-4 sm:py-3">
-      <div className="flex flex-col gap-2">
-        <Link to={`/node/${node.uuid}`} className="uptime-row-head rounded focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
-          <span className="uptime-row-identity">
-            <RegionFlag region={node.region} size="sm" />
-            <span className="node-name min-w-0 text-sm group-hover:text-primary transition-colors">{node.name}</span>
-            {node.group && <span className="uptime-row-group" title={node.group}>{node.group}</span>}
-          </span>
-
-          <span className="uptime-row-summary">
-            {(current === 'online' || current === 'offline') && (
-              <span className="uptime-row-status" data-live-state={current}>
-                <span className={cn('uptime-row-dot', `is-${current}`)} aria-hidden />
-                {t(statusKey)}
-              </span>
-            )}
-            {incidents > 0 && (
-              <span className="hidden sm:inline-flex items-center gap-1 text-xxs font-metric font-bold text-destructive bg-destructive/10 border border-destructive/30 px-1.5 py-0.5 rounded">
-                <AlertTriangle className="h-3 w-3" />
-                {t('uptime.downSlots', { count: incidents })}
-              </span>
-            )}
-            <span className={cn('uptime-row-pct', loading && !uptime ? 'is-none' : pctTone)}>
-              {loading && !uptime ? (
-                <HudSpinner size="sm" className="text-muted-foreground" />
-              ) : pct !== null ? (
-                <><span className="sr-only">{t('uptime.historyAvailability')}{' '}</span>{pct.toFixed(2)}%</>
-              ) : (
-                <span role="img" aria-label={t('uptime.noDataAvailable')}>—</span>
-              )}
-            </span>
-            <ChevronRight className="uptime-row-chevron" aria-hidden />
-          </span>
-        </Link>
-
-        {failed && (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
-            <span>{t(uptime ? 'uptime.stale' : 'uptime.loadFailed')}</span>
-            <button type="button" className="rounded underline focus-visible:outline-2 focus-visible:outline-ring" onClick={onRetry} disabled={loading}>
-              {t('action.retry')}
-            </button>
-          </div>
-        )}
-
-        <div className="relative pt-[3px]">
-          {uptime ? (
-            <UptimeNodeTimeline slots={uptime.slots} name={node.name} />
-          ) : loading ? (
-            <div className="uptime-cells is-loading" />
-          ) : (
-            <div className="h-6 rounded bg-muted/10 flex items-center justify-center border border-dashed border-border/40">
-              <span className="text-xs text-muted-foreground">{t('uptime.noData')}</span>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-});
 
 /* ──────────────────────────────────────────────────────────────
    Module-level history cache
@@ -314,7 +226,7 @@ const LazyNodeRow = memo(function LazyNodeRow({
 
   return (
     <div ref={ref}>
-      <NodeRow node={node} uptime={uptime} loading={loading} failed={failed} onRetry={() => setRetryKey(k => k + 1)} />
+      <UptimeNodeRow node={node} uptime={uptime} loading={loading} failed={failed} onRetry={() => setRetryKey(k => k + 1)} />
     </div>
   );
 });
@@ -453,9 +365,14 @@ function UptimeRangeView({ nodes, rangeHours, retentionHours, uptimeRanges, rang
   }, [cache, rangeHours]);
 
   return (
-    <section className="uptime-view uptime-list" aria-labelledby="uptime-list-heading">
+    <section className="uptime-view uptime-list" aria-labelledby="uptime-list-heading" aria-describedby="uptime-reporting-basis">
       <header className="uptime-list-toolbar">
-        <h2 id="uptime-list-heading">{t('uptime.serverAvailability')}</h2>
+        <div>
+          <h2 id="uptime-list-heading">{t('uptime.serverAvailability')}</h2>
+          <p id="uptime-reporting-basis" className="uptime-reporting-basis">
+            {t('uptime.reportingBasis', { defaultValue: 'Based on node reports, not a service SLA.' })}
+          </p>
+        </div>
         {visibleList.length > 0 && (
           <UptimeListControls
             ranges={uptimeRanges}
@@ -468,21 +385,27 @@ function UptimeRangeView({ nodes, rangeHours, retentionHours, uptimeRanges, rang
         )}
       </header>
       {visibleList.length > 0 ? (
-        <div className="uptime-list-rows">
-          {visibleList.map((node, index) => (
-            <LazyNodeRow
-              key={node.uuid}
-              node={node}
-              rangeHours={rangeHours}
-              retentionHours={retentionHours}
-              cache={cache}
-              now={now}
-              onResult={handleResult}
-              forceKey={forceKey}
-              indexHint={index}
-            />
-          ))}
-        </div>
+        <>
+          <p className="uptime-reporting-legend">
+            <span className="uptime-legend-swatch" aria-hidden />
+            <span>{t('uptime.unknownLegend', { defaultValue: 'Gray means insufficient evidence, not downtime.' })}</span>
+          </p>
+          <div className="uptime-list-rows">
+            {visibleList.map((node, index) => (
+              <LazyNodeRow
+                key={node.uuid}
+                node={node}
+                rangeHours={rangeHours}
+                retentionHours={retentionHours}
+                cache={cache}
+                now={now}
+                onResult={handleResult}
+                forceKey={forceKey}
+                indexHint={index}
+              />
+            ))}
+          </div>
+        </>
       ) : <p className="uptime-list-empty">{t('uptime.noVisibleServers')}</p>}
     </section>
   );

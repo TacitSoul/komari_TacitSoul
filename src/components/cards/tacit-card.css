@@ -56,7 +56,7 @@
   background: color-mix(in oklch, var(--tc-on-surface) 8%, var(--tc-surface));
 }
 
-.mcard:focus-visible {
+.mcard:has(.mcard-name a:focus-visible) {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
@@ -64,11 +64,16 @@
 /* ── header ── */
 
 .mcard-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 2px 12px;
   padding: var(--tc-pad) var(--tc-pad) 8px;
+}
+
+.mcard-head > .probe-anomaly {
+  grid-column: 1 / -1;
+  justify-self: start;
 }
 
 .mcard-identity {
@@ -378,6 +383,19 @@
   overflow-wrap: anywhere;
 }
 
+.mcard-ping-reading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 4px;
+}
+
+.mcard-ping-basis {
+  color: var(--tc-on-surface-variant);
+  font-size: var(--monitor-type-meta);
+  line-height: 1.2;
+}
+
 .mcard-ping-icon {
   display: inline-flex;
   width: 20px;
@@ -548,7 +566,7 @@
 }
 
 .mcard:hover .mcard-offline,
-.mcard:focus-visible .mcard-offline {
+.mcard:has(.mcard-name a:focus-visible) .mcard-offline {
   opacity: 0;
 }
 

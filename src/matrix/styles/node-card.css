@@ -63,6 +63,7 @@
 
 .server-card-title-row {
   display: flex;
+  align-self: center;
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -95,24 +96,17 @@
   color: color-mix(in srgb, var(--ts-status-offline) 72%, var(--ts-text-primary) 28%);
 }
 
-.server-card-detail-link {
+.server-card-os {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  width: 30px;
+  width: 20px;
   height: 30px;
-  border-radius: 8px;
-  color: var(--ts-text-tertiary);
-  background: transparent;
-  border: 0;
-  transition:
-    color 160ms ease,
-    background 160ms ease,
-    outline-color 160ms ease;
 }
-.server-card-detail-link:hover {
-  color: var(--ts-progress-cpu);
-  background: var(--ts-fill-tertiary);
+
+.server-card-header > .probe-anomaly {
+  grid-column: 1 / -1;
+  justify-self: start;
 }
 
 .server-card-subtitle {

@@ -1,18 +1,18 @@
 import { countNodeStatuses, formatReading, measuredTrafficUsed, presentWireRate, readCapacity, readMetric, readNodeTotal } from '@/lib/liveTelemetry';
-import { useState, useMemo, useRef, useEffect, useLayoutEffect, useCallback, memo } from 'react';
+import { useState, useMemo, useRef, useEffect, useLayoutEffect, useCallback, useId, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { clearGlobeRoster, readGlobeRoster, rememberGlobeRoster, type RosterPosition } from '@/lib/globeRosterReturn';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowLeft, Cpu, HardDrive, MemoryStick, Network, BarChart3, ExternalLink, Server, Layers, Search, X, Activity, ListFilter, MapPin, Terminal, Clock, Gauge } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ArrowDown, ChevronDown, Cpu, HardDrive, MemoryStick, Network, BarChart3, ExternalLink, Server, Layers, Search, X, Activity, ListFilter, MapPin, Terminal, Clock, Gauge } from 'lucide-react';
 import { SystemIcon } from '@/lib/systemIcon';
 import { safeStorage } from '@/lib/safeStorage';
 import type { NodeWithStatus } from '@/services/api';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { FlagIcon } from './FlagIcon';
-import { cn, getRegionDisplayName, formatSpeed, formatSpeedCompact, formatBytes, formatUptime, getUsageStatus, formatTrafficType, getExpiryStatus, formatExpiry } from '@/lib/utils';
+import { cn, getRegionDisplayName, formatSpeed, formatBytes, formatUptime, getUsageStatus, formatTrafficType, getExpiryStatus, formatExpiry } from '@/lib/utils';
 import type { TrafficLimitType } from '@/lib/utils';
 import { useAppConfig } from '@/hooks/useAppConfig';
 import { useFleetNameColumn } from '@/hooks/useFleetNameColumn';
@@ -101,9 +101,10 @@ function NodeRowContentInner({
   const ramUsage = ram.percent;
   const sidebarCpuLine = `${t('label.cpu')} ${formatResourceUsage(cpuUsage, 0)}`;
   const sidebarRamLine = `${t('label.ram')} ${formatResourceUsage(ramUsage, 0)}`;
-  const sidebarNetLine = stats
-    ? `↑${presentWireRate(stats, 'up', formatSpeed)} ↓${presentWireRate(stats, 'down', formatSpeed)}`
-    : '';
+  const readingId = useId();
+  const up = presentWireRate(stats, 'up', formatSpeed);
+  const down = presentWireRate(stats, 'down', formatSpeed);
+  const sidebarNetLine = `${t('label.uploadShort')} ${up} · ${t('label.downloadShort')} ${down}`;
   const tagList = parseTagList(node.tags);
   // The chip column is narrow: show the group (or the first tag) whole; the rest fold into +N.
   const maxVisibleTags = node.group ? 0 : 1;
@@ -120,6 +121,8 @@ function NodeRowContentInner({
       type="button"
       onClick={() => onSelectNode(node.uuid)}
       aria-current={isSelected ? 'true' : undefined}
+      aria-labelledby={`${readingId}-name`}
+      aria-describedby={node.liveState === 'stale' && !stats ? undefined : `${readingId}-readings`}
       data-node-uuid={node.uuid}
       className={cn('fleet-row', isSelected && 'is-selected', node.liveState === 'offline' && 'is-offline')}
     >
@@ -127,7 +130,7 @@ function NodeRowContentInner({
       <span className="fleet-row-head">
         <span className={cn('fleet-row-status', node.liveState === 'online' ? 'is-online' : node.liveState === 'offline' ? 'is-offline' : 'bg-muted-foreground')} aria-hidden />
         {node.region && <FlagIcon region={node.region} size={16} className="fleet-row-flag" />}
-        <span className="fleet-row-name node-name" title={node.name}>{node.name}</span>
+        <span className="fleet-row-name node-name" id={`${readingId}-name`} title={node.name}>{node.name}</span>
         {(node.group || visibleTags.length > 0 || node.hidden) && (
           <span className="fleet-row-chips">
             {node.group && <span className="fleet-chip is-group" title={node.group}>{node.group}</span>}
@@ -161,14 +164,17 @@ function NodeRowContentInner({
           <FleetGauge label={t('label.cpu')} value={cpuUsage} tone={cpuTone} title={sidebarCpuLine} />
           <FleetGauge label={t('label.ram')} value={ramUsage} tone={ramTone} title={sidebarRamLine} />
           <span className="fleet-rate" title={sidebarNetLine}>
-            <span className="fleet-rate-arrow is-up" aria-hidden>↑</span>
-            <span className="fleet-rate-value">{presentWireRate(stats, 'up', formatSpeedCompact)}</span>
-            <span className="fleet-rate-arrow is-down" aria-hidden>↓</span>
-            <span className="fleet-rate-value">{presentWireRate(stats, 'down', formatSpeedCompact)}</span>
+            <ArrowUp className="fleet-rate-arrow is-up" size={12} aria-hidden />
+            <span className="fleet-rate-value">{up}</span>
+            <ArrowDown className="fleet-rate-arrow is-down" size={12} aria-hidden />
+            <span className="fleet-rate-value">{down}</span>
+          </span>
+          <span id={`${readingId}-readings`} className="sr-only">
+            {t('status.online')} · {sidebarCpuLine} · {sidebarRamLine} · {sidebarNetLine}
           </span>
         </span>
       ) : node.liveState !== 'stale' && (
-        <span className={node.liveState === 'offline' ? 'fleet-row-offline' : 'text-xs text-muted-foreground'}>{t(node.liveState === 'offline' ? 'status.offline' : 'telemetry.awaiting')}</span>
+        <span id={`${readingId}-readings`} className={node.liveState === 'offline' ? 'fleet-row-offline' : 'text-xs text-muted-foreground'}>{t(node.liveState === 'offline' ? 'status.offline' : 'telemetry.awaiting')}</span>
       )}
     </button>
   );
@@ -625,7 +631,7 @@ function NodeDetailView({
   const loadStatusTone =
     loadRatio >= 1.5 ? 'text-destructive' : loadRatio >= 1 ? 'text-warning' : 'text-foreground';
   return (
-    <div className="flex flex-col h-full">
+    <div className="fleet-node-preview flex flex-col h-full min-h-0">
       {/* Header */}
       <div className="px-3 py-2 border-b border-border/50 flex items-center gap-2">
         <Tooltip>
@@ -737,9 +743,8 @@ function NodeDetailView({
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto relative min-h-0">
+      <div className="fleet-node-preview-reading flex-1 overflow-y-auto relative min-h-0">
         <div className="p-3 pb-3 space-y-4">
-        <NodeSystemInfo node={node} />
         {node.liveState === 'offline' ? (
           <OfflineNodeState
             node={node}
@@ -824,31 +829,6 @@ function NodeDetailView({
                 </div>
               </div>
 
-              {/* Load */}
-              <div className="stat-section border-t border-border/20 p-2.5 flex flex-col gap-1.5" data-accent="load">
-                <div className="flex items-center gap-1.5">
-                  <span className="stat-chip stat-chip--load"><Activity className="h-3 w-3" /></span>
-                  <span className="type-hud-label">{t('label.load')}</span>
-                </div>
-                <div className={cn('type-metric-hero tabular-nums', loadStatusTone)}>
-                  {loadText(load1)}
-                </div>
-                <div className="grid grid-cols-3 gap-1 pt-1.5 border-t border-border/15">
-                  <div>
-                    <div className="type-hud-label-sm">{t('label.load1m')}</div>
-                    <div className="type-metric-md tabular-nums">{loadText(load1)}</div>
-                  </div>
-                  <div>
-                    <div className="type-hud-label-sm">{t('label.load5m')}</div>
-                    <div className="type-metric-md tabular-nums text-foreground/85">{loadText(load5)}</div>
-                  </div>
-                  <div>
-                    <div className="type-hud-label-sm">{t('label.load15m')}</div>
-                    <div className="type-metric-md tabular-nums text-foreground/65">{loadText(load15)}</div>
-                  </div>
-                </div>
-              </div>
-
               {/* Network */}
               <div className="stat-section border-t border-border/20 p-2.5 flex flex-col gap-2" data-accent="network">
                 <div className="flex items-center gap-1.5">
@@ -884,6 +864,28 @@ function NodeDetailView({
                     <span className="text-xxs font-metric font-bold tabular-nums text-chart-6">{readMetric(stats, 'udp') ?? '—'}</span>
                   </div>
                 )}
+              </div>
+
+              {/* Load */}
+              <div className="stat-section border-t border-border/20 p-2.5 flex flex-col gap-1.5" data-accent="load">
+                <div className="flex items-center gap-1.5">
+                  <span className="stat-chip stat-chip--load"><Activity className="h-3 w-3" /></span>
+                  <span className="type-hud-label">{t('label.load')}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1">
+                  <div>
+                    <div className="type-hud-label-sm">{t('label.load1m')}</div>
+                    <div className={cn('type-metric-md tabular-nums', loadStatusTone)}>{loadText(load1)}</div>
+                  </div>
+                  <div>
+                    <div className="type-hud-label-sm">{t('label.load5m')}</div>
+                    <div className="type-metric-md tabular-nums text-foreground/85">{loadText(load5)}</div>
+                  </div>
+                  <div>
+                    <div className="type-hud-label-sm">{t('label.load15m')}</div>
+                    <div className="type-metric-md tabular-nums text-foreground/65">{loadText(load15)}</div>
+                  </div>
+                </div>
               </div>
 
               {/* Uptime + process — single-line readout, no hero metric */}
@@ -939,6 +941,10 @@ function NodeDetailView({
             </div>
           </>
         )}
+        <details key={node.uuid} className="fleet-hardware-details">
+          <summary>{t('label.hardwareSpecs')}<ChevronDown size={16} aria-hidden /></summary>
+          <NodeSystemInfo node={node} />
+        </details>
         </div>
       </div>
 

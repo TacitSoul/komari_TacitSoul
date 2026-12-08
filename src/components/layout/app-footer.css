@@ -1,0 +1,49 @@
+/* Connection and sample text never compete with clipped overflow. */
+.app-footer .footer-status {
+  flex-wrap: wrap;
+}
+
+.app-footer .site-footer-bar .footer-status {
+  max-inline-size: 100%;
+}
+
+.app-footer .site-footer-bar .footer-connection {
+  max-inline-size: 100%;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.app-footer .site-footer-bar .footer-meta {
+  max-inline-size: 100%;
+  margin-inline-start: auto;
+}
+
+.app-footer .footer-fleet-metrics {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 1px solid var(--border);
+}
+
+/* Credits have already dropped at this container width. Reserve room for
+   custom text; it takes a second line only when the status needs the width. */
+@container site-footer (max-width: 48rem) {
+  .app-footer [data-footer-bar] {
+    flex-wrap: wrap;
+  }
+
+  .app-footer .site-footer-bar .footer-meta:has(.footer-custom-text) {
+    flex: 1 1 8ch;
+  }
+}
+
+@container site-footer (max-width: 32rem) {
+  .app-footer .footer-fleet-metrics {
+    display: none;
+  }
+}
+
+/* A selected list tab or an enabled setting alone does not mean the panel is
+   present (roster loading, lazy fallback, disabled panel). Avoid another mount
+   subscription: follow the actual summary in the adjacent dashboard. */
+main:has(> [role="tabpanel"]:not([hidden]) [data-dashboard-view] .cluster-panel) + .app-footer .footer-fleet-metrics {
+  display: none;
+}
