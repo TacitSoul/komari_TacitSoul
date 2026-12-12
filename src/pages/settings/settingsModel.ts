@@ -15,7 +15,7 @@ import {
   type HomepagePingTaskBindings,
 } from '@/matrix/utils/pingTasks';
 import { normalizeTrafficResetDays } from '@/matrix/utils/trafficReset';
-import { parseStoredTheme, type Theme } from '@/hooks/useTheme';
+import { parseThemeDefaults, type Theme, type Tone } from '@/hooks/useTheme';
 import { parseIslandSettings, type IslandSettings } from './islandSettings';
 
 export type DefaultView = 'globe' | 'grid' | 'matrix' | 'table' | 'uptime';
@@ -31,6 +31,7 @@ export interface SettingsDraft extends IslandSettings {
   enable_matrix: boolean;
   enable_uptime: boolean;
   default_theme: DefaultTheme;
+  default_tone: Tone;
   // overview
   enable_cluster_panel: boolean;
   showGroupTabs: boolean;
@@ -78,13 +79,18 @@ function oneOf<T extends string>(value: unknown, options: readonly T[], fallback
   return typeof value === 'string' && (options as readonly string[]).includes(value) ? (value as T) : fallback;
 }
 
-export function draftFromSettings(raw: Record<string, unknown>): SettingsDraft {
+type ThemeFallback = Pick<SettingsDraft, 'default_theme' | 'default_tone'>;
+
+export function draftFromSettings(raw: Record<string, unknown>, fallback?: ThemeFallback): SettingsDraft {
   return {
     default_view: oneOf(raw.default_view, VIEWS, 'globe'),
     enable_globe: bool(raw.enable_globe, true),
     enable_matrix: bool(raw.enable_matrix, true),
     enable_uptime: bool(raw.enable_uptime, true),
-    default_theme: (typeof raw.default_theme === 'string' && parseStoredTheme(raw.default_theme)) || 'clean',
+    ...parseThemeDefaults(
+      raw.default_theme === undefined ? fallback?.default_theme : raw.default_theme,
+      raw.default_tone === undefined ? fallback?.default_tone : raw.default_tone,
+    ),
     ...parseIslandSettings(raw),
     enable_cluster_panel: bool(raw.enable_cluster_panel, true),
     showGroupTabs: bool(raw.showGroupTabs, true),
@@ -184,10 +190,17 @@ export function mergeDraftIntoSettings(
   current: Record<string, unknown>,
   draft: SettingsDraft,
   baseline: SettingsDraft,
+  fallback?: ThemeFallback,
 ): { settings: Record<string, unknown>; conflicts: string[] } {
   const settings = { ...current };
-  const latest = draftFromSettings(current);
+  const latest = draftFromSettings(current, fallback);
   const conflicts: string[] = [];
+  // Old themes could imply a tone. Preserve it when changing themes, and let
+  // the merge below apply only local edits over the latest pair.
+  if (draft.default_theme !== baseline.default_theme || draft.default_tone !== baseline.default_tone) {
+    settings.default_theme = latest.default_theme;
+    settings.default_tone = latest.default_tone;
+  }
   for (const key of Object.keys(draft) as (keyof SettingsDraft)[]) {
     if (stableSerialize(draft[key]) === stableSerialize(baseline[key])) continue;
     if (key === 'homepagePingBindings') {

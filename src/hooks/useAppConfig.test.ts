@@ -36,6 +36,16 @@ describe('parseLoginState', () => {
 });
 
 describe('parseThemeConfigFromPublicSettings', () => {
+  it('loads the two preferences independently and migrates legacy default palettes', () => {
+    expect(parseThemeConfigFromPublicSettings({ default_theme: 'deepspace' }))
+      .toMatchObject({ default_theme: 'default', default_tone: 'dark' });
+    expect(parseThemeConfigFromPublicSettings({ default_tone: 'dark', theme_settings: {
+      default_theme: 'island', default_tone: 'clock',
+    } })).toMatchObject({ default_theme: 'island', default_tone: 'clock' });
+    expect(parseThemeConfigFromPublicSettings({ default_theme: 'auto', default_tone: 'system' }))
+      .toMatchObject({ default_theme: 'default', default_tone: 'light' });
+  });
+
   it('reads a stored Island default and normalizes both nested and flat scene preferences', () => {
     const settings = parseThemeConfigFromPublicSettings({
       island_season: 'autumn', island_motion: false, island_weather: 'rain',
@@ -74,7 +84,8 @@ describe('parseThemeConfigFromPublicSettings', () => {
     expect(tc.globe_mode).toBe('static');
     expect(tc.globe_marker_style).toBe('lite');
     expect(tc.globe_hub_node).toBe('hub-node');
-    expect(tc.default_theme).toBe('clean');
+    expect(tc.default_theme).toBe('default');
+    expect(tc.default_tone).toBe('light');
     expect(tc.default_view).toBe('globe');
     expect(tc.enable_globe).toBe(true);
     expect(tc.enable_uptime).toBe(true);
@@ -137,7 +148,8 @@ describe('parseThemeConfigFromPublicSettings', () => {
     expect(tc.globe_mode).toBe('dynamic');
     expect(tc.globe_marker_style).toBe('rich');
     expect(tc.default_view).toBe('globe');
-    expect(tc.default_theme).toBe('clean');
+    expect(tc.default_theme).toBe('default');
+    expect(tc.default_tone).toBe('light');
   });
 });
 

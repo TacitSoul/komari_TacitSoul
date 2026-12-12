@@ -2,24 +2,21 @@ import { useId } from 'react';
 import { useRovingMenu } from '@/hooks/useRovingMenu';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useTheme, type Theme, type IslandTone } from '../hooks/useTheme';
-import { Sun, Moon, MonitorSmartphone, Check, ChevronDown, TreePine, Clock } from 'lucide-react';
+import { useTheme, type Theme, type Tone } from '../hooks/useTheme';
+import { Sun, Moon, Palette, Check, ChevronDown, TreePine, Clock } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip';
 import { cn } from '@/lib/utils';
 
-const menuOrder: Theme[] = ['clean', 'deepspace', 'island', 'auto'];
-const toneOrder: IslandTone[] = ['light', 'dark', 'system', 'clock'];
+const menuOrder: Theme[] = ['default', 'island'];
+const toneOrder: Tone[] = ['light', 'dark', 'clock'];
 
 const themeIcons: Record<Theme, typeof Sun> = {
-  clean: Sun,
-  deepspace: Moon,
+  default: Palette,
   island: TreePine,
-  auto: MonitorSmartphone,
 };
-const toneIcons: Record<IslandTone, typeof Sun> = {
+const toneIcons: Record<Tone, typeof Sun> = {
   light: Sun,
   dark: Moon,
-  system: MonitorSmartphone,
   clock: Clock,
 };
 
@@ -61,24 +58,21 @@ function MenuGroup<T extends string>({ title, options, value, onSelect }: {
   );
 }
 
-/** Primary button toggles brightness. The chevron selects a skin or an Island schedule. */
+/** Both themes share the same day, night and local time options. */
 export function ThemeSwitcher() {
   const { t } = useTranslation();
-  const { theme, resolvedTheme, appearance, islandTone, setIslandTone, setTheme } = useTheme();
+  const { theme, tone, appearance, setTheme, setTone } = useTheme();
   const reduceMotion = useReducedMotion();
   const menuId = useId();
 
   const menu = useRovingMenu();
   const dropdownOpen = menu.open;
 
-  const isIsland = resolvedTheme === 'island';
   const nextTone = appearance === 'dark' ? 'light' : 'dark';
-  const nextTheme = nextTone === 'dark' ? 'deepspace' : 'clean';
   const Icon = toneIcons[appearance];
   const NextIcon = toneIcons[nextTone];
-  const label = isIsland ? t(`theme.tone.${appearance}`) : t(`theme.${resolvedTheme}`);
-  const nextLabel = isIsland ? t(`theme.tone.${nextTone}`) : t(`theme.${nextTheme}`);
-  const cycleTheme = () => isIsland ? setIslandTone(nextTone) : setTheme(nextTheme);
+  const label = t(`theme.tone.${appearance}`);
+  const nextLabel = t(`theme.tone.${nextTone}`);
 
   const iconMotion = reduceMotion
     ? { initial: false, animate: { rotate: 0, opacity: 1 }, exit: { opacity: 1 } }
@@ -90,16 +84,13 @@ export function ThemeSwitcher() {
 
   return (
     <div ref={menu.rootRef} onBlur={e => menu.onBlur(e.relatedTarget)} className="relative inline-flex items-stretch">
-      {/* === Primary action: cycle to next theme === */}
+      {/* === Primary action: toggle day and night === */}
       <Tooltip>
         <TooltipTrigger asChild>
           <button
             type="button"
-            onClick={cycleTheme}
-            aria-label={isIsland ? t('theme.changeTone', { next: nextLabel }) : t('theme.cycleTo', {
-              next: nextLabel,
-              defaultValue: `Switch to ${nextLabel} theme`,
-            })}
+            onClick={() => setTone(nextTone)}
+            aria-label={t('theme.changeTone', { next: nextLabel })}
             className={cn(
               'group relative h-9 w-9 sm:h-7 sm:w-7 inline-flex items-center justify-center',
               'rounded-l-md rounded-r-none',
@@ -192,16 +183,14 @@ export function ThemeSwitcher() {
               title={t('theme.title')}
               value={theme}
               options={menuOrder.map(id => ({ id, label: t(`theme.${id}`), icon: themeIcons[id] }))}
-              onSelect={next => { setTheme(next); menu.close(); }}
+              onSelect={setTheme}
             />
-            {isIsland && (
-              <MenuGroup
-                title={t('theme.tone.title')}
-                value={islandTone}
-                options={toneOrder.map(id => ({ id, label: t(`theme.tone.${id}`), icon: toneIcons[id] }))}
-                onSelect={next => { setIslandTone(next); menu.close(); }}
-              />
-            )}
+            <MenuGroup
+              title={t('theme.tone.title')}
+              value={tone}
+              options={toneOrder.map(id => ({ id, label: t(`theme.tone.${id}`), icon: toneIcons[id] }))}
+              onSelect={next => { setTone(next); menu.close(); }}
+            />
           </motion.div>
         )}
       </AnimatePresence>

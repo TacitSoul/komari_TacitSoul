@@ -11,84 +11,88 @@ import {
 } from 'react';
 import { safeStorage } from '@/lib/safeStorage';
 
-/** Visual themes that map to actual CSS styling */
+/** Renderers and existing CSS still address the two Default palettes by their original names. */
 export type VisualTheme = 'clean' | 'deepspace' | 'island';
-
-/** Selectable preference: a visual theme, or "auto" which follows the OS colour scheme. */
-export type Theme = VisualTheme | 'auto';
-
-/** Value persisted under Komari's shared `appearance` key (also read by the built-in admin UI). */
-type StoredAppearance = 'light' | 'dark' | 'system';
-export type IslandTone = StoredAppearance | 'clock';
+export type Theme = 'default' | 'island';
+export type AppliedAppearance = 'light' | 'dark';
+export type Tone = AppliedAppearance | 'clock';
 
 interface ThemeContextType {
-  /** Effective preference (may be "auto"). */
   theme: Theme;
-  /** The actually-applied visual theme (never "auto"). */
+  tone: Tone;
   resolvedTheme: VisualTheme;
-  /** Brightness is independent of the active skin. */
   appearance: AppliedAppearance;
-  islandTone: IslandTone;
-  /** Local hour for clock-scheduled dawn / dusk artwork; null in other modes. */
+  /** Local hour for scheduled Island artwork, otherwise null. */
   islandHour: number | null;
-  setIslandTone: (tone: IslandTone) => void;
-  /** Explicit visitor choice — persisted. */
+  setTone: (tone: Tone) => void;
   setTheme: (theme: Theme) => void;
-  /** Admin default — used only while the visitor has made no explicit choice. */
-  setDefaultTheme: (theme: Theme) => void;
+  setDefaultTheme: (theme: Theme, tone: Tone) => void;
 }
 
-const STORAGE_KEY = 'appearance';
 const DEFAULT_CACHE_KEY = 'tacitsoul:default-theme';
+const DEFAULT_TONE_CACHE_KEY = 'tacitsoul:default-tone';
 const SKIN_KEY = 'tacitsoul:skin';
-const ISLAND_TONE_KEY = 'tacitsoul:island-tone';
+const TONE_KEY = 'tacitsoul:tone';
 
-const TO_STORED: Record<Exclude<Theme, 'island'>, StoredAppearance> = {
-  clean: 'light', deepspace: 'dark', auto: 'system',
-};
+function normalized(raw: unknown) {
+  return typeof raw === 'string' ? raw.trim().replace(/^"|"$/g, '').trim().toLowerCase() : '';
+}
 
-/** Map anything found in storage (Komari's values, or the base theme's legacy palette names) to a preference. */
-export function parseStoredTheme(raw: string | null | undefined): Theme | null {
-  if (!raw) return null;
-  const value = raw.replace(/^"|"$/g, '').trim().toLowerCase();
-  if (value === 'light' || value === 'clean') return 'clean';
-  if (value === 'dark' || value === 'deepspace') return 'deepspace';
-  if (value === 'island') return 'island';
-  if (value === 'system' || value === 'auto') return 'auto';
+function parseTone(raw: unknown): Tone | null {
+  const value = normalized(raw);
+  return value === 'clock' || value === 'dark' || value === 'light' ? value : null;
+}
+
+function legacyTone(name: string): AppliedAppearance | null {
+  if (name === 'deepspace' || name === 'dark') return 'dark';
+  if (name === 'clean' || name === 'light') return 'light';
   return null;
 }
 
-export function readVisitorTheme(): Theme | null {
-  if (safeStorage.get(SKIN_KEY) === 'island') return 'island';
-  const shared = parseStoredTheme(safeStorage.get(STORAGE_KEY));
-  return shared === 'island' ? null : shared;
+/** The same defaults are used by the dashboard, the settings editor and the first-paint cache. */
+export function parseThemeDefaults(rawTheme: unknown, rawTone: unknown): { default_theme: Theme; default_tone: Tone } {
+  const name = normalized(rawTheme);
+  return {
+    default_theme: name === 'island' ? 'island' : 'default',
+    default_tone: parseTone(rawTone) ?? legacyTone(name) ?? 'light',
+  };
 }
 
-export function storeVisitorTheme(next: Theme) {
-  // Komari's admin UI must retain its last light/dark/system preference while Island is active.
-  if (next === 'island') {
-    safeStorage.set(SKIN_KEY, 'island');
-  } else {
-    safeStorage.remove(SKIN_KEY);
-    safeStorage.set(STORAGE_KEY, TO_STORED[next]);
-  }
+interface VisitorPreferences {
+  theme: Theme | null;
+  tone: Tone | null;
 }
 
-export function readIslandTone(): IslandTone {
-  const tone = safeStorage.get(ISLAND_TONE_KEY);
-  return tone === 'clock' || tone === 'light' || tone === 'dark' ? tone : 'system';
+/** Read former preferences without modifying Komari's separate admin appearance.
+ * A retired system/auto preference defers to the site instead of following the OS. */
+export function readVisitorPreferences(): VisitorPreferences {
+  const skin = normalized(safeStorage.get(SKIN_KEY));
+  const tone = parseTone(safeStorage.get(TONE_KEY));
+  const islandTone = parseTone(safeStorage.get('tacitsoul:island-tone'));
+  if (skin === 'island') return { theme: 'island', tone: tone ?? islandTone };
+  if (skin === 'default') return { theme: 'default', tone };
+  if (tone) return { theme: null, tone };
+  const shared = normalized(safeStorage.get('appearance'));
+  const old = legacyTone(skin) ?? legacyTone(shared);
+  if (old) return { theme: 'default', tone: old };
+  if (shared === 'system' || shared === 'auto') return { theme: null, tone: null };
+  // A visitor using the site-provided Island theme may have selected only a tone.
+  return { theme: null, tone: islandTone };
 }
 
-export function resolvePalette(theme: Theme, tone: IslandTone, systemDark: boolean, hour: number) {
-  const resolvedTheme: VisualTheme = theme === 'auto' ? (systemDark ? 'deepspace' : 'clean') : theme;
-  const islandDark = tone === 'clock' ? hour < 6 || hour >= 18 : tone === 'system' ? systemDark : tone === 'dark';
-  const dark = resolvedTheme === 'island' ? islandDark : resolvedTheme === 'deepspace';
-  const appearance: AppliedAppearance = dark ? 'dark' : 'light';
+export function storeVisitorPreferences({ theme, tone }: VisitorPreferences) {
+  if (theme) safeStorage.set(SKIN_KEY, theme);
+  if (tone) safeStorage.set(TONE_KEY, tone);
+}
+
+export function resolvePalette(theme: Theme, tone: Tone, hour: number) {
+  const appearance: AppliedAppearance = tone === 'clock' ? (hour < 6 || hour >= 18 ? 'dark' : 'light') : tone;
+  const resolvedTheme: VisualTheme = theme === 'island' ? 'island' : appearance === 'dark' ? 'deepspace' : 'clean';
   return { resolvedTheme, appearance };
 }
 
 /** Only schedule ticks while a visitor is using the clock, and resync after a suspended tab wakes up. */
-function useIslandClock(active: boolean) {
+function useToneClock(active: boolean) {
   const [hour, setHour] = useState(() => new Date().getHours());
   useLayoutEffect(() => {
     if (!active) return;
@@ -120,8 +124,6 @@ function useIslandClock(active: boolean) {
  * This store flips only after the attributes are on the root element, which makes it the safe
  * redraw trigger.
  */
-export type AppliedAppearance = 'light' | 'dark';
-
 let appliedAppearance: AppliedAppearance =
   typeof document !== 'undefined' && document.documentElement.dataset.appearance === 'dark' ? 'dark' : 'light';
 let appliedPaletteKey = '';
@@ -157,43 +159,31 @@ export function useAppliedAppearance(): AppliedAppearance {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [explicitTheme, setExplicitTheme] = useState<Theme | null>(readVisitorTheme);
-  const [defaultTheme, setDefaultThemeState] = useState<Theme>(() => parseStoredTheme(safeStorage.get(DEFAULT_CACHE_KEY)) ?? 'clean');
-  const [islandTone, setTone] = useState<IslandTone>(readIslandTone);
-  const [systemDark, setSystemDark] = useState<boolean>(() =>
-    typeof window !== 'undefined'
-      ? window.matchMedia('(prefers-color-scheme: dark)').matches
-      : false,
-  );
+  const [visitor, setVisitor] = useState(readVisitorPreferences);
+  const [defaults, setDefaults] = useState(() => parseThemeDefaults(
+    safeStorage.get(DEFAULT_CACHE_KEY), safeStorage.get(DEFAULT_TONE_CACHE_KEY),
+  ));
+  const theme = visitor.theme ?? defaults.default_theme;
+  const tone = visitor.tone ?? defaults.default_tone;
+  const hour = useToneClock(tone === 'clock');
+  const islandHour = theme === 'island' && tone === 'clock' ? hour : null;
+  const { resolvedTheme, appearance } = resolvePalette(theme, tone, hour);
 
-  const theme: Theme = explicitTheme ?? defaultTheme;
-  const clockActive = theme === 'island' && islandTone === 'clock';
-  const hour = useIslandClock(clockActive);
-  const islandHour = clockActive ? hour : null;
-
-  // Both the base auto theme and Island's system tone follow the OS.
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const handler = (e: MediaQueryListEvent) => setSystemDark(e.matches);
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
-  }, []);
-
-  const { resolvedTheme, appearance } = resolvePalette(theme, islandTone, systemDark, hour);
+  // Migrate explicit legacy choices as a pair, keeping a site-provided value unset.
+  useEffect(() => { storeVisitorPreferences(visitor); }, [visitor]);
 
   const setTheme = useCallback((next: Theme) => {
-    setExplicitTheme(next);
-    storeVisitorTheme(next);
+    setVisitor(prev => ({ ...prev, theme: next }));
   }, []);
 
-  const setIslandTone = useCallback((next: IslandTone) => {
-    setTone(next);
-    safeStorage.set(ISLAND_TONE_KEY, next);
+  const setTone = useCallback((next: Tone) => {
+    setVisitor(prev => ({ ...prev, tone: next }));
   }, []);
 
-  const setDefaultTheme = useCallback((next: Theme) => {
-    setDefaultThemeState(next);
+  const setDefaultTheme = useCallback((next: Theme, nextTone: Tone) => {
+    setDefaults({ default_theme: next, default_tone: nextTone });
     safeStorage.set(DEFAULT_CACHE_KEY, next);
+    safeStorage.set(DEFAULT_TONE_CACHE_KEY, nextTone);
   }, []);
 
   // Layout effect: the palette is on <html> before the first paint (no flash of the base palette).
@@ -201,7 +191,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.setAttribute('data-theme', resolvedTheme);
     root.setAttribute('data-appearance', appearance);
-    if (resolvedTheme === 'island') root.dataset.islandTone = islandTone;
+    if (resolvedTheme === 'island') root.dataset.islandTone = tone;
     else delete root.dataset.islandTone;
     root.classList.toggle('dark', appearance === 'dark');
     root.style.colorScheme = appearance;
@@ -220,7 +210,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     meta.setAttribute('content', themeColor);
 
     publishAppliedAppearance(resolvedTheme, appearance);
-  }, [resolvedTheme, appearance, islandTone]);
+  }, [resolvedTheme, appearance, tone]);
 
   // Toggle a root attribute when the page is hidden so a global CSS rule
   // can pause all decorative animations.
@@ -239,8 +229,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ theme, resolvedTheme, appearance, islandTone, islandHour, setIslandTone, setTheme, setDefaultTheme }),
-    [theme, resolvedTheme, appearance, islandTone, islandHour, setIslandTone, setTheme, setDefaultTheme],
+    () => ({ theme, resolvedTheme, appearance, tone, islandHour, setTone, setTheme, setDefaultTheme }),
+    [theme, resolvedTheme, appearance, tone, islandHour, setTone, setTheme, setDefaultTheme],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

@@ -22,7 +22,7 @@ describe('settings model', () => {
     );
     expect(conflicts).toEqual([]);
     expect(settings).toEqual({
-      default_theme: 'island', island_stickers: true, island_motion: false, island_season: 'winter',
+      default_theme: 'island', default_tone: 'light', island_stickers: true, island_motion: false, island_season: 'winter',
       island_weather: 'snow', unknownKey: 42,
     });
   });
@@ -42,7 +42,8 @@ describe('settings model', () => {
     expect(draft.showLatency).toBe(true);
     expect(draft.enableHomepageMultiPing).toBe(false);
     expect(draft.homepagePingBindings).toEqual({});
-    expect(draft.default_theme).toBe('clean');
+    expect(draft.default_theme).toBe('default');
+    expect(draft.default_tone).toBe('light');
     expect(draft.cardProgressLayout).toBe('2col');
     expect(draft.trafficSplitColor).toBe(true);
   });
@@ -57,8 +58,46 @@ describe('settings model', () => {
   it('accepts string booleans and legacy palette names written by other tools', () => {
     const draft = draftFromSettings({ enable_globe: 'false', default_theme: 'clean', default_view: 'matrix' });
     expect(draft.enable_globe).toBe(false);
-    expect(draft.default_theme).toBe('clean');
+    expect(draft.default_theme).toBe('default');
+    expect(draft.default_tone).toBe('light');
     expect(draft.default_view).toBe('matrix');
+  });
+
+  it('keeps the implicit night mode of a legacy palette when switching to Island', () => {
+    const current = { default_theme: 'deepspace', island_weather: 'rain', futureSetting: 1 };
+    const baseline = draftFromSettings(current);
+    const { settings } = mergeDraftIntoSettings(current, { ...baseline, default_theme: 'island' }, baseline);
+    expect(settings).toEqual({ ...current, default_theme: 'island', default_tone: 'dark' });
+    expect(draftFromSettings(settings)).toEqual({ ...baseline, default_theme: 'island' });
+  });
+
+  it('uses a top-level legacy palette without copying it when only the footer is edited', () => {
+    const fallback = { default_theme: 'default', default_tone: 'dark' } as const;
+    const baseline = draftFromSettings({}, fallback);
+    expect(baseline).toMatchObject(fallback);
+    expect(mergeDraftIntoSettings({}, { ...baseline, custom_footer: 'footer' }, baseline, fallback).settings)
+      .toEqual({ custom_footer: 'footer' });
+    expect(mergeDraftIntoSettings({}, { ...baseline, default_theme: 'island' }, baseline, fallback).settings)
+      .toEqual({ default_theme: 'island', default_tone: 'dark' });
+  });
+
+  it('migrates retired default choices only when editing the theme or tone', () => {
+    const current = { default_theme: 'auto', default_tone: 'system' };
+    const baseline = draftFromSettings(current);
+    expect(baseline).toMatchObject({ default_theme: 'default', default_tone: 'light' });
+    expect(mergeDraftIntoSettings(current, { ...baseline, custom_footer: 'footer' }, baseline).settings)
+      .toEqual({ ...current, custom_footer: 'footer' });
+    expect(mergeDraftIntoSettings(current, { ...baseline, default_tone: 'clock' }, baseline).settings)
+      .toEqual({ default_theme: 'default', default_tone: 'clock' });
+  });
+
+  it('merges concurrent changes to the theme and tone independently', () => {
+    const baseline = draftFromSettings({});
+    const expected = { settings: { default_theme: 'island', default_tone: 'clock' }, conflicts: [] };
+    expect(mergeDraftIntoSettings({ default_theme: 'island' }, { ...baseline, default_tone: 'clock' }, baseline)).toEqual(expected);
+    expect(mergeDraftIntoSettings({ default_tone: 'clock' }, { ...baseline, default_theme: 'island' }, baseline)).toEqual(expected);
+    expect(mergeDraftIntoSettings({ default_theme: 'deepspace' }, { ...baseline, default_tone: 'clock' }, baseline))
+      .toEqual({ settings: { default_theme: 'default', default_tone: 'clock' }, conflicts: ['default_tone'] });
   });
 
   it('keeps keys it does not manage when merging', () => {

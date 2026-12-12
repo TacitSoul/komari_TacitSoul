@@ -240,20 +240,15 @@
     "realtime": "LIVE"
   },
   "theme": {
-    "deepspace": "DEEPSPACE",
-    "clean": "CLEAN",
+    "default": "DEFAULT",
     "island": "ISLAND",
-    "changeTone": "Switch Island to {{next}} mode",
+    "changeTone": "Switch to {{next}} mode",
     "tone": {
-      "title": "Island lighting",
+      "title": "Appearance",
       "light": "Day",
       "dark": "Night",
-      "system": "Follow system",
       "clock": "Local time"
     },
-    "auto": "AUTO",
-    "currentSwitch": "Current: {{label}}. Click to switch.",
-    "cycleTo": "Switch to {{next}} theme",
     "select": "Select theme",
     "title": "THEME"
   },
@@ -533,9 +528,11 @@
     "enableMatrix": "Enable matrix view",
     "enableUptime": "Enable uptime view",
     "defaultTheme": "Default theme",
-    "defaultThemeDesc": "Used until a visitor picks a theme.",
+    "defaultThemeDesc": "Used until visitors choose a theme. Switching themes preserves their appearance setting.",
+    "defaultTone": "Default appearance",
+    "defaultToneDesc": "Both themes share this setting. Local time switches to Day at 6 AM and Night at 6 PM in each visitor’s time zone.",
     "island": {
-      "description": "These settings apply only to Island. Visitors can choose day, night, system or local time in the theme menu.",
+      "description": "These settings apply only to Island.",
       "season": "Season",
       "seasons": {
         "auto": "Follow the calendar",

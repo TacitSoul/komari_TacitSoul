@@ -240,20 +240,15 @@
     "realtime": "实时"
   },
   "theme": {
-    "deepspace": "深空",
-    "clean": "简洁",
+    "default": "默认",
     "island": "森屿",
-    "changeTone": "切换到森屿{{next}}模式",
+    "changeTone": "切换到{{next}}模式",
     "tone": {
-      "title": "森屿明暗",
+      "title": "明暗",
       "light": "日间",
       "dark": "夜间",
-      "system": "跟随系统明暗",
       "clock": "按本地时间"
     },
-    "auto": "跟随系统",
-    "currentSwitch": "当前：{{label}}。点击切换。",
-    "cycleTo": "切换到「{{next}}」主题",
     "select": "选择主题",
     "title": "主题"
   },
@@ -526,9 +521,11 @@
     "enableMatrix": "启用矩阵视图",
     "enableUptime": "启用可用性视图",
     "defaultTheme": "默认主题",
-    "defaultThemeDesc": "访客未手动选择主题时使用。",
+    "defaultThemeDesc": "访客未自行选择主题时使用。切换主题时会保留明暗设置。",
+    "defaultTone": "默认明暗",
+    "defaultToneDesc": "两种主题共用此设置。「按本地时间」会在访客当地时间 06:00 切换到日间，18:00 切换到夜间。",
     "island": {
-      "description": "以下设置仅在森屿主题中生效。访客可在主题菜单中选择日间、夜间、跟随系统或按本地时间切换。",
+      "description": "以下设置仅在森屿主题中生效。",
       "season": "季节",
       "seasons": {
         "auto": "按月份变化",

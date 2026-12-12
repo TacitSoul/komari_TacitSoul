@@ -240,20 +240,15 @@
     "realtime": "即時"
   },
   "theme": {
-    "deepspace": "深空",
-    "clean": "簡潔",
+    "default": "預設",
     "island": "森嶼",
-    "changeTone": "切換到森嶼{{next}}模式",
+    "changeTone": "切換到{{next}}模式",
     "tone": {
-      "title": "森嶼明暗",
+      "title": "明暗",
       "light": "日間",
       "dark": "夜間",
-      "system": "跟隨系統明暗",
       "clock": "依本機時間"
     },
-    "auto": "跟隨系統",
-    "currentSwitch": "目前：{{label}}。點擊切換。",
-    "cycleTo": "切換到「{{next}}」主題",
     "select": "選擇主題",
     "title": "主題"
   },
@@ -526,9 +521,11 @@
     "enableMatrix": "啟用矩陣檢視",
     "enableUptime": "啟用可用性檢視",
     "defaultTheme": "預設主題",
-    "defaultThemeDesc": "訪客未手動選擇主題時使用。",
+    "defaultThemeDesc": "訪客未自行選擇主題時使用。切換主題時會保留明暗設定。",
+    "defaultTone": "預設明暗",
+    "defaultToneDesc": "兩種主題共用此設定。「依本機時間」會在訪客當地時間 06:00 切換到日間，18:00 切換到夜間。",
     "island": {
-      "description": "以下設定僅適用於森嶼主題。訪客可在主題選單中選擇日間、夜間、跟隨系統或依本機時間切換。",
+      "description": "以下設定僅適用於森嶼主題。",
       "season": "季節",
       "seasons": {
         "auto": "依月份變化",

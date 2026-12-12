@@ -68,8 +68,8 @@ function App() {
 
   useEffect(() => {
     if (!appConfig.loaded) return;
-    setDefaultTheme(themeConfig.default_theme);
-  }, [appConfig.loaded, themeConfig.default_theme, setDefaultTheme]);
+    setDefaultTheme(themeConfig.default_theme, themeConfig.default_tone);
+  }, [appConfig.loaded, themeConfig.default_theme, themeConfig.default_tone, setDefaultTheme]);
 
   useEffect(() => {
     if (!appConfig.loaded) return;

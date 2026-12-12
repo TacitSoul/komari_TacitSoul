@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useEffect, useMemo, useCallback, u
 import { createElement } from 'react';
 import { syncSettingsDraftOwner } from '@/pages/settings/settingsDraftMemory';
 import { apiService, type MetricDefinition, type UserInfo } from '@/services/api';
-import { parseStoredTheme, type Theme } from '@/hooks/useTheme';
+import { parseThemeDefaults, type Theme, type Tone } from '@/hooks/useTheme';
 import { parseIslandSettings, type IslandSettings } from '@/pages/settings/islandSettings';
 import { clearOfflineCacheOnLogout } from '@/lib/offlineCache';
 
@@ -17,6 +17,7 @@ export interface ThemeConfig extends IslandSettings {
   /** Fleet asset / billing statistics panel in grid & table views. */
   enable_asset_stats: boolean;
   default_theme: Theme;
+  default_tone: Tone;
   custom_footer: string;
   /** Hide the footer credit line (Powered by Komari Monitor · version · theme); only custom footer text remains. */
   hide_footer_credit: boolean;
@@ -45,7 +46,8 @@ const defaultThemeConfig: ThemeConfig = {
   enable_cluster_panel: true,
   enable_uptime: true,
   enable_asset_stats: false,
-  default_theme: 'clean',
+  default_theme: 'default',
+  default_tone: 'light',
   ...parseIslandSettings({}),
   custom_footer: '',
   hide_footer_credit: false,
@@ -238,12 +240,7 @@ export function parseThemeConfigFromPublicSettings(
     island_motion: pick('island_motion'),
     island_stickers: pick('island_stickers'),
   }));
-  const dt = pick('default_theme');
-  if (typeof dt === 'string') {
-    // Legacy palette names from the base theme and Komari's own appearance values are accepted.
-    const parsed = parseStoredTheme(dt);
-    if (parsed) tc.default_theme = parsed;
-  }
+  Object.assign(tc, parseThemeDefaults(pick('default_theme'), pick('default_tone')));
   const cf = pick('custom_footer');
   if (typeof cf === 'string') tc.custom_footer = cf;
   const hfc = pick('hide_footer_credit');

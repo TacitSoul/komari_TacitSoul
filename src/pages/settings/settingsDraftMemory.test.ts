@@ -8,6 +8,15 @@ const pending = { baseline, draft: { ...baseline, custom_footer: 'not saved' }, 
 afterEach(() => clearSettingsDraft());
 
 describe('settings draft retention', () => {
+  it('restores both unsaved appearance choices and their original values', () => {
+    const draft = draftFromSettings({ default_theme: 'island', default_tone: 'clock' });
+    keepSettingsDraft('operator', { ...pending, draft });
+    expect(readSettingsDraft('operator')).toMatchObject({
+      baseline: { default_theme: 'default', default_tone: 'light' },
+      draft: { default_theme: 'island', default_tone: 'clock' },
+    });
+  });
+
   it('only puts draft in memory for the active account and clears it on a session change', () => {
     keepSettingsDraft('operator', pending);
     syncSettingsDraftOwner('operator');

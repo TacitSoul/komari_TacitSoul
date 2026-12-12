@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, LogIn, RotateCcw, Save, Search } from 'lucide-react';
-import { THEME_SHORT, useAppConfig } from '@/hooks/useAppConfig';
+import { parseThemeConfigFromPublicSettings, THEME_SHORT, useAppConfig } from '@/hooks/useAppConfig';
 import { ISLAND_SEASONS, ISLAND_WEATHER } from './islandSettings';
 import { MultiPingNodeConfigPanel } from '@/matrix/components/theme/MultiPingNodeConfigPanel';
 import { Flag } from '@/matrix/components/ui/Flag';
@@ -316,12 +316,13 @@ export default function ThemeSettingsPage() {
 function ThemeSettingsEditor({ owner }: { owner: string }) {
   const { t } = useTranslation();
   const appConfig = useAppConfig();
-  const { isLoggedIn, serverTheme, themeSettingsRaw, refresh } = appConfig;
+  const { isLoggedIn, serverTheme, themeSettingsRaw, themeConfig, refresh } = appConfig;
+  const serverDraft = useMemo(() => draftFromSettings(themeSettingsRaw, themeConfig), [themeSettingsRaw, themeConfig]);
   const canWrite = isLoggedIn && serverTheme === THEME_SHORT;
 
   const [restored] = useState(() => readSettingsDraft(owner));
-  const [draft, setDraft] = useState<SettingsDraft>(() => restored?.draft ?? draftFromSettings(themeSettingsRaw));
-  const [baseline, setBaseline] = useState<SettingsDraft>(() => restored?.baseline ?? draftFromSettings(themeSettingsRaw));
+  const [draft, setDraft] = useState<SettingsDraft>(() => restored?.draft ?? serverDraft);
+  const [baseline, setBaseline] = useState<SettingsDraft>(() => restored?.baseline ?? serverDraft);
   const [multiSlots, setMultiSlots] = useState(() => restored?.multiSlots ?? multiPingSlots(draft.homepageMultiPingTaskIds));
   const [resetDayInputs, setResetDayInputs] = useState<Record<string, string>>(() => restored?.resetDayInputs ?? {});
   const [saving, setSaving] = useState(false);
@@ -331,7 +332,7 @@ function ThemeSettingsEditor({ owner }: { owner: string }) {
   const [multiPanelOpen, setMultiPanelOpen] = useState(false);
 
   // Re-seed from the server once settings arrive, unless the admin already started editing.
-  const serverSignature = useMemo(() => draftSignature(draftFromSettings(themeSettingsRaw)), [themeSettingsRaw]);
+  const serverSignature = useMemo(() => draftSignature(serverDraft), [serverDraft]);
   const invalidResetDays = Object.values(resetDayInputs).some((raw) => !parseTrafficResetDay(raw).valid);
   const dirty = draftSignature(draft) !== draftSignature(baseline)
     || JSON.stringify(multiSlots) !== JSON.stringify(multiPingSlots(baseline.homepageMultiPingTaskIds))
@@ -343,7 +344,7 @@ function ThemeSettingsEditor({ owner }: { owner: string }) {
   }, [owner, canWrite, dirty, draft, baseline, multiSlots, resetDayInputs]);
   useEffect(() => {
     if (dirty) return;
-    const next = draftFromSettings(themeSettingsRaw);
+    const next = serverDraft;
     setDraft(next);
     setBaseline(next);
     setMultiSlots(multiPingSlots(next.homepageMultiPingTaskIds));
@@ -386,13 +387,14 @@ function ThemeSettingsEditor({ owner }: { owner: string }) {
       // Read the server's current record, merge, then write — never overwrite other keys.
       const latest = await getPublic();
       if (latest.theme !== THEME_SHORT) throw new Error(t('settings.errors.themeSwitched'));
-      const merged = mergeDraftIntoSettings(latest.theme_settings ?? {}, draft, baseline);
+      const fallback = parseThemeConfigFromPublicSettings(latest);
+      const merged = mergeDraftIntoSettings(latest.theme_settings ?? {}, draft, baseline, fallback);
       await saveThemeSettings(THEME_SHORT, merged.settings);
       retireSavedDraft(owner, { draft, multiSlots, resetDayInputs });
-      const savedDraft = draftFromSettings(merged.settings);
+      const savedDraft = draftFromSettings(merged.settings, fallback);
       setBaseline(savedDraft);
       // Preserve edits made while saving, but adopt untouched values from the latest record.
-      setDraft((current) => draftFromSettings(mergeDraftIntoSettings(merged.settings, current, draft).settings));
+      setDraft((current) => draftFromSettings(mergeDraftIntoSettings(merged.settings, current, draft, fallback).settings, fallback));
       setMultiSlots((current) => JSON.stringify(current) === JSON.stringify(multiSlots) ? multiPingSlots(savedDraft.homepageMultiPingTaskIds) : current);
       setResetDayInputs((current) => Object.fromEntries(Object.entries(current).filter(([uuid, raw]) => raw !== resetDayInputs[uuid])));
       setSaveConflict(merged.conflicts.length > 0);
@@ -414,7 +416,7 @@ function ThemeSettingsEditor({ owner }: { owner: string }) {
   const saveFromPanel = useCallback(() => saveRef.current(), []);
 
   const reset = () => {
-    const next = draftFromSettings(themeSettingsRaw);
+    const next = serverDraft;
     setDraft(next);
     setBaseline(next);
     setMultiSlots(multiPingSlots(next.homepageMultiPingTaskIds));
@@ -463,12 +465,21 @@ function ThemeSettingsEditor({ owner }: { owner: string }) {
           desc={t('settings.defaultThemeDesc')}
           value={draft.default_theme}
           options={[
-            { value: 'clean', label: t('theme.clean') },
-            { value: 'deepspace', label: t('theme.deepspace') },
+            { value: 'default', label: t('theme.default') },
             { value: 'island', label: t('theme.island') },
-            { value: 'auto', label: t('theme.auto') },
           ]}
           onChange={(v) => patch('default_theme', v)}
+        />
+        <Choice
+          title={t('settings.defaultTone')}
+          desc={t('settings.defaultToneDesc')}
+          value={draft.default_tone}
+          options={[
+            { value: 'light', label: t('theme.tone.light') },
+            { value: 'dark', label: t('theme.tone.dark') },
+            { value: 'clock', label: t('theme.tone.clock') },
+          ]}
+          onChange={(v) => patch('default_tone', v)}
         />
       </Section>
 

@@ -13,10 +13,10 @@
 
 | 图片 | 视图 | 配色 | 尺寸 |
 | --- | --- | --- | --- |
-| [desktop-globe-dark.png](desktop-globe-dark.png) | 地球 | 深空 | 1440 × 960 |
-| [desktop-matrix-dark.png](desktop-matrix-dark.png) | 矩阵 | 深空 | 1440 × 960 |
-| [desktop-cards-dark.png](desktop-cards-dark.png) | 卡片 | 深空 | 1440 × 960 |
-| [desktop-table-dark.png](desktop-table-dark.png) | 表格 | 深空 | 1440 × 960 |
-| [desktop-uptime-dark.png](desktop-uptime-dark.png) | 可用性 | 深空 | 1440 × 960 |
-| [desktop-matrix-light.png](desktop-matrix-light.png) | 矩阵 | 简洁 | 1440 × 960 |
-| [mobile-cards-dark.png](mobile-cards-dark.png) | 卡片（设备模拟） | 深空 | 390 × 844 |
+| [desktop-globe-dark.png](desktop-globe-dark.png) | 地球 | 默认 · 夜间 | 1440 × 960 |
+| [desktop-matrix-dark.png](desktop-matrix-dark.png) | 矩阵 | 默认 · 夜间 | 1440 × 960 |
+| [desktop-cards-dark.png](desktop-cards-dark.png) | 卡片 | 默认 · 夜间 | 1440 × 960 |
+| [desktop-table-dark.png](desktop-table-dark.png) | 表格 | 默认 · 夜间 | 1440 × 960 |
+| [desktop-uptime-dark.png](desktop-uptime-dark.png) | 可用性 | 默认 · 夜间 | 1440 × 960 |
+| [desktop-matrix-light.png](desktop-matrix-light.png) | 矩阵 | 默认 · 日间 | 1440 × 960 |
+| [mobile-cards-dark.png](mobile-cards-dark.png) | 卡片（设备模拟） | 默认 · 夜间 | 390 × 844 |
