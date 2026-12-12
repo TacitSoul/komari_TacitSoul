@@ -6,7 +6,7 @@
         "zh-TW": "Komari 監控主題，提供地球、矩陣、卡片、表格和可用性五種檢視。支援簡潔、深空和森嶼，森嶼可調整日夜與季節。",
         "en": "A Komari Monitor theme with globe, matrix, card, table and uptime views. Choose Clean, Deep Space or Island with day, night and seasonal scenery."
     },
-    "version": "1.0.7-rc.14",
+    "version": "1.0.7-rc.15",
     "author": "Tacit Soul",
     "preview": "preview.png",
     "configuration": {

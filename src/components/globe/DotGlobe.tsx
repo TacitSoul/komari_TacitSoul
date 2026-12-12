@@ -144,6 +144,7 @@ const ISLAND_PALETTES: Record<AppliedAppearance, Palette> = {
 
 /** Auto-spin speed (radians per second). */
 const SPIN_RATE = 0.16;
+const ISLAND_HUB_HOLD_MS = 3000;
 const INTERACTION_FPS = 60;
 
 function dprFor(size: number) {
@@ -205,7 +206,8 @@ export function DotGlobe({
   const stableRegions = useMemo(() => regions, [key]);
   const regionsRef = useRef(regions);
   regionsRef.current = regions;
-  const arcs = useMemo(() => prepareHubRoutes(buildHubArcs(stableRegions, hubNodeUuid)), [stableRegions, hubNodeUuid]);
+  const routeProfile = theme === 'island' ? 'surface' : 'raised';
+  const arcs = useMemo(() => prepareHubRoutes(buildHubArcs(stableRegions, hubNodeUuid), routeProfile), [stableRegions, hubNodeUuid, routeProfile]);
   const hubCode = useMemo(() => hubRegionCode(stableRegions, hubNodeUuid), [stableRegions, hubNodeUuid]);
   const polygons = useMemo(() => {
     const outlines = buildEarthPolygons(stableRegions.map((r) => r.code));
@@ -503,17 +505,20 @@ export function DotGlobe({
 
     /* ── drawing ── */
     let lastMarkerKey = '';
-    let cameraPlaced = false;
+    let opening: 'pending' | 'fallback' | 'done' = 'pending';
+    let spinAfter = 0;
     let appliedPalette: Palette | undefined;
     const drawFrame = (now: number) => {
       const s = live.current;
-      if (s.selected || s.choiceAnchor || s.targetPhi !== null) cameraPlaced = true;
-      if (!cameraPlaced && s.palette.island) {
+      if (s.selected || s.choiceAnchor || s.targetPhi !== null) opening = 'done';
+      // The hub can arrive after the first region list. Never override a user gesture.
+      if (s.palette.island && (opening === 'pending' || (opening === 'fallback' && s.hubCode))) {
         const camera = initialIslandCamera(s.regions, s.hubCode);
         if (camera) {
           s.phi = camera.phi;
           s.theta = camera.theta;
-          cameraPlaced = true;
+          opening = s.hubCode ? 'done' : 'fallback';
+          if (s.hubCode) spinAfter = now + ISLAND_HUB_HOLD_MS;
         }
       }
       const view: CobeView = { phi: s.phi, theta: s.theta, size, scale: s.palette.cobe?.scale ?? 1 };
@@ -637,7 +642,7 @@ export function DotGlobe({
           s.targetPhi = null;
           s.targetTheta = null;
         }
-      } else if (!dragging && s.spinning && !markerHasKeyboardFocus()) {
+      } else if (!dragging && s.spinning && (!s.palette.island || now >= spinAfter) && !markerHasKeyboardFocus()) {
         s.phi += SPIN_RATE * dt;
       }
       probe.frame();
@@ -695,7 +700,7 @@ export function DotGlobe({
 
     /* drag to rotate (both axes), click on empty globe clears the selection */
     const onPointerDown = (event: PointerEvent) => {
-      cameraPlaced = true;
+      opening = 'done';
       dragging = { x: event.clientX, y: event.clientY, phi: live.current.phi, theta: live.current.theta, moved: 0 };
       live.current.targetPhi = null;
       live.current.targetTheta = null;

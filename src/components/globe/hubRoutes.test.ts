@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ScreenPoint } from './cobeProjection';
+import { anglesFor, projectVector, screenRadius, type ScreenPoint } from './cobeProjection';
 import { drawHubRoutes, prepareHubRoutes, traceVisibleRoute } from './hubRoutes';
 
 class RecordingPath {
@@ -37,6 +37,19 @@ function render(motion = false, now = 500, arcCasing?: string) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('hub route strokes', () => {
+  it('keeps the Island course to a far-side region inside the horizon', () => {
+    const camera = { ...anglesFor(35, 105), size: 600, scale: 1 };
+    const [route] = prepareHubRoutes([
+      { id: 'US', startLat: 39.5, startLng: -98.35, endLat: 35, endLng: 105 },
+    ], 'surface');
+    const coords = route.points.map(point => projectVector(point, camera));
+    expect(coords[0].visible).toBe(false);
+    expect(coords.at(-1)?.visible).toBe(true);
+    for (const { x, y } of coords) {
+      expect(Math.hypot(x - 300, y - 300)).toBeLessThanOrEqual(screenRadius(camera) + 1e-6);
+    }
+  });
+
   it('starts a new subpath after an occluded point', () => {
     const path = new RecordingPath();
     expect(traceVisibleRoute(path, [point(0), point(1), point(2, false), point(3), point(4)])).toBe(true);

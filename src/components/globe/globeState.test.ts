@@ -9,6 +9,24 @@ function node(uuid: string, region: string, status: 'online' | 'offline' = 'onli
 }
 
 describe('Island opening camera', () => {
+  it('centres the configured hub even when distant regions pull the mean towards the pole', () => {
+    const regions = buildEarthRegions(['DE', 'CA', 'CN', 'FR', 'JP', 'MY', 'US'].map(code => node(code, code)));
+    for (const code of ['CN', 'DE', 'MY']) {
+      const { lat, lng } = regions.find(region => region.code === code)!;
+      const camera = initialIslandCamera(regions, hubRegionCode(regions, code))!;
+      const point = projectLatLng(lat, lng, { ...camera, size: 600, scale: 1 });
+      expect(point.x).toBeCloseTo(300, 6);
+      expect(point.y).toBeCloseTo(300, 6);
+      expect(point.z).toBeCloseTo(1, 6);
+    }
+  });
+
+  it('uses the cluster when the configured hub cannot be mapped', () => {
+    const regions = buildEarthRegions(['JP', 'DE', 'AU'].map(code => node(code, code)));
+    expect(initialIslandCamera(regions, 'XX')).toEqual(initialIslandCamera(regions, null));
+    expect(initialIslandCamera([], 'CN')).toBeNull();
+  });
+
   it('waits for coordinates and opens toward the actual region cluster', () => {
     expect(initialIslandCamera([], null)).toBeNull();
     const regions = buildEarthRegions(['DE', 'JP', 'FI', 'SG', 'AU', 'HK'].map(code => node(code, code)));

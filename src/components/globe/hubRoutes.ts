@@ -18,9 +18,9 @@ export interface HubRoutePalette {
 }
 
 /** Great-circle sampling is independent of the camera; rebuild only when the roster changes. */
-export function prepareHubRoutes(arcs: readonly EarthArc[]): HubRoute[] {
+export function prepareHubRoutes(arcs: readonly EarthArc[], profile: 'raised' | 'surface' = 'raised'): HubRoute[] {
   return arcs.map(({ startLat, startLng, endLat, endLng }) => ({
-    points: arcPoints({ lat: startLat, lng: startLng }, { lat: endLat, lng: endLng }).points,
+    points: arcPoints({ lat: startLat, lng: startLng }, { lat: endLat, lng: endLng }, undefined, profile).points,
   }));
 }
 
