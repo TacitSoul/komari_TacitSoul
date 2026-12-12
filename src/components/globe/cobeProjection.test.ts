@@ -7,6 +7,7 @@ import {
   latLngToVector,
   nearestAngle,
   projectLatLng,
+  projectVector,
   screenRadius,
   toView,
   type CobeView,
@@ -76,6 +77,21 @@ describe('cobe projection', () => {
     expect(len(points[0])).toBeCloseTo(1, 6);
     expect(len(points[points.length - 1])).toBeCloseTo(1, 6);
     expect(len(points[Math.floor(points.length / 2)])).toBeGreaterThan(1.03);
+  });
+
+  it('shows the same lifted arc edge-on over the hub and bowed from the side', () => {
+    const { points } = arcPoints({ lat: 0, lng: 0 }, { lat: 0, lng: 120 });
+    const headOn = { ...view, ...anglesFor(0, 120) };
+    const side = { ...view, ...anglesFor(80, 60) };
+    const middle = points[Math.floor(points.length / 2)];
+    expect(Math.hypot(...middle)).toBeCloseTo(1.2, 6);
+    for (const point of points) {
+      expect(projectVector(point, headOn).y).toBeCloseTo(view.size / 2, 6);
+    }
+    const apex = projectVector(middle, side);
+    const height = 1.2 * Math.sin(80 * Math.PI / 180) * screenRadius(side);
+    expect(apex.y - side.size / 2).toBeCloseTo(height, 6);
+    expect(apex.visible).toBe(true);
   });
 
   it('rotation is orthonormal', () => {

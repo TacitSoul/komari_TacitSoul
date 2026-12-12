@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { anglesFor, projectVector, screenRadius, type ScreenPoint } from './cobeProjection';
-import { drawHubRoutes, prepareHubRoutes, traceVisibleRoute } from './hubRoutes';
+import { anglesFor, screenRadius, type ScreenPoint } from './cobeProjection';
+import { drawHubRoutes, prepareHubRoutes, projectHubRoute, traceVisibleRoute } from './hubRoutes';
 
 class RecordingPath {
   ops: Array<[string, number, number]> = [];
@@ -37,16 +37,33 @@ function render(motion = false, now = 500, arcCasing?: string) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('hub route strokes', () => {
-  it('keeps the Island course to a far-side region inside the horizon', () => {
-    const camera = { ...anglesFor(35, 105), size: 600, scale: 1 };
+  it('lifts long routes above the rim and clips only the occluded portion at the horizon', () => {
+    const camera = { ...anglesFor(25, 54), size: 600, scale: 1 };
     const [route] = prepareHubRoutes([
       { id: 'US', startLat: 39.5, startLng: -98.35, endLat: 35, endLng: 105 },
-    ], 'surface');
-    const coords = route.points.map(point => projectVector(point, camera));
+    ]);
+    const coords = projectHubRoute(route.points, camera);
+    const radius = screenRadius(camera);
+    const distance = ({ x, y }: ScreenPoint) => Math.hypot(x - 300, y - 300);
     expect(coords[0].visible).toBe(false);
     expect(coords.at(-1)?.visible).toBe(true);
-    for (const { x, y } of coords) {
-      expect(Math.hypot(x - 300, y - 300)).toBeLessThanOrEqual(screenRadius(camera) + 1e-6);
+    const first = coords.find(point => point.visible)!;
+    expect(distance(first)).toBeCloseTo(radius, 6);
+    expect(coords.some(p => p.visible && p.z < 0 && distance(p) > radius + 1)).toBe(true);
+    expect(Math.max(...coords.map(distance))).toBeGreaterThan(radius * 1.1);
+    const reversed = projectHubRoute([...route.points].reverse(), camera);
+    expect(reversed.reverse()).toEqual(coords);
+  });
+
+  it('keeps the same raised path with and without the Island casing', () => {
+    const plain = render();
+    const island = render(false, 0, '#956336');
+    expect(island.filter(stroke => stroke.width === 2.2).map(stroke => stroke.ops))
+      .toEqual(plain.map(stroke => stroke.ops));
+    for (const { points } of routes) {
+      expect(Math.hypot(...points[0])).toBeCloseTo(1, 6);
+      expect(Math.hypot(...points[points.length - 1])).toBeCloseTo(1, 6);
+      expect(Math.hypot(...points[Math.floor(points.length / 2)])).toBeGreaterThan(1.04);
     }
   });
 

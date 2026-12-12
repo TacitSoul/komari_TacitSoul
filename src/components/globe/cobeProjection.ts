@@ -101,20 +101,19 @@ export function nearestAngle(from: number, target: number): number {
 }
 
 /**
- * Sample the great circle. The 3D globe lifts the arc, while a chart follows the surface
- * so the course ends at the horizon when a destination is on the far side.
+ * Sample a great circle with a smooth rise above the surface. All themes share
+ * the same height profile and both endpoints stay anchored to their markers.
  */
 export function arcPoints(
   from: { lat: number; lng: number },
   to: { lat: number; lng: number },
   segments = 48,
-  profile: 'raised' | 'surface' = 'raised',
 ): { points: Vec3[]; angle: number } {
   const a = latLngToVector(from.lat, from.lng);
   const b = latLngToVector(to.lat, to.lng);
   const dot = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
   const angle = Math.acos(dot);
-  const height = profile === 'surface' ? 0 : Math.max(0.05, (angle / Math.PI) * 0.3);
+  const height = Math.max(0.05, (angle / Math.PI) * 0.3);
   const sin = Math.sin(angle);
   const points: Vec3[] = [];
   for (let i = 0; i <= segments; i += 1) {

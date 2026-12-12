@@ -1,10 +1,10 @@
 # Tacit Soul — architecture notes
 
-## Island (v1.0.7-rc.15)
+## Island (v1.0.7-rc.16)
 
 - The Island skin is stored under `tacitsoul:skin`. `tacitsoul:island-tone` stores light, dark, system or clock. The Komari admin appearance key keeps its light/dark/system contract. CSS uses data-theme for the skin and data-appearance for the actual brightness.
 - Matrix strips and fleet trends subscribe to the post-layout palette key so even a change between two light skins invalidates cached colours. Scene settings affect decorative artwork only.
-- The globe uses the existing orthographic projection, region picking and route overlays. Island renders land and water with a separate Canvas 2D basemap. The opening camera faces the mapped route hub for three seconds before auto-spin. Dragging and picking remain active. If the hub is unavailable, the camera uses the spherical mean of the mapped regions. View changes and sample updates do not open a roster.
+- The globe uses the existing orthographic projection, region picking and route overlays. All skins share the same lifted great circles. The guide and pulse meet the globe silhouette at the interpolated occlusion boundary. Island renders land and water with a separate Canvas 2D basemap. The opening camera faces the mapped route hub for three seconds before auto-spin. Dragging and picking remain active. If the hub is unavailable, the camera uses the spherical mean of the mapped regions. View changes and sample updates do not open a roster.
 - The lighthouse scene, weather and stickers are local vector elements. Search and offline filters operate on the same group/region selection as the existing list views. No additional telemetry requests are needed.
 
 Target servers verified for v1.0.2: Komari 1.6.1 and 1.6.2.

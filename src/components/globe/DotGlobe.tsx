@@ -206,8 +206,7 @@ export function DotGlobe({
   const stableRegions = useMemo(() => regions, [key]);
   const regionsRef = useRef(regions);
   regionsRef.current = regions;
-  const routeProfile = theme === 'island' ? 'surface' : 'raised';
-  const arcs = useMemo(() => prepareHubRoutes(buildHubArcs(stableRegions, hubNodeUuid), routeProfile), [stableRegions, hubNodeUuid, routeProfile]);
+  const arcs = useMemo(() => prepareHubRoutes(buildHubArcs(stableRegions, hubNodeUuid)), [stableRegions, hubNodeUuid]);
   const hubCode = useMemo(() => hubRegionCode(stableRegions, hubNodeUuid), [stableRegions, hubNodeUuid]);
   const polygons = useMemo(() => {
     const outlines = buildEarthPolygons(stableRegions.map((r) => r.code));
