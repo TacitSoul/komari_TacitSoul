@@ -15,21 +15,23 @@ const routes = prepareHubRoutes([
 const view = { phi: 0, theta: 0.15, size: 366, scale: 1 };
 const palette = { arcBase: 'rgba(29, 111, 209, 0.6)', arcGuide: 'rgba(29, 111, 209, 0.38)', arcPulse: '#1d6fd1' };
 
-function render(motion = false, now = 500) {
+function render(motion = false, now = 500, arcCasing?: string) {
   vi.stubGlobal('Path2D', RecordingPath);
   const strokes: Array<{ color: string; width: number; alpha: number; ops: RecordingPath['ops'] }> = [];
   let current = new RecordingPath();
   const ctx = {
     strokeStyle: '', lineWidth: 0, globalAlpha: 1,
-    save: vi.fn(), restore: vi.fn(),
+    save: vi.fn(), restore: vi.fn(), setLineDash: vi.fn(),
     beginPath() { current = new RecordingPath(); },
     moveTo(x: number, y: number) { current.moveTo(x, y); },
     lineTo(x: number, y: number) { current.lineTo(x, y); },
     stroke(path = current) { strokes.push({ color: this.strokeStyle, width: this.lineWidth, alpha: this.globalAlpha, ops: path.ops }); },
   };
-  drawHubRoutes(ctx as unknown as CanvasRenderingContext2D, routes, view, palette, motion, now);
+  drawHubRoutes(ctx as unknown as CanvasRenderingContext2D, routes, view, { ...palette, arcCasing }, motion, now);
   expect(ctx.save).toHaveBeenCalledOnce();
   expect(ctx.restore).toHaveBeenCalledOnce();
+  if (arcCasing) expect(ctx.setLineDash.mock.calls).toEqual([[[5, 5]], [[]], [[5, 5]], [[]]]);
+  else expect(ctx.setLineDash).not.toHaveBeenCalled();
   return strokes;
 }
 afterEach(() => vi.unstubAllGlobals());
@@ -48,6 +50,13 @@ describe('hub route strokes', () => {
       [palette.arcBase, 1.4, 1], [palette.arcBase, 1.4, 1],
     ]);
     expect(strokes.every(stroke => stroke.ops.some(([op]) => op === 'line'))).toBe(true);
+  });
+
+  it('keeps a distinct Island course visible with motion disabled', () => {
+    const strokes = render(false, 0, '#956336');
+    expect(strokes.map(({ color, width }) => [color, width])).toEqual([
+      ['#956336', 3], [palette.arcBase, 2.2], ['#956336', 3], [palette.arcBase, 2.2],
+    ]);
   });
 
   it('keeps the original base and repeating travel window with a fading tail', () => {

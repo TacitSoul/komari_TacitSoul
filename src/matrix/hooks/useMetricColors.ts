@@ -1,7 +1,2 @@
-/**
- * Admins can recolour metrics; a version bump triggers a redraw of canvases.
- * That picker is not part of this theme: colours are fixed per palette, so the version is constant.
- */
-export function useMetricColorsVersion() {
-  return 0;
-}
+// Daylight Island and Clean share an appearance but draw with different inks.
+export { useAppliedPaletteKey as useMetricColorsVersion } from "@/hooks/useTheme";

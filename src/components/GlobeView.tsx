@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { DotGlobe } from '@/components/globe/DotGlobe';
 import { HudSpinner } from './HudSpinner';
 import { GlobeStageNotices } from './GlobeStageNotices';
+import { nodeRegionCode } from './earth/earthRegions';
 import { useTheme } from '@/hooks/useTheme';
 import type { VisualTheme } from '@/hooks/useTheme';
 import { useAppConfig } from '@/hooks/useAppConfig';
@@ -19,7 +20,7 @@ interface GlobeViewProps {
 
 export function GlobeView({ nodes, loading = false, hubNodeUuid = null }: GlobeViewProps) {
   const { t } = useTranslation();
-  const { resolvedTheme } = useTheme();
+  const { resolvedTheme, appearance } = useTheme();
   const { themeConfig, loaded: configLoaded } = useAppConfig();
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const clearSelection = useCallback(() => setSelectedNodeId(null), []);
@@ -42,14 +43,19 @@ export function GlobeView({ nodes, loading = false, hubNodeUuid = null }: GlobeV
           <div className="globe-stage-decor absolute inset-0 pointer-events-none" aria-hidden>
             <StageChrome theme={resolvedTheme} />
           </div>
-          <GlobeStageNotices nodes={nodes} loading={loading || !configLoaded} />
+          {/* Island uses the pins as status indicators. Explain an empty map
+              only when no region can be displayed. */}
+          {(resolvedTheme !== 'island' || !nodes.some(nodeRegionCode)) && (
+            <GlobeStageNotices nodes={nodes} loading={loading || !configLoaded} />
+          )}
 
-          {/* Dot globe (cobe globe) with flags, country outlines and arcs — mounted once
+          {/* The globe with flags, country outlines and arcs — mounted once
               the theme settings are in, so marker style and rotation are right from the first frame. */}
           {configLoaded ? (
             <DotGlobe
               nodes={nodes}
               theme={resolvedTheme}
+              appearance={appearance}
               selectedNodeId={selectedNodeId}
               onSelectNode={setSelectedNodeId}
               onClearSelection={clearSelection}
@@ -82,6 +88,7 @@ export function GlobeView({ nodes, loading = false, hubNodeUuid = null }: GlobeV
 
 /** Static background and compass marks don't need to update on samples. */
 const StageChrome = memo(function StageChrome({ theme }: { theme: VisualTheme }) {
+  if (theme === 'island') return null;
   return (
     <>
       {/* DeepSpace ambient */}

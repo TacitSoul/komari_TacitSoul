@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { geoOrthographic, geoPath } from 'd3-geo';
 import type { NodeWithStatus } from '@/services/api';
-import type { VisualTheme } from '@/hooks/useTheme';
+import type { AppliedAppearance, VisualTheme } from '@/hooks/useTheme';
 import { homeViewPanelId, useViewMode } from '@/contexts/ViewModeContext';
 import { formatCompactRate } from '@/components/cards/cardFormat';
 import { formatReading } from '@/lib/liveTelemetry';
@@ -11,9 +11,10 @@ import { buildEarthRegions, buildHubArcs, hubRegionCode, type EarthRegion } from
 import { buildEarthPolygons } from '@/components/earth/earthPolygons';
 import { earthSpinFps, type EarthMarkerStyle } from '@/components/earth/earthPerformance';
 import { createFrameProbe } from './frameProbe';
-import { markerClassName, regionCardPosition, regionsKey, type RegionCardLayout } from './globeState';
+import { initialIslandCamera, markerClassName, regionCardPosition, regionsKey, type RegionCardLayout } from './globeState';
 import { drawHubRoutes, prepareHubRoutes, type HubRoutePalette } from './hubRoutes';
 import { createGlobeBasemap } from './globeBasemap';
+import { createIslandBasemap } from './islandBasemap';
 import { GlobeRegionChooser } from './GlobeRegionChooser';
 import {
   COBE_RADIUS,
@@ -27,7 +28,7 @@ import {
 import './dot-globe.css';
 
 /*
- * So; cobe MIT © 2021 Shu Ding) with the overlays of the 3D earth it replaced:
+ * Cobe (MIT © 2021 Shu Ding) and Island's canvas map share a camera and overlays:
  *
  * - country outlines + fills of the regions that host nodes (2D canvas, d3-geo orthographic with
  *   cobe's exact rotation, so the shapes sit on cobe's dots),
@@ -45,6 +46,7 @@ export type { EarthMarkerStyle };
 export interface DotGlobeProps {
   nodes: NodeWithStatus[];
   theme: VisualTheme;
+  appearance: AppliedAppearance;
   className?: string;
   selectedNodeId?: string | null;
   onSelectNode?: (uuid: string) => void;
@@ -57,29 +59,32 @@ export interface DotGlobeProps {
 
 type RGB = [number, number, number];
 
-interface Palette extends HubRoutePalette {
-  cobe: {
-    dark: number;
-    baseColor: RGB;
-    glowColor: RGB;
-    markerColor: RGB;
-    mapBrightness: number;
-    diffuse: number;
-    scale: number;
-  };
+interface CobePalette {
+  dark: number;
+  baseColor: RGB;
+  glowColor: RGB;
+  markerColor: RGB;
+  mapBrightness: number;
+  diffuse: number;
+  scale: number;
+}
+
+interface RegionPalette extends HubRoutePalette {
   fill: string;
   fillSelected: string;
   countryStroke: string;
   chinaFill: string;
   chinaFillSelected: string;
   chinaStroke: string;
-  online: string;
-  mixed: string;
-  offline: string;
 }
 
+type Palette = RegionPalette & (
+  | { cobe: CobePalette; island?: never }
+  | { island: AppliedAppearance; cobe?: never }
+);
+
 /* Original outline and pulse colors, with a more readable thin guide when motion is off. */
-const PALETTES: Record<VisualTheme, Palette> = {
+const PALETTES: Record<Exclude<VisualTheme, 'island'>, Palette> = {
   deepspace: {
     cobe: {
       dark: 1,
@@ -99,9 +104,6 @@ const PALETTES: Record<VisualTheme, Palette> = {
     arcPulse: '#00e5ff',
     arcGuide: 'rgba(0, 216, 255, 0.4)',
     arcBase: 'rgba(0, 216, 255, 0.6)',
-    online: '#21d7a7',
-    mixed: '#f5aa26',
-    offline: '#ff4f78',
   },
   clean: {
     cobe: {
@@ -122,9 +124,21 @@ const PALETTES: Record<VisualTheme, Palette> = {
     arcPulse: '#1d6fd1',
     arcGuide: 'rgba(29, 111, 209, 0.38)',
     arcBase: 'rgba(29, 111, 209, 0.6)',
-    online: '#14936f',
-    mixed: '#d98514',
-    offline: '#d93a55',
+  },
+};
+
+const ISLAND_PALETTES: Record<AppliedAppearance, Palette> = {
+  light: {
+    island: 'light',
+    fill: 'rgba(40, 139, 92, .15)', fillSelected: 'rgba(20, 111, 83, .38)', countryStroke: '#528e6c',
+    chinaFill: 'rgba(246, 147, 122, .33)', chinaFillSelected: 'rgba(239, 117, 96, .5)', chinaStroke: '#bd6049',
+    arcPulse: '#fff9d4', arcGuide: '#ffd473', arcBase: '#ffdc82', arcCasing: '#a9692f',
+  },
+  dark: {
+    island: 'dark',
+    fill: 'rgba(169, 225, 142, .15)', fillSelected: 'rgba(217, 241, 151, .38)', countryStroke: '#d4eb9e',
+    chinaFill: 'rgba(255, 181, 146, .24)', chinaFillSelected: 'rgba(255, 182, 144, .4)', chinaStroke: '#ffbd95',
+    arcPulse: '#fff9d4', arcGuide: '#ffda89', arcBase: '#ffdf9e', arcCasing: '#956336',
   },
 };
 
@@ -160,6 +174,7 @@ interface RegionChoice {
 export function DotGlobe({
   nodes,
   theme,
+  appearance,
   className,
   selectedNodeId = null,
   onSelectNode,
@@ -174,6 +189,7 @@ export function DotGlobe({
   const slotRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const cobeCanvasRef = useRef<HTMLCanvasElement>(null);
+  const islandCanvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const markersRef = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -181,6 +197,7 @@ export function DotGlobe({
   const [slowDevice, setSlowDevice] = useState(false);
   const [flatMap, setFlatMap] = useState(false);
   const [regionChoice, setRegionChoice] = useState<RegionChoice | null>(null);
+  const palette = theme === 'island' ? ISLAND_PALETTES[appearance] : PALETTES[theme];
 
   const regions = useMemo(() => buildEarthRegions(nodes), [nodes]);
   const key = regionsKey(regions);
@@ -224,7 +241,7 @@ export function DotGlobe({
     targetTheta: null as number | null,
     size: 0,
     choiceAnchor,
-    palette: PALETTES[theme],
+    palette,
     regions: stableRegions,
     polygons,
     arcs,
@@ -237,7 +254,7 @@ export function DotGlobe({
   });
   Object.assign(live.current, {
     choiceAnchor,
-    palette: PALETTES[theme],
+    palette,
     regions: stableRegions,
     polygons,
     arcs,
@@ -320,25 +337,12 @@ export function DotGlobe({
     let size = live.current.size || host.clientWidth || 400;
     let dpr = dprFor(size);
     let samples = mapSamplesFor(size, live.current.markerStyle);
-    const palette = live.current.palette.cobe;
-    const globe = createGlobeBasemap(canvas, {
-      devicePixelRatio: dpr,
-      width: size,
-      height: size,
-      phi: live.current.phi,
-      theta: live.current.theta,
-      dark: palette.dark,
-      diffuse: palette.diffuse,
-      mapSamples: samples,
-      mapBrightness: palette.mapBrightness,
-      baseColor: palette.baseColor,
-      markerColor: palette.markerColor,
-      glowColor: palette.glowColor,
-      scale: palette.scale,
-      markers: [],
-    });
-    let basemapUsable = globe !== null;
-    setFlatMap(!basemapUsable);
+    // Island never asks for a WebGL context. Keep an existing cobe instance
+    // idle across theme changes so its canvas is only reparented once.
+    let globe: ReturnType<typeof createGlobeBasemap> | undefined;
+    let islandMap: ReturnType<typeof createIslandBasemap> | undefined;
+    let islandCanvas: HTMLCanvasElement | null = null;
+    let basemapUsable = true;
     const onContextLost = () => {
       basemapUsable = false;
       setFlatMap(true);
@@ -499,22 +503,50 @@ export function DotGlobe({
 
     /* ── drawing ── */
     let lastMarkerKey = '';
-    let appliedPalette = live.current.palette;
+    let cameraPlaced = false;
+    let appliedPalette: Palette | undefined;
     const drawFrame = (now: number) => {
       const s = live.current;
-      const view: CobeView = { phi: s.phi, theta: s.theta, size, scale: s.palette.cobe.scale };
-      if (basemapUsable && s.palette !== appliedPalette) {
-        appliedPalette = s.palette;
-        globe?.update({ ...s.palette.cobe, phi: s.phi, theta: s.theta });
-      } else if (basemapUsable) {
-        globe?.update({ phi: s.phi, theta: s.theta });
+      if (s.selected || s.choiceAnchor || s.targetPhi !== null) cameraPlaced = true;
+      if (!cameraPlaced && s.palette.island) {
+        const camera = initialIslandCamera(s.regions, s.hubCode);
+        if (camera) {
+          s.phi = camera.phi;
+          s.theta = camera.theta;
+          cameraPlaced = true;
+        }
       }
+      const view: CobeView = { phi: s.phi, theta: s.theta, size, scale: s.palette.cobe?.scale ?? 1 };
+      const r = screenRadius(view);
+      projection.rotate(d3Rotation(s.phi, s.theta)).scale(r).translate([size / 2, size / 2]);
+
+      if (s.palette.island) {
+        if (islandCanvas !== islandCanvasRef.current) {
+          islandCanvas = islandCanvasRef.current;
+          islandMap = islandCanvas && createIslandBasemap(islandCanvas, projection);
+        }
+        islandMap?.(view, dpr, s.palette.island);
+      } else {
+        islandCanvas = null;
+        islandMap = undefined;
+        if (globe === undefined) {
+          globe = createGlobeBasemap(canvas, {
+            devicePixelRatio: dpr, width: size, height: size, mapSamples: samples, markers: [],
+            ...s.palette.cobe, phi: s.phi, theta: s.theta,
+          });
+          basemapUsable = globe !== null;
+          setFlatMap(!basemapUsable);
+        } else if (basemapUsable && s.palette !== appliedPalette) {
+          globe?.update({ ...s.palette.cobe, phi: s.phi, theta: s.theta });
+        } else if (basemapUsable) {
+          globe?.update({ phi: s.phi, theta: s.theta });
+        }
+      }
+      appliedPalette = s.palette;
 
       // country outlines and fills
-      const r = screenRadius(view);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, size, size);
-      projection.rotate(d3Rotation(s.phi, s.theta)).scale(r).translate([size / 2, size / 2]);
       ctx.lineJoin = 'round';
       for (const polygon of s.polygons) {
         const selected = polygon.code === s.selected;
@@ -663,6 +695,7 @@ export function DotGlobe({
 
     /* drag to rotate (both axes), click on empty globe clears the selection */
     const onPointerDown = (event: PointerEvent) => {
+      cameraPlaced = true;
       dragging = { x: event.clientX, y: event.clientY, phi: live.current.phi, theta: live.current.theta, moved: 0 };
       live.current.targetPhi = null;
       live.current.targetTheta = null;
@@ -740,10 +773,10 @@ export function DotGlobe({
     };
   }, [selectRegion]);
 
-  /* ── palette changes (drawFrame pushes the cobe colours) ── */
-  useEffect(() => {
+  /* Repaint even when the tone changes on a stationary Island globe. */
+  useLayoutEffect(() => {
     loopRef.current?.redrawStatic();
-  }, [theme]);
+  }, [palette]);
 
   /* ── data / selection / spin changes: one redraw, then the loop decides its rate ── */
   useEffect(() => {
@@ -782,23 +815,24 @@ export function DotGlobe({
 
   return (
     <div ref={slotRef} className={`dot-globe-slot ${className ?? ''}`}>
-      <div className="globe-radar-layer" aria-hidden>
+      {theme === 'deepspace' && <div className="globe-radar-layer" aria-hidden>
         <div className="radar-scan" />
         <div className="globe-radar-ring globe-radar-ring-60" />
         <div className="globe-radar-ring globe-radar-ring-40" />
         <div className="globe-radar-ring globe-radar-ring-20" />
-      </div>
+      </div>}
       {/* cobe reparents its canvas. A CSS fallback must not insert a sibling before it. */}
       <div
         ref={hostRef}
-        className={`dot-globe-host${ready ? ' is-ready' : ''}${flatMap ? ' is-flat-map' : ''}`}
-        style={flatMap ? { '--globe-disc-size': `${COBE_RADIUS * PALETTES[theme].cobe.scale * 100}%` } as CSSProperties : undefined}
+        className={`dot-globe-host${ready ? ' is-ready' : ''}${flatMap && palette.cobe ? ' is-flat-map' : ''}`}
+        style={flatMap && palette.cobe ? { '--globe-disc-size': `${COBE_RADIUS * palette.cobe.scale * 100}%` } as CSSProperties : undefined}
       >
         <canvas ref={cobeCanvasRef} className="dot-globe-cobe" aria-hidden />
+        {theme === 'island' && <canvas ref={islandCanvasRef} className="dot-globe-island" aria-hidden />}
         <canvas ref={overlayRef} className="dot-globe-overlay" aria-hidden />
         <div ref={markersRef} className="dot-globe-markers" />
       </div>
-      {flatMap && !tipRegion && choices.length === 0 && (
+      {flatMap && palette.cobe && !tipRegion && choices.length === 0 && (
         <div className="globe-flat-notice">
           <span role="status" title={t('earth.unavailableHint')}>{t('earth.unavailable')}</span>
           <button type="button" onClick={showCards}>{t('earth.openCards')}</button>

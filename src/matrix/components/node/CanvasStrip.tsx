@@ -184,9 +184,10 @@ function resolveCssColor(color: string): string {
   const varName = extractCssVarName(color);
   if (!varName) return color;
 
-  const appearance = document.documentElement.dataset.appearance ?? "";
-  if (appearance !== cssColorCacheKey) {
-    cssColorCacheKey = appearance;
+  const { theme, appearance } = document.documentElement.dataset;
+  const paletteKey = `${theme}:${appearance}`;
+  if (paletteKey !== cssColorCacheKey) {
+    cssColorCacheKey = paletteKey;
     cssColorCache.clear();
   }
 

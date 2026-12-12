@@ -1,11 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import type { NodeWithStatus } from '@/services/api';
 import { buildEarthRegions, buildHubArcs, hubRegionCode } from '@/components/earth/earthRegions';
-import { markerClassName, regionCardPosition, regionsKey, type RegionCardLayout } from './globeState';
+import { initialIslandCamera, markerClassName, regionCardPosition, regionsKey, type RegionCardLayout } from './globeState';
+import { projectLatLng } from './cobeProjection';
 
 function node(uuid: string, region: string, status: 'online' | 'offline' = 'online'): NodeWithStatus {
   return { uuid, name: uuid, region, status } as NodeWithStatus;
 }
+
+describe('Island opening camera', () => {
+  it('waits for coordinates and opens toward the actual region cluster', () => {
+    expect(initialIslandCamera([], null)).toBeNull();
+    const regions = buildEarthRegions(['DE', 'JP', 'FI', 'SG', 'AU', 'HK'].map(code => node(code, code)));
+    const camera = initialIslandCamera(regions, null)!;
+    const view = { ...camera, size: 600, scale: 1 };
+    for (const { lat, lng } of regions) expect(projectLatLng(lat, lng, view).z).toBeGreaterThan(.08);
+  });
+
+  it('averages across the date line and prefers the hub in a tie', () => {
+    const west = { code: 'A', lat: 0, lng: -170 };
+    const east = { code: 'B', lat: 0, lng: 170 };
+    const camera = initialIslandCamera([west, east], null)!;
+    expect(projectLatLng(0, 180, { ...camera, size: 600, scale: 1 }).z).toBeCloseTo(1);
+    const opposite = { code: 'C', lat: 0, lng: 10 };
+    for (const hub of ['C', null]) {
+      const fallback = initialIslandCamera([west, opposite], hub)!;
+      const lng = hub ? opposite.lng : west.lng;
+      expect(projectLatLng(0, lng, { ...fallback, size: 600, scale: 1 }).z).toBeCloseTo(1);
+    }
+  });
+});
 
 describe('globe region cache', () => {
   it('invalidates equal-size regions when members swap, so the hub and arcs move', () => {

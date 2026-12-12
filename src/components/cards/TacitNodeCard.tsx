@@ -5,6 +5,10 @@ import { ChartLine, Folder, MessageSquareText } from 'lucide-react';
 import dayjs from 'dayjs';
 import type { NodeWithStatus } from '@/services/api';
 import { FlagIcon } from '@/components/FlagIcon';
+import { useIsIsland } from '@/hooks/useTheme';
+import { useAppConfig } from '@/hooks/useAppConfig';
+import { IslandSticker } from '@/island/IslandSticker';
+import { chooseSticker, visibleStickerTags } from '@/island/sticker';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn, formatUptime, getRegionDisplayName } from '@/lib/utils';
 import { formatBytes } from '@/matrix/utils/format';
@@ -116,6 +120,10 @@ export const TacitNodeCard = memo(function TacitNodeCard({
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const island = useIsIsland();
+  const { themeConfig } = useAppConfig();
+  const showSticker = island && themeConfig.island_stickers;
+  const sticker = useMemo(() => showSticker ? chooseSticker(node.uuid, node.tags) : null, [showSticker, node.uuid, node.tags]);
   const now = useMinuteClock();
   const latency = useNodeLatency(node.uuid);
 
@@ -135,7 +143,7 @@ export const TacitNodeCard = memo(function TacitNodeCard({
   const bar = used !== null && hasLimit ? trafficBar(up ?? 0, down ?? 0, limit, limitType) : null;
 
   const chips = useMemo<Chip[]>(() => {
-    const list: Chip[] = parseTagList(node.tags).map((tag, index) => ({
+    const list: Chip[] = visibleStickerTags(parseTagList(node.tags), sticker).map((tag, index) => ({
       key: `tag-${index}`,
       text: tag.label,
       color: tag.color ? TAG_TONE[tag.color] : undefined,
@@ -157,7 +165,7 @@ export const TacitNodeCard = memo(function TacitNodeCard({
       if (price) list.push({ key: 'price', text: price, color: 'var(--primary)' });
     }
     return list;
-  }, [node.tags, node.group, node.expired_at, node.price, node.currency, node.billing_cycle, options, now, t]);
+  }, [node.tags, node.group, node.expired_at, node.price, node.currency, node.billing_cycle, options, now, t, sticker]);
 
   const os = resolveOsInfo(node.os);
   const detailLines = [
@@ -188,10 +196,16 @@ export const TacitNodeCard = memo(function TacitNodeCard({
     >
       <header className="mcard-head">
         <div className="mcard-identity">
-          <FlagIcon region={node.region} size={22} className="mcard-flag" title={regionName} />
+          {sticker && <IslandSticker sticker={sticker} />}
+          <FlagIcon region={node.region} size={island ? 16 : 22} className="mcard-flag" title={regionName} />
           <h2 className="mcard-name" title={node.name}>
             <Link to={detailPath} onClick={event => event.stopPropagation()}>{node.name}</Link>
           </h2>
+          {island && (
+            <span className={`island-badge is-${node.status}`}>
+              {node.status === 'unknown' ? t('telemetry.awaiting') : t(`legend.${node.status}`)}
+            </span>
+          )}
         </div>
         <div className="mcard-actions">
           {onOpenChart && (

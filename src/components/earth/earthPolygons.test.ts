@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { buildEarthPolygons } from './earthPolygons';
+import { geoArea, geoContains } from 'd3-geo';
+import { buildEarthPolygons, getEarthLand } from './earthPolygons';
 
 describe('earth polygons', () => {
+  it('decodes the coastline once and keeps the land on the correct side of the spherical rings', () => {
+    const land = getEarthLand();
+    expect(getEarthLand()).toBe(land);
+    expect(geoArea(land) / (4 * Math.PI)).toBeCloseTo(0.29, 2);
+    expect(geoContains(land, [107, 45])).toBe(true);
+    expect(geoContains(land, [-42, 10])).toBe(false);
+  });
+
   it('outlines countries from the atlas and falls back to discs for small territories', () => {
     const polygons = buildEarthPolygons(['CN', 'SG', 'HK', 'CN', 'EU']);
     const byCode = Object.fromEntries(polygons.map((p) => [p.code, p]));

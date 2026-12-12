@@ -10,12 +10,14 @@ import type { HomeRegionOption } from '@/matrix/utils/homeNodes';
  */
 export function GroupTabs({
   groups,
+  counts,
   selectedGroup,
   onSelectGroup,
   canReorder,
   onReorder,
 }: {
   groups: string[];
+  counts?: ReadonlyMap<string, number>;
   selectedGroup: string;
   onSelectGroup: (group: string) => void;
   canReorder: boolean;
@@ -32,7 +34,12 @@ export function GroupTabs({
       revealSelection
       canReorder={canReorder}
       onReorder={onReorder}
-      renderItem={(group) => <span className="home-group-tab-label">{group}</span>}
+      renderItem={(group) => (
+        <>
+          <span className="home-group-tab-label">{group}</span>
+          {counts && <span className="island-group-count">{counts.get(group)}</span>}
+        </>
+      )}
       leadingContent={
         <button
           type="button"
@@ -41,6 +48,7 @@ export function GroupTabs({
           onClick={() => onSelectGroup(FLEET_ALL)}
         >
           {t('fleetFilter.all')}
+          {counts && <span className="island-group-count">{counts.get(FLEET_ALL)}</span>}
         </button>
       }
     />
@@ -49,12 +57,14 @@ export function GroupTabs({
 
 export function RegionTabs({
   regions,
+  revealSelection,
   selectedRegion,
   onSelectRegion,
   canReorder,
   onReorder,
 }: {
   regions: HomeRegionOption[];
+  revealSelection?: boolean;
   selectedRegion: string;
   onSelectRegion: (region: string) => void;
   canReorder: boolean;
@@ -70,6 +80,7 @@ export function RegionTabs({
         onSelect={(code) => onSelectRegion(selectedRegion === code ? FLEET_ALL : code)}
         className="home-region-chips"
         itemClassName="home-region-chip"
+        revealSelection={revealSelection}
         label={t('fleetFilter.regions')}
         canReorder={canReorder}
         onReorder={onReorder}

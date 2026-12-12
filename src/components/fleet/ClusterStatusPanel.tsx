@@ -2,7 +2,8 @@ import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowDown, ArrowUp, ChevronDown, Landmark } from 'lucide-react';
 import type { NodeWithStatus } from '@/services/api';
-import { useAppliedAppearance } from '@/hooks/useTheme';
+import { useAppliedAppearance, useIsIsland } from '@/hooks/useTheme';
+import { IslandSummary } from '@/island/IslandSummary';
 import { useFleetRateHistory } from '@/lib/fleetRateHistory';
 import { useFleetRateDay } from '@/hooks/useFleetRateDay';
 import { countNodeStatuses, summarizeNetworkRates } from '@/lib/liveTelemetry';
@@ -63,6 +64,7 @@ function ClusterTrends({ up, down, onlineRate, nodes, mode, setMode, day }: {
 /** Whole-fleet status. The group/region filter only changes the rows below. */
 export function ClusterStatusPanel({ nodes, onOpenAssetStats }: { nodes: NodeWithStatus[]; onOpenAssetStats?: () => void }) {
   const { t } = useTranslation();
+  const island = useIsIsland();
   const [trendsOpen, setTrendsOpen] = useState(false);
   const [mode, setMode] = useState<TrendMode>('day');
   const rosterKey = useMemo(() => JSON.stringify([...new Set(nodes.map(n => n.uuid))].sort()), [nodes]);
@@ -76,19 +78,25 @@ export function ClusterStatusPanel({ nodes, onOpenAssetStats }: { nodes: NodeWit
   return (
     <section className="cluster-panel" aria-label={`${t('fleet.status')} · ${t('fleet.siteScope')}`}>
       <header className="cluster-head">
-        <FleetStatusCounts online={online} total={nodes.length} unknown={unknown} className="cluster-counts" />
-        <div className="cluster-rates">
-          <span className="cluster-rate is-up">
-            <ArrowUp size={14} aria-hidden />
-            <span className="cluster-rate-label">{t('fleet.upload')}</span>
-            <strong>{up !== null ? formatByteRateLabel(up) : '—'}</strong>
-          </span>
-          <span className="cluster-rate is-down">
-            <ArrowDown size={14} aria-hidden />
-            <span className="cluster-rate-label">{t('fleet.download')}</span>
-            <strong>{down !== null ? formatByteRateLabel(down) : '—'}</strong>
-          </span>
-        </div>
+        {island ? (
+          <IslandSummary online={online} total={nodes.length} unknown={unknown} up={up} down={down} />
+        ) : (
+          <>
+            <FleetStatusCounts online={online} total={nodes.length} unknown={unknown} className="cluster-counts" />
+            <div className="cluster-rates">
+              <span className="cluster-rate is-up">
+                <ArrowUp size={14} aria-hidden />
+                <span className="cluster-rate-label">{t('fleet.upload')}</span>
+                <strong>{up !== null ? formatByteRateLabel(up) : '—'}</strong>
+              </span>
+              <span className="cluster-rate is-down">
+                <ArrowDown size={14} aria-hidden />
+                <span className="cluster-rate-label">{t('fleet.download')}</span>
+                <strong>{down !== null ? formatByteRateLabel(down) : '—'}</strong>
+              </span>
+            </div>
+          </>
+        )}
         <div className="cluster-head-actions">
           {onOpenAssetStats && (
             <button type="button" className="cluster-action-btn" onClick={onOpenAssetStats}

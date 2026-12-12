@@ -1,0 +1,302 @@
+/* Island uses the existing surfaces, typography, and data components. */
+html[data-theme="island"] {
+  --is-page: #def3e6;
+  --is-pattern: #cae9da;
+  --is-paper: #fffdf4;
+  --is-rim: #fffef7;
+  --is-inner: #f2f2e4;
+  --is-soft: #eaf3e4;
+  --is-rule: #d9e0ce;
+  --is-shadow: #bddeca;
+  --is-ink: #294d45;
+  --is-dim: #586e64;
+  --is-green: #146d5a;
+  --is-on: #207355;
+  --is-mint: #dcf4df;
+  --is-solid: #217f69;
+  --is-bottom: #145b50;
+  --is-danger: #af4639;
+  --is-pink: #ffe1d7;
+  --is-gold: #946015;
+  --is-up: #2667a0;
+  --is-down: #157863;
+  --is-chip: #fcf1cb;
+  --is-air: #99e4e4;
+  --is-horizon: #ffefc1;
+  --is-water: #6bcfcc;
+  --is-surf: #37b4b6;
+  --is-far: #aedcbe;
+  --is-near: #85cba1;
+  --is-fir: #379577;
+  --is-pine: #257561;
+  --is-bush: #61b76c;
+  --is-grass: #b4d76e;
+  --is-bird: #427a75;
+  --is-cloud: #fffbe7;
+}
+
+html[data-theme="island"][data-appearance="dark"] {
+  --is-page: #132e36;
+  --is-pattern: #1b3b43;
+  --is-paper: #223f45;
+  --is-rim: #34565a;
+  --is-inner: #345057;
+  --is-soft: #2b494d;
+  --is-rule: #426063;
+  --is-shadow: #10282e;
+  --is-ink: #fff3d8;
+  --is-dim: #c1d3cd;
+  --is-green: #93e3bd;
+  --is-on: #a2eac2;
+  --is-mint: #255749;
+  --is-solid: #2b806d;
+  --is-bottom: #123d3b;
+  --is-danger: #ffb9aa;
+  --is-pink: #643f3a;
+  --is-gold: #ffd989;
+  --is-up: #98ceff;
+  --is-down: #8cddbd;
+  --is-chip: #5b4d30;
+  --is-air: #172c53;
+  --is-horizon: #71759b;
+  --is-water: #3e7c90;
+  --is-surf: #244c68;
+  --is-far: #4a7183;
+  --is-near: #386372;
+  --is-fir: #1a6561;
+  --is-pine: #164644;
+  --is-bush: #397c66;
+  --is-grass: #719369;
+  --is-bird: #c1d7eb;
+  --is-cloud: #8999b6;
+}
+
+html[data-theme="island"] {
+  --radius: 1rem;
+  --background: var(--is-page);
+  --foreground: var(--is-ink);
+  --card: var(--is-paper);
+  --card-foreground: var(--is-ink);
+  --popover: var(--is-paper);
+  --popover-foreground: var(--is-ink);
+  --primary: var(--is-green);
+  --primary-foreground: #fffdf4;
+  --secondary: var(--is-soft);
+  --secondary-foreground: var(--is-ink);
+  --muted: var(--is-inner);
+  --muted-foreground: var(--is-dim);
+  --accent: var(--is-mint);
+  --accent-foreground: var(--is-green);
+  --success: var(--is-on);
+  --destructive: var(--is-danger);
+  --warning: var(--is-gold);
+  --border: var(--is-rule);
+  --input: var(--is-inner);
+  --ring: var(--is-up);
+  --telemetry-surface: var(--is-soft);
+  --telemetry-surface-strong: var(--card);
+  --telemetry-border: var(--border);
+  --telemetry-shadow: color-mix(in srgb, var(--is-shadow) 60%, transparent);
+  --telemetry-track: var(--is-inner);
+  --telemetry-grid: color-mix(in srgb, var(--is-ink) 12%, transparent);
+  --monitor-panel-radius: 1.3rem;
+  --monitor-control-radius: 1.125rem;
+  --monitor-panel-line: var(--is-rule);
+  --monitor-focus-ink: var(--is-up);
+  --chart-1: #207a68;
+  --chart-2: #376eae;
+  --chart-3: #9a58a0;
+  --chart-4: #ac671c;
+  --chart-5: #ba5045;
+  --chart-6: #3d889a;
+  --chart-7: #6a7227;
+  --chart-8: #ac4f7c;
+  --chart-9: #735aba;
+  --is-card-shadow: 0 4px var(--is-shadow), 0 9px 20px #26584108;
+}
+
+/* The selector also wins over on-demand matrix token imports. */
+html:root[data-theme="island"] {
+  --ts-status-success: #269572;
+  --ts-status-online: #269572;
+  --ts-status-warning: #dd952b;
+  --ts-status-error: #d85843;
+  --ts-status-offline: #d85843;
+  --ts-status-info: #3985a3;
+  --ts-progress-cpu: #279778;
+  --ts-progress-memory: #4994be;
+  --ts-progress-swap: #9679ae;
+  --ts-progress-disk: #da933b;
+  --ts-progress-network: #3b9c91;
+  --ts-progress-load: #c06a76;
+  --ts-traffic-up: #307bb0;
+  --ts-traffic-down: #238767;
+  --ts-readable-success: var(--is-on);
+  --ts-readable-warning: var(--is-gold);
+  --ts-readable-error: var(--is-danger);
+  --ts-readable-up: var(--is-up);
+  --ts-readable-down: var(--is-down);
+  --ts-latency-excellent: #238b69;
+  --ts-latency-good: #69ad63;
+  --ts-latency-moderate: #b2ae40;
+  --ts-latency-elevated: #db8b2e;
+  --ts-latency-critical: #ca5444;
+}
+
+html:root[data-theme="island"][data-appearance="dark"] {
+  --primary-foreground: #143e38;
+  --chart-1: #95e3b9;
+  --chart-2: #8fc8fb;
+  --chart-3: #d5a8eb;
+  --chart-4: #ffd27c;
+  --chart-5: #ff9d82;
+  --chart-6: #6ed4dc;
+  --chart-7: #c2d88b;
+  --chart-8: #ffa1c8;
+  --chart-9: #bdadff;
+  --ts-status-success: #69d2ac;
+  --ts-status-online: #69d2ac;
+  --ts-status-warning: #f8c477;
+  --ts-status-error: #fa9982;
+  --ts-status-offline: #fa9982;
+  --ts-status-info: #9ad5f5;
+  --ts-progress-cpu: #69d2ac;
+  --ts-progress-memory: #8ac9e8;
+  --ts-progress-swap: #cda5de;
+  --ts-progress-disk: #edb959;
+  --ts-progress-network: #72d2b9;
+  --ts-progress-load: #f4a2a5;
+  --ts-traffic-up: #88c7ed;
+  --ts-traffic-down: #79dab6;
+  --ts-latency-excellent: #60d6a5;
+  --ts-latency-good: #9edb83;
+  --ts-latency-moderate: #dfce65;
+  --ts-latency-elevated: #f4b356;
+  --ts-latency-critical: #fb927e;
+  --tag-red-bg: #5d3c38; --tag-red-fg: #ffc0ad;
+  --tag-amber-bg: #55462a; --tag-amber-fg: #ffda8d;
+  --tag-green-bg: #245848; --tag-green-fg: #a8f0cc;
+  --tag-cyan-bg: #234d59; --tag-cyan-fg: #89e7eb;
+  --tag-blue-bg: #25485d; --tag-blue-fg: #b9dafa;
+  --tag-violet-bg: #494367; --tag-violet-fg: #e7ccff;
+  --tag-pink-bg: #5b3955; --tag-pink-fg: #ffc2df;
+  --tag-gray-bg: #384f57; --tag-gray-fg: #e1e9ed;
+}
+
+html[data-theme="island"] body {
+  background-color: var(--is-page);
+  background-image: url("./island-grain.svg");
+  background-size: 162px 118px;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-theme="island"] :is(.app-header, .app-footer) {
+  border-color: var(--is-rim);
+  background: var(--is-paper);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--is-shadow) 70%, transparent);
+}
+
+html[data-theme="island"] .app-header :is(.view-tabs, .header-desktop-view-tabs) {
+  gap: 3px;
+  background: transparent;
+  border-color: transparent;
+  padding-block: 4px 6px;
+}
+
+html[data-theme="island"] .app-header .view-tabs .view-tab {
+  border-radius: 999px;
+  font-weight: 650;
+  color: var(--foreground);
+}
+html[data-theme="island"] .app-header .view-tabs .view-tab:hover {
+  background: var(--is-soft);
+}
+html[data-theme="island"] .app-header .view-tabs .view-tab[data-view-selected="true"] {
+  background: var(--is-solid);
+  color: #fffdf0;
+  box-shadow: 0 3px var(--is-bottom);
+}
+html[data-theme="island"] .app-header .view-tabs .view-tab[data-view-selected="true"] > svg {
+  color: inherit;
+}
+html[data-theme="island"] .app-header .view-tabs .view-tab[data-view-selected="true"]::after {
+  content: none;
+}
+html[data-theme="island"] .app-header .view-tabs .view-tab[data-view-selected="true"]:focus-visible {
+  outline-color: #fffdf0;
+  outline-offset: -4px;
+}
+html[data-theme="island"] .hud-dropdown {
+  border-radius: 1.1rem;
+  background: var(--popover);
+  box-shadow: 0 4px 0 var(--is-rule), 0 12px 30px #0e353922;
+}
+html[data-theme="island"] :is(.hud-corners, .corner-bottom)::before,
+html[data-theme="island"] :is(.hud-corners, .corner-bottom)::after,
+html[data-theme="island"] .footer-neon-line { display: none; }
+html[data-theme="island"] .app-header img {
+  border-radius: 36%;
+}
+/* Account for the taller Island navigation and wrapped footer on every screen. */
+html[data-theme="island"]:not([data-monitor-short-stage]) main .globe-monitor-layout {
+  height: calc(100dvh - var(--monitor-mobile-chrome, 9.75rem));
+}
+@media (40rem <= width < 58rem) {
+  html[data-theme="island"] .app-header .header-desktop-view-tabs {
+    gap: 1px;
+  }
+  html[data-theme="island"] .app-header .header-desktop-view-tabs .view-tab {
+    padding-inline: 5px;
+    font-size: .75rem;
+  }
+  html[data-theme="island"]:lang(en) .app-header .header-desktop-view-tabs .view-tab {
+    padding-inline: 4px;
+    text-transform: none;
+  }
+}
+@media (width >= 64rem) {
+  html[data-theme="island"] .app-header .header-desktop-view-tabs .view-tab {
+    min-height: 36px;
+    padding-inline: clamp(10px, 1.1vw, 18px);
+    font-size: .875rem;
+  }
+  html[data-theme="island"] .app-header .island-toolbar { height: 4rem; }
+  html[data-theme="island"] .app-header .island-toolbar img { width: 34px; height: 34px; }
+}
+@media (width < 40rem) {
+  html[data-theme="island"] .app-header .view-tabs { justify-content: space-between; }
+  html[data-theme="island"] .app-header .view-tab { padding-inline: 8px; }
+}
+@media (width <= 24.5rem) {
+  html[data-theme="island"] .app-header .view-tabs .view-tab > svg { display: none; }
+}
+html[data-theme="island"] :is(.ztable, .uptime-list, .ts-settings-gate, .ts-settings-section) {
+  background: var(--card);
+  border-radius: var(--monitor-panel-radius);
+  border-color: var(--is-rim);
+  box-shadow: var(--is-card-shadow);
+}
+html[data-theme="island"] .ztable { --tt-fg-strong: var(--foreground); }
+html[data-theme="island"] :is(.ztable thead tr, .uptime-list-toolbar, .ts-settings-section-head) {
+  background: var(--is-soft);
+  color: var(--foreground);
+  border-bottom: 2px dashed var(--border);
+}
+html[data-theme="island"] .uptime-view {
+  --us-ok: var(--ts-status-success);
+  --us-warn: var(--ts-status-warning);
+  --us-bad: var(--ts-status-error);
+}
+html[data-theme="island"] .ts-button { border-radius: 2rem; }
+html[data-theme="island"] .ts-button.is-primary {
+  background: var(--is-solid);
+  color: #fffdf0;
+  box-shadow: 0 3px 0 var(--is-bottom);
+}
+@media (forced-colors: active) {
+  html[data-theme="island"] .app-header .view-tabs .view-tab[data-view-selected="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

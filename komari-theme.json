@@ -2,11 +2,11 @@
     "name": "Tacit Soul",
     "short": "TacitSoul",
     "description": {
-        "zh-CN": "Komari 监控主题：地球、卡片、矩阵、表格、可用性五种视图，简洁 / 深空两套配色，统一的延迟与丢包展示，全部设置在主题内完成。",
-        "zh-TW": "Komari 監控主題：地球、卡片、矩陣、表格、可用性五種視圖，簡潔 / 深空兩套配色，統一的延遲與丟包展示，全部設定在主題內完成。",
-        "en": "A Komari Monitor theme: globe, card, matrix, table and uptime views, clean / deepspace palettes, one latency and packet-loss model for every view, and an in-theme settings page."
+        "zh-CN": "Komari 监控主题，提供地球、矩阵、卡片、表格和可用性五种视图。支持简洁、深空和森屿，森屿可调整昼夜与季节。",
+        "zh-TW": "Komari 監控主題，提供地球、矩陣、卡片、表格和可用性五種檢視。支援簡潔、深空和森嶼，森嶼可調整日夜與季節。",
+        "en": "A Komari Monitor theme with globe, matrix, card, table and uptime views. Choose Clean, Deep Space or Island with day, night and seasonal scenery."
     },
-    "version": "1.0.7-rc.13",
+    "version": "1.0.7-rc.14",
     "author": "Tacit Soul",
     "preview": "preview.png",
     "configuration": {

@@ -242,6 +242,15 @@
   "theme": {
     "deepspace": "深空",
     "clean": "簡潔",
+    "island": "森嶼",
+    "changeTone": "切換到森嶼{{next}}模式",
+    "tone": {
+      "title": "森嶼明暗",
+      "light": "日間",
+      "dark": "夜間",
+      "system": "跟隨系統明暗",
+      "clock": "依本機時間"
+    },
     "auto": "跟隨系統",
     "currentSwitch": "目前：{{label}}。點擊切換。",
     "cycleTo": "切換到「{{next}}」主題",
@@ -505,6 +514,7 @@
     "readOnly": "伺服器當前使用的主題是 “{{theme}}”，不是 Tacit Soul。可以瀏覽這些選項，但不能儲存。",
     "sections": {
       "views": "檢視與配色",
+      "island": "森嶼外觀",
       "overview": "總覽與篩選",
       "matrix": "卡片與矩陣",
       "latency": "延遲與丟包",
@@ -515,8 +525,30 @@
     "enableGlobe": "啟用地球檢視",
     "enableMatrix": "啟用矩陣檢視",
     "enableUptime": "啟用可用性檢視",
-    "defaultTheme": "預設配色",
-    "defaultThemeDesc": "訪客沒有手動切換過配色時使用。",
+    "defaultTheme": "預設主題",
+    "defaultThemeDesc": "訪客未手動選擇主題時使用。",
+    "island": {
+      "description": "以下設定僅適用於森嶼主題。訪客可在主題選單中選擇日間、夜間、跟隨系統或依本機時間切換。",
+      "season": "季節",
+      "seasons": {
+        "auto": "依月份變化",
+        "spring": "春季",
+        "summer": "夏季",
+        "autumn": "秋季",
+        "winter": "冬季"
+      },
+      "weather": "天氣裝飾",
+      "forecasts": {
+        "clear": "晴天",
+        "rain": "小雨",
+        "snow": "飄雪",
+        "leaves": "落葉"
+      },
+      "motion": "啟用場景動畫",
+      "motionDesc": "訪客開啟系統的減少動態效果選項時，場景維持靜止。",
+      "stickers": "顯示節點貼紙",
+      "stickersDesc": "可為節點新增標籤指定圖案。支援 island:boat、island:cottage、island:tent、island:mill、island:hill、island:grove，採用第一個符合的項目。"
+    },
     "overviewDesc": "卡片、矩陣、表格三個檢視頂部共用的區域。",
     "clusterPanel": "顯示叢集狀態",
     "clusterPanelDesc": "線上率、每台伺服器的線上塊、即時總頻寬與上下行曲線。",

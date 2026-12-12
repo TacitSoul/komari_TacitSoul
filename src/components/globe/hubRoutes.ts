@@ -13,6 +13,8 @@ export interface HubRoutePalette {
   arcBase: string;
   arcGuide: string;
   arcPulse: string;
+  /** Narrow contrasting edge for the Island chart's pale gold course. */
+  arcCasing?: string;
 }
 
 /** Great-circle sampling is independent of the camera; rebuild only when the roster changes. */
@@ -56,11 +58,17 @@ export function drawHubRoutes(
     const coords = points.map(point => projectVector(point, view));
     const path = new Path2D();
     if (!traceVisibleRoute(path, coords)) continue;
-    // Keep the original thin stroke. Only the non-animated guide uses more ink.
-    ctx.strokeStyle = animate ? palette.arcGuide : palette.arcBase;
-    ctx.lineWidth = ARC_WIDTH;
     ctx.globalAlpha = 1;
+    if (palette.arcCasing) {
+      ctx.strokeStyle = palette.arcCasing;
+      ctx.lineWidth = 3;
+      ctx.stroke(path);
+      ctx.setLineDash([5, 5]);
+    }
+    ctx.strokeStyle = animate ? palette.arcGuide : palette.arcBase;
+    ctx.lineWidth = palette.arcCasing ? 2.2 : ARC_WIDTH;
     ctx.stroke(path);
+    if (palette.arcCasing) ctx.setLineDash([]);
     if (!animate) continue;
 
     ctx.strokeStyle = palette.arcPulse;

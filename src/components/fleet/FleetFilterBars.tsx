@@ -1,4 +1,7 @@
 import { useCallback, useMemo } from 'react';
+import { useIsIsland } from '@/hooks/useTheme';
+import { useAppConfig } from '@/hooks/useAppConfig';
+import { IslandSearch } from '@/island/IslandSearch';
 import type { NodeWithStatus } from '@/services/api';
 import { FLEET_ALL, setFleetGroup, setFleetRegion } from '@/lib/fleetFilter';
 import { useHomeFilterOrder } from '@/matrix/hooks/useHomeFilterOrder';
@@ -24,6 +27,8 @@ export function FleetFilterBars({ nodes, selection: { group, region }, settings 
   settings: ThemeSettingsState;
 }) {
   const order = useHomeFilterOrder();
+  const island = useIsIsland();
+  const { themeConfig } = useAppConfig();
   const isMobile = useMediaQuery(MOBILE_VIEWPORT_QUERY, true);
   const canReorder = order.canReorder && !isMobile;
 
@@ -34,6 +39,16 @@ export function FleetFilterBars({ nodes, selection: { group, region }, settings 
     () => sortHomeGroupOptions(dedupeGroupLabels(nodes.map((node) => node.group)), groupOrder),
     [nodes, groupOrder],
   );
+  const groupCounts = useMemo(() => {
+    if (!island || !settings.showGroupTabs) return undefined;
+    const counts = new Map<string, number>();
+    for (const node of nodes) {
+      const key = getHomeGroupLabel(node.group ?? '');
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    counts.set(FLEET_ALL, nodes.length);
+    return counts;
+  }, [island, nodes, settings.showGroupTabs]);
   const groupNodes = useMemo(
     () => (group === FLEET_ALL ? nodes : nodes.filter((node) => getHomeGroupLabel(node.group ?? '') === group)),
     [nodes, group],
@@ -55,7 +70,7 @@ export function FleetFilterBars({ nodes, selection: { group, region }, settings 
     [reorder, availableRegions],
   );
 
-  if (!showGroups && !showRegions) return null;
+  if (!showGroups && !showRegions && !island) return null;
 
   return (
     <div className="fleet-filter-bars">
@@ -66,15 +81,19 @@ export function FleetFilterBars({ nodes, selection: { group, region }, settings 
       {showGroups && (
         <GroupTabs
           groups={groupOptions}
+          counts={groupCounts}
           selectedGroup={group}
           onSelectGroup={setFleetGroup}
           canReorder={canReorder}
           onReorder={reorderGroups}
         />
       )}
+      {island && <IslandSearch offlineCount={themeConfig.enable_cluster_panel
+        ? undefined : nodes.filter(n => n.status === 'offline').length} />}
       {showRegions && (
         <RegionTabs
           regions={regionOptions}
+          revealSelection={island}
           selectedRegion={region}
           onSelectRegion={value => setFleetRegion(value, group)}
           canReorder={canReorder}

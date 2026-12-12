@@ -242,6 +242,15 @@
   "theme": {
     "deepspace": "DEEPSPACE",
     "clean": "CLEAN",
+    "island": "ISLAND",
+    "changeTone": "Switch Island to {{next}} mode",
+    "tone": {
+      "title": "Island lighting",
+      "light": "Day",
+      "dark": "Night",
+      "system": "Follow system",
+      "clock": "Local time"
+    },
     "auto": "AUTO",
     "currentSwitch": "Current: {{label}}. Click to switch.",
     "cycleTo": "Switch to {{next}} theme",
@@ -512,6 +521,7 @@
     "readOnly": "The server is running the “{{theme}}” theme, not Tacit Soul. You can browse these options but not save them.",
     "sections": {
       "views": "Views & palette",
+      "island": "Island appearance",
       "overview": "Overview & filters",
       "matrix": "Cards & matrix",
       "latency": "Latency & packet loss",
@@ -522,8 +532,30 @@
     "enableGlobe": "Enable globe view",
     "enableMatrix": "Enable matrix view",
     "enableUptime": "Enable uptime view",
-    "defaultTheme": "Default palette",
-    "defaultThemeDesc": "Used until a visitor picks one.",
+    "defaultTheme": "Default theme",
+    "defaultThemeDesc": "Used until a visitor picks a theme.",
+    "island": {
+      "description": "These settings apply only to Island. Visitors can choose day, night, system or local time in the theme menu.",
+      "season": "Season",
+      "seasons": {
+        "auto": "Follow the calendar",
+        "spring": "Spring",
+        "summer": "Summer",
+        "autumn": "Autumn",
+        "winter": "Winter"
+      },
+      "weather": "Weather effects",
+      "forecasts": {
+        "clear": "Clear",
+        "rain": "Light rain",
+        "snow": "Snow",
+        "leaves": "Falling leaves"
+      },
+      "motion": "Animate scenery",
+      "motionDesc": "Scenery stays still for visitors who prefer reduced motion.",
+      "stickers": "Show node stickers",
+      "stickersDesc": "Choose a sticker with a node tag. The first matching tag wins. Supported tags are island:boat, island:cottage, island:tent, island:mill, island:hill and island:grove."
+    },
     "overviewDesc": "Shared by the card, matrix and table views.",
     "clusterPanel": "Show cluster status",
     "clusterPanelDesc": "Online rate, one block per server, live total bandwidth with up / down charts.",

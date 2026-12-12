@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, LogIn, RotateCcw, Save, Search } from 'lucide-react';
 import { THEME_SHORT, useAppConfig } from '@/hooks/useAppConfig';
+import { ISLAND_SEASONS, ISLAND_WEATHER } from './islandSettings';
 import { MultiPingNodeConfigPanel } from '@/matrix/components/theme/MultiPingNodeConfigPanel';
 import { Flag } from '@/matrix/components/ui/Flag';
 import { getAdminClients, getAdminPingTasks, getPublic, saveThemeSettings } from '@/matrix/services/api';
@@ -464,10 +465,28 @@ function ThemeSettingsEditor({ owner }: { owner: string }) {
           options={[
             { value: 'clean', label: t('theme.clean') },
             { value: 'deepspace', label: t('theme.deepspace') },
+            { value: 'island', label: t('theme.island') },
             { value: 'auto', label: t('theme.auto') },
           ]}
           onChange={(v) => patch('default_theme', v)}
         />
+      </Section>
+
+      <Section id="island" title={t('settings.sections.island')} description={t('settings.island.description')}>
+        <Choice
+          title={t('settings.island.season')}
+          value={draft.island_season}
+          options={ISLAND_SEASONS.map(value => ({ value, label: t(`settings.island.seasons.${value}`) }))}
+          onChange={value => patch('island_season', value)}
+        />
+        <Choice
+          title={t('settings.island.weather')}
+          value={draft.island_weather}
+          options={ISLAND_WEATHER.map(value => ({ value, label: t(`settings.island.forecasts.${value}`) }))}
+          onChange={value => patch('island_weather', value)}
+        />
+        <Toggle field="island_motion" draft={draft} onChange={patchBool} title={t('settings.island.motion')} desc={t('settings.island.motionDesc')} />
+        <Toggle field="island_stickers" draft={draft} onChange={patchBool} title={t('settings.island.stickers')} desc={t('settings.island.stickersDesc')} />
       </Section>
 
       <Section id="overview" title={t('settings.sections.overview')} description={t('settings.overviewDesc')}>

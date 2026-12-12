@@ -17,15 +17,19 @@ export interface EarthPolygon {
   synthetic: boolean;
 }
 
+// Reuse the bundled atlas. Its land geometry dissolves the internal country
+// borders so that the Island underlay needs just one projected coastline.
+const topology = worldCountries110m as unknown as Parameters<typeof feature>[0];
+let land: ReturnType<typeof feature> | undefined;
+
+export function getEarthLand(): ReturnType<typeof feature> {
+  return land ??= feature(topology, topology.objects.land);
+}
+
 let shapesById: Map<string, PolygonGeometry> | null = null;
 
 function getShapesById(): Map<string, PolygonGeometry> {
   if (shapesById) return shapesById;
-  // Types come from @types/topojson-client's own parameter types (topojson-specification is only
-  // a transitive dependency, so it is not imported by name).
-  type TopologyArg = Parameters<typeof feature>[0];
-  type ObjectArg = Parameters<typeof feature>[1];
-  const topology = worldCountries110m as unknown as TopologyArg & { objects: { countries: ObjectArg } };
   const collection = feature(topology, topology.objects.countries) as unknown as {
     features: Array<{ id?: string | number; geometry?: PolygonGeometry | null }>;
   };

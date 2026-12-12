@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RateChartPoint } from '@/lib/fleetRateDay';
-import type { AppliedAppearance } from '@/hooks/useTheme';
+import { useAppliedPaletteKey, type AppliedAppearance } from '@/hooks/useTheme';
 import { formatByteRateLabel } from '@/matrix/utils/format';
 import { fleetPlotCeiling, fleetPlotRuns, RATE_DIRECTIONS, type RateDirection } from '@/lib/fleetPlot';
 
@@ -35,6 +35,7 @@ export function RateChart({ points, visible, onToggle, appearance, range, totalN
   totalNodes: number;
 }) {
   const { t, i18n } = useTranslation();
+  const paletteKey = useAppliedPaletteKey();
   const canvasId = useId();
   const keyboardHelpId = useId();
   const coverageKeyId = useId();
@@ -180,7 +181,7 @@ export function RateChart({ points, visible, onToggle, appearance, range, totalN
   useEffect(() => {
     const frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [draw]);
+  }, [draw, paletteKey]);
   useEffect(() => {
     const target = canvasRef.current;
     if (!target || typeof ResizeObserver === 'undefined') return;

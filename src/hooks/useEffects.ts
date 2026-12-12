@@ -9,9 +9,9 @@ const EMPTY_EFFECTS: EffectId[] = [];
 export function useEffects() {
   const { resolvedTheme } = useTheme();
 
-  // Effects are always active unless clean theme
+  // Scanlines and neon belong exclusively to the deep-space palette.
   const activeEffects = useMemo<EffectId[]>(
-    () => (resolvedTheme === 'clean' ? EMPTY_EFFECTS : ALL_EFFECT_IDS),
+    () => (resolvedTheme === 'deepspace' ? ALL_EFFECT_IDS : EMPTY_EFFECTS),
     [resolvedTheme],
   );
 

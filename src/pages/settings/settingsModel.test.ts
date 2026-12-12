@@ -11,6 +11,22 @@ import {
 } from './settingsModel';
 
 describe('settings model', () => {
+  it('persists Island edits and preserves concurrent changes to other scene options', () => {
+    const baseline = draftFromSettings({ island_stickers: 'false' });
+    expect(baseline).toMatchObject({ island_stickers: false, island_motion: true, island_season: 'auto', island_weather: 'clear' });
+    const edited = draftFromSettings({
+      default_theme: 'island', island_stickers: 'false', island_motion: false, island_season: 'winter',
+    });
+    const { settings, conflicts } = mergeDraftIntoSettings(
+      { island_stickers: true, island_weather: 'snow', unknownKey: 42 }, edited, baseline,
+    );
+    expect(conflicts).toEqual([]);
+    expect(settings).toEqual({
+      default_theme: 'island', island_stickers: true, island_motion: false, island_season: 'winter',
+      island_weather: 'snow', unknownKey: 42,
+    });
+  });
+
   it('reads and writes the footer credit switch', () => {
     expect(draftFromSettings({}).hide_footer_credit).toBe(false);
     expect(draftFromSettings({ hide_footer_credit: 'true' }).hide_footer_credit).toBe(true);

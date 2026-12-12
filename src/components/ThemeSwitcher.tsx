@@ -1,20 +1,26 @@
-import { useCallback, useId } from 'react';
+import { useId } from 'react';
 import { useRovingMenu } from '@/hooks/useRovingMenu';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useTheme, type Theme, type VisualTheme } from '../hooks/useTheme';
-import { Sun, Moon, MonitorSmartphone, Check, ChevronDown } from 'lucide-react';
+import { useTheme, type Theme, type IslandTone } from '../hooks/useTheme';
+import { Sun, Moon, MonitorSmartphone, Check, ChevronDown, TreePine, Clock } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip';
 import { cn } from '@/lib/utils';
 
-/** The primary button toggles between the two visual themes; the menu also offers "auto" (follow the OS). */
-const themeOrder: VisualTheme[] = ['clean', 'deepspace'];
-const menuOrder: Theme[] = ['clean', 'deepspace', 'auto'];
+const menuOrder: Theme[] = ['clean', 'deepspace', 'island', 'auto'];
+const toneOrder: IslandTone[] = ['light', 'dark', 'system', 'clock'];
 
 const themeIcons: Record<Theme, typeof Sun> = {
   clean: Sun,
   deepspace: Moon,
+  island: TreePine,
   auto: MonitorSmartphone,
+};
+const toneIcons: Record<IslandTone, typeof Sun> = {
+  light: Sun,
+  dark: Moon,
+  system: MonitorSmartphone,
+  clock: Clock,
 };
 
 const menuItemClass = cn(
@@ -22,33 +28,57 @@ const menuItemClass = cn(
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-popover',
 );
 
-/**
- * Split button: primary action cycles to the next theme (toggle),
- * trailing chevron opens an explicit dropdown for direct selection.
- */
+function MenuGroup<T extends string>({ title, options, value, onSelect }: {
+  title: string;
+  options: Array<{ id: T; label: string; icon: typeof Sun }>;
+  value: T;
+  onSelect: (id: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={title}>
+      <div className="px-3 py-1.5 border-b border-border/50">
+        <span className="text-xxs font-mono font-bold uppercase tracking-[0.12em] text-muted-foreground">
+          {title}
+        </span>
+      </div>
+      <div className="p-1" role="none">
+        {options.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            role="menuitemradio" tabIndex={-1}
+            aria-checked={id === value}
+            onClick={() => onSelect(id)}
+            className={cn(menuItemClass, id === value ? 'bg-primary/15 text-primary' : 'hover:bg-muted/50 text-foreground')}
+          >
+            <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="text-xs font-mono font-medium">{label}</span>
+            {id === value && <Check className="ml-auto h-3.5 w-3.5 shrink-0" aria-hidden />}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Primary button toggles brightness. The chevron selects a skin or an Island schedule. */
 export function ThemeSwitcher() {
   const { t } = useTranslation();
-  const { theme, resolvedTheme, setTheme } = useTheme();
+  const { theme, resolvedTheme, appearance, islandTone, setIslandTone, setTheme } = useTheme();
   const reduceMotion = useReducedMotion();
   const menuId = useId();
 
   const menu = useRovingMenu();
   const dropdownOpen = menu.open;
 
-  // Cycle is based on the resolved (actually displayed) theme
-  const currentIndex = themeOrder.indexOf(resolvedTheme);
-  const nextTheme = themeOrder[(currentIndex + 1) % themeOrder.length];
-
-  const Icon = themeIcons[resolvedTheme];
-  const NextIcon = themeIcons[nextTheme];
-  const label = t(`theme.${resolvedTheme}` as const);
-  const nextLabel = t(`theme.${nextTheme}` as const);
-
-  const cycleTheme = useCallback(() => {
-    setTheme(nextTheme);
-  }, [nextTheme, setTheme]);
-
-
+  const isIsland = resolvedTheme === 'island';
+  const nextTone = appearance === 'dark' ? 'light' : 'dark';
+  const nextTheme = nextTone === 'dark' ? 'deepspace' : 'clean';
+  const Icon = toneIcons[appearance];
+  const NextIcon = toneIcons[nextTone];
+  const label = isIsland ? t(`theme.tone.${appearance}`) : t(`theme.${resolvedTheme}`);
+  const nextLabel = isIsland ? t(`theme.tone.${nextTone}`) : t(`theme.${nextTheme}`);
+  const cycleTheme = () => isIsland ? setIslandTone(nextTone) : setTheme(nextTheme);
 
   const iconMotion = reduceMotion
     ? { initial: false, animate: { rotate: 0, opacity: 1 }, exit: { opacity: 1 } }
@@ -66,7 +96,7 @@ export function ThemeSwitcher() {
           <button
             type="button"
             onClick={cycleTheme}
-            aria-label={t('theme.cycleTo', {
+            aria-label={isIsland ? t('theme.changeTone', { next: nextLabel }) : t('theme.cycleTo', {
               next: nextLabel,
               defaultValue: `Switch to ${nextLabel} theme`,
             })}
@@ -81,7 +111,7 @@ export function ThemeSwitcher() {
             <span className="relative inline-flex h-3.5 w-3.5 items-center justify-center">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span
-                  key={resolvedTheme}
+                  key={appearance}
                   className="absolute inset-0 flex items-center justify-center"
                   {...iconMotion}
                   transition={
@@ -156,47 +186,22 @@ export function ThemeSwitcher() {
             animate={{ opacity: 1, y: 0 }}
             exit={reduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: -4 }}
             transition={reduceMotion ? { duration: 0 } : { duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute right-0 top-full mt-1.5 w-40 rounded-lg border border-border/50 bg-popover/95 backdrop-blur-xl shadow-xl z-50 overflow-hidden hud-dropdown"
+            className="absolute right-0 top-full mt-1.5 w-48 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-lg border border-border/50 bg-popover/95 backdrop-blur-xl shadow-xl z-50 hud-dropdown"
           >
-            <div className="px-3 py-1.5 border-b border-border/50">
-              <span className="text-xxs font-mono font-bold uppercase tracking-[0.18em] text-muted-foreground">
-                {t('theme.title')}
-              </span>
-            </div>
-            <div className="p-1" role="none">
-              {menuOrder.map((th) => {
-                const TIcon = themeIcons[th];
-                const tLabel = t(`theme.${th}` as const);
-                const isActive = th === theme;
-                return (
-                  <button
-                    key={th}
-                    type="button"
-                    role="menuitemradio" tabIndex={-1}
-                    aria-checked={isActive}
-                    onClick={() => {
-                      setTheme(th);
-                      menu.close();
-                    }}
-                    className={cn(
-                      menuItemClass,
-                      isActive
-                        ? 'bg-primary/15 text-primary'
-                        : 'hover:bg-muted/50 text-foreground',
-                    )}
-                  >
-                    <TIcon
-                      className={cn('h-3.5 w-3.5 shrink-0', isActive && 'text-primary')}
-                      aria-hidden
-                    />
-                    <span className="text-xs font-mono font-medium">{tLabel}</span>
-                    {isActive && (
-                      <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            <MenuGroup
+              title={t('theme.title')}
+              value={theme}
+              options={menuOrder.map(id => ({ id, label: t(`theme.${id}`), icon: themeIcons[id] }))}
+              onSelect={next => { setTheme(next); menu.close(); }}
+            />
+            {isIsland && (
+              <MenuGroup
+                title={t('theme.tone.title')}
+                value={islandTone}
+                options={toneOrder.map(id => ({ id, label: t(`theme.tone.${id}`), icon: toneIcons[id] }))}
+                onSelect={next => { setIslandTone(next); menu.close(); }}
+              />
+            )}
           </motion.div>
         )}
       </AnimatePresence>

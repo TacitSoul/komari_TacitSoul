@@ -16,6 +16,7 @@ import { useNodes } from '@/hooks/useNodes';
 import { useEffects } from '@/hooks/useEffects';
 import { useAppConfig } from '@/hooks/useAppConfig';
 import { useTheme } from '@/hooks/useTheme';
+import { useIslandScene } from '@/hooks/useIslandScene';
 import { usePrivacyMode } from '@/hooks/usePrivacyMode';
 import { useSiteMeta } from '@/hooks/useSiteMeta';
 import { useFleetSummary } from '@/hooks/useFleetSummary';
@@ -60,6 +61,7 @@ function App() {
   const { siteName, siteDescription, version } = useSiteMeta();
 
   const { themeConfig } = appConfig;
+  useIslandScene(themeConfig);
   const viewMode = resolveDashboardView(preferredView, themeConfig);
   // Keep the page logo in sync with Komari's administrator-uploaded favicon.
   const logoSrc = '/favicon.ico?v=1.0.2';

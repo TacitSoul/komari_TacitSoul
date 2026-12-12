@@ -267,7 +267,7 @@ export function AppHeader({ siteName, siteDescription, logoSrc, hasCriticalNode 
       <div className="hud-scanner-effect" />
       <div className="header-neon-line" />
       <div className="container mx-auto px-3 sm:px-4 relative z-10">
-        <div className="hidden sm:flex h-12 items-center justify-between gap-3">
+        <div className="island-toolbar hidden sm:flex h-12 items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0 shrink">
             <button
               type="button"

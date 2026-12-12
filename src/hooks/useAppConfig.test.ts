@@ -36,6 +36,25 @@ describe('parseLoginState', () => {
 });
 
 describe('parseThemeConfigFromPublicSettings', () => {
+  it('reads a stored Island default and normalizes both nested and flat scene preferences', () => {
+    const settings = parseThemeConfigFromPublicSettings({
+      island_season: 'autumn', island_motion: false, island_weather: 'rain',
+      theme_settings: JSON.stringify({ default_theme: 'island', island_weather: 'leaves', island_stickers: 'false' }),
+    });
+    expect(settings).toMatchObject({
+      default_theme: 'island', island_weather: 'leaves', island_season: 'autumn',
+      island_stickers: false, island_motion: false,
+    });
+  });
+
+  it('uses the same Island defaults on missing and malformed settings', () => {
+    const defaults = { island_season: 'auto', island_weather: 'clear', island_motion: true, island_stickers: true };
+    expect(parseThemeConfigFromPublicSettings(null)).toMatchObject(defaults);
+    expect(parseThemeConfigFromPublicSettings({
+      island_season: 'rain', island_weather: 'spring', island_motion: 1, island_stickers: null,
+    })).toMatchObject(defaults);
+  });
+
   it('reads hide_footer_credit as boolean or string', () => {
     expect(parseThemeConfigFromPublicSettings({ theme_settings: { hide_footer_credit: true } }).hide_footer_credit).toBe(true);
     expect(parseThemeConfigFromPublicSettings({ theme_settings: { hide_footer_credit: 'true' } }).hide_footer_credit).toBe(true);

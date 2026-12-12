@@ -15,15 +15,16 @@ import {
   type HomepagePingTaskBindings,
 } from '@/matrix/utils/pingTasks';
 import { normalizeTrafficResetDays } from '@/matrix/utils/trafficReset';
-import { parseStoredTheme } from '@/hooks/useTheme';
+import { parseStoredTheme, type Theme } from '@/hooks/useTheme';
+import { parseIslandSettings, type IslandSettings } from './islandSettings';
 
 export type DefaultView = 'globe' | 'grid' | 'matrix' | 'table' | 'uptime';
 export type GlobeMode = 'dynamic' | 'static';
 export type GlobeMarkerStyle = 'rich' | 'calm' | 'lite';
-export type DefaultTheme = 'clean' | 'deepspace' | 'auto';
+export type DefaultTheme = Theme;
 export type CardProgressLayout = '2col' | '1col';
 
-export interface SettingsDraft {
+export interface SettingsDraft extends IslandSettings {
   // views
   default_view: DefaultView;
   enable_globe: boolean;
@@ -84,6 +85,7 @@ export function draftFromSettings(raw: Record<string, unknown>): SettingsDraft {
     enable_matrix: bool(raw.enable_matrix, true),
     enable_uptime: bool(raw.enable_uptime, true),
     default_theme: (typeof raw.default_theme === 'string' && parseStoredTheme(raw.default_theme)) || 'clean',
+    ...parseIslandSettings(raw),
     enable_cluster_panel: bool(raw.enable_cluster_panel, true),
     showGroupTabs: bool(raw.showGroupTabs, true),
     showRegionBar: bool(raw.showRegionBar, true),

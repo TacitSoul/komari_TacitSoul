@@ -242,6 +242,15 @@
   "theme": {
     "deepspace": "深空",
     "clean": "简洁",
+    "island": "森屿",
+    "changeTone": "切换到森屿{{next}}模式",
+    "tone": {
+      "title": "森屿明暗",
+      "light": "日间",
+      "dark": "夜间",
+      "system": "跟随系统明暗",
+      "clock": "按本地时间"
+    },
     "auto": "跟随系统",
     "currentSwitch": "当前：{{label}}。点击切换。",
     "cycleTo": "切换到「{{next}}」主题",
@@ -505,6 +514,7 @@
     "readOnly": "服务器当前使用的主题是 “{{theme}}”，不是 Tacit Soul。可以浏览这些选项，但不能保存。",
     "sections": {
       "views": "视图与配色",
+      "island": "森屿外观",
       "overview": "总览与筛选",
       "matrix": "卡片与矩阵",
       "latency": "延迟与丢包",
@@ -515,8 +525,30 @@
     "enableGlobe": "启用地球视图",
     "enableMatrix": "启用矩阵视图",
     "enableUptime": "启用可用性视图",
-    "defaultTheme": "默认配色",
-    "defaultThemeDesc": "访客没有手动切换过配色时使用。",
+    "defaultTheme": "默认主题",
+    "defaultThemeDesc": "访客未手动选择主题时使用。",
+    "island": {
+      "description": "以下设置仅在森屿主题中生效。访客可在主题菜单中选择日间、夜间、跟随系统或按本地时间切换。",
+      "season": "季节",
+      "seasons": {
+        "auto": "按月份变化",
+        "spring": "春季",
+        "summer": "夏季",
+        "autumn": "秋季",
+        "winter": "冬季"
+      },
+      "weather": "天气装饰",
+      "forecasts": {
+        "clear": "晴天",
+        "rain": "小雨",
+        "snow": "飘雪",
+        "leaves": "落叶"
+      },
+      "motion": "启用场景动画",
+      "motionDesc": "访客开启系统的减少动态效果选项时，场景保持静止。",
+      "stickers": "显示节点贴纸",
+      "stickersDesc": "可给节点添加标签指定图案。支持 island:boat、island:cottage、island:tent、island:mill、island:hill、island:grove，取第一个匹配项。"
+    },
     "overviewDesc": "卡片、矩阵、表格三个视图顶部共用的区域。",
     "clusterPanel": "显示集群状态",
     "clusterPanelDesc": "在线率、每台服务器的在线块、实时总带宽与上下行曲线。",

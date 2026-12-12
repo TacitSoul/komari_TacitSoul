@@ -1,0 +1,471 @@
+/* Island theme, limited to the fleet overview, filters, card and matrix views. */
+
+/* The illustration belongs to the compact header, never to the expanded chart. */
+html[data-theme="island"] .cluster-panel {
+  container: island-summary / inline-size;
+  border: 4px solid var(--is-rim);
+  border-radius: 25px;
+  box-shadow: var(--is-card-shadow);
+}
+
+html[data-theme="island"] .cluster-head {
+  position: relative;
+  isolation: isolate;
+  grid-template-areas: "heading actions" "metrics metrics";
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 16px 12px;
+  padding: 16px min(43%, 524px) 16px clamp(18px, 2.5cqi, 32px);
+  min-height: 158px;
+  overflow: hidden;
+  border-radius: 21px;
+}
+
+html[data-theme="island"] .island-bay {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: min(52%, 553px);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+html[data-theme="island"] .island-bay-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+html[data-theme="island"] .island-weather,
+html[data-theme="island"] .island-bay::after {
+  position: absolute;
+  inset: 0;
+}
+
+html[data-theme="island"] .island-bay::after {
+  content: "";
+  background: linear-gradient(90deg, var(--is-paper) 10%, transparent 40%);
+}
+
+html[data-theme="island"][data-appearance="light"] :is(.island-beam, .island-moon),
+html[data-theme="island"][data-appearance="dark"] .island-sun {
+  display: none;
+}
+
+html[data-theme="island"] .island-heading {
+  grid-area: heading;
+  display: flex;
+  align-items: center;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+html[data-theme="island"] .island-heading h2 {
+  font-size: clamp(1.125rem, 2cqi, 1.3125rem);
+  font-weight: 750;
+  line-height: 1.35;
+  letter-spacing: .02em;
+}
+
+html[data-theme="island"] .island-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  width: fit-content;
+  padding: 4px 10px;
+  gap: 6px;
+  border-radius: 99px;
+  font-size: var(--monitor-type-meta);
+  font-weight: 650;
+  line-height: 1.35;
+  background: var(--is-mint);
+  color: var(--is-on);
+}
+
+html[data-theme="island"] .island-badge.is-offline {
+  color: var(--is-danger);
+  background: var(--is-pink);
+}
+
+html[data-theme="island"] .island-badge.is-unknown {
+  color: var(--is-dim);
+  background: var(--is-inner);
+}
+
+html[data-theme="island"] button.island-badge {
+  min-height: 32px;
+  cursor: pointer;
+}
+
+html[data-theme="island"] button.island-badge:is(:hover, [aria-pressed="true"]) {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
+html[data-theme="island"] :is(button.island-badge, .island-empty button):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+html[data-theme="island"] .island-readings {
+  grid-area: metrics;
+  display: grid;
+  grid-template-columns: .86fr 1fr 1fr;
+  max-width: 37rem;
+  margin: 0;
+}
+
+html[data-theme="island"] .island-readings > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+html[data-theme="island"] .island-readings > div + div {
+  padding-inline-start: clamp(6px, 2.5cqi, 38px);
+  border-inline-start: 2px dashed var(--is-rule);
+}
+
+html[data-theme="island"] .island-readings dt {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  margin-bottom: 4px;
+  font-size: var(--monitor-type-label);
+  font-weight: 600;
+  color: var(--is-dim);
+}
+html[data-theme="island"] .island-readings dt.is-up { color: var(--is-up); }
+html[data-theme="island"] .island-readings dt.is-down { color: var(--is-down); }
+html[data-theme="island"] .island-readings strong {
+  font-size: clamp(1.25rem, 2.6cqi, 1.875rem);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+  font-weight: 750;
+}
+html[data-theme="island"] .island-readings small {
+  color: var(--is-dim);
+  font-size: var(--monitor-type-label);
+  font-weight: 650;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+html[data-theme="island"] .cluster-head-actions { gap: 8px; }
+html[data-theme="island"] .cluster-head-actions button {
+  border: 1px solid var(--is-rule);
+  border-radius: 99px;
+  background: var(--is-inner);
+  box-shadow: 0 2px 0 var(--is-rule);
+  color: var(--is-green);
+}
+html[data-theme="island"] .cluster-head-actions button:hover { background: var(--is-mint); }
+html[data-theme="island"] .cluster-body { border-top: 2px dashed var(--is-rule); }
+html[data-theme="island"] .cluster-range button { border-radius: 100px; }
+
+@container island-summary (width < 54rem) {
+  html[data-theme="island"] .cluster-head {
+    min-height: 140px;
+    padding-inline-end: 37%;
+    gap: 12px 6px;
+  }
+  html[data-theme="island"] .island-bay { width: 43%; }
+  html[data-theme="island"] .island-readings > div + div { padding-inline-start: 1.5cqi; }
+}
+
+@container island-summary (width < 42rem) {
+  html[data-theme="island"] .cluster-head {
+    grid-template-areas: "heading" "metrics" "actions";
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 9px clamp(10px, 4cqi, 20px);
+  }
+  html[data-theme="island"] .island-heading {
+    min-height: 68px;
+    max-width: 42%;
+    align-content: center;
+    gap: 4px 8px;
+  }
+  html[data-theme="island"] .island-bay {
+    width: min(65%, 284px);
+    height: 83px;
+  }
+  html[data-theme="island"] .island-bay::after {
+    background: linear-gradient(90deg, var(--is-paper) 11%, transparent 37%),
+      linear-gradient(0deg, var(--is-paper), transparent 28%);
+  }
+  html[data-theme="island"] .island-readings { max-width: none; }
+  html[data-theme="island"] .island-readings dt {
+    line-height: 1.25;
+    font-size: var(--monitor-type-meta);
+    gap: 3px;
+  }
+  html[data-theme="island"] .island-readings strong { font-size: clamp(1.125rem, 5.7cqi, 1.5rem); }
+  html[data-theme="island"] .island-readings small { font-size: var(--monitor-type-meta); }
+  html[data-theme="island"] .cluster-head-actions { justify-self: start; flex-wrap: wrap; }
+  html[data-theme="island"] .cluster-head-actions button { max-width: 100%; white-space: normal; }
+}
+
+@container island-summary (width < 21rem) {
+  html[data-theme="island"] .island-readings dt svg { display: none; }
+  html[data-theme="island"] .island-readings small { font-size: .6875rem; }
+}
+
+/* Keep group reordering, regional counts and keyboard focus within the scrollable strips. */
+html[data-theme="island"] .fleet-filter-bars {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+}
+html[data-theme="island"] .fleet-filter-bars .home-group-tabs {
+  grid-column: 1;
+  background: none;
+  padding: 3px 3px 5px;
+  box-shadow: none;
+  border: 0;
+}
+html[data-theme="island"] .fleet-filter-bars .home-region-bar {
+  grid-column: 1 / -1;
+  padding: 6px;
+  border: 1px solid var(--is-rim);
+  box-shadow: 0 3px var(--is-shadow);
+  background: var(--is-paper);
+}
+html[data-theme="island"] .fleet-filter-bars :is(.home-group-tabs button, .home-region-chip) {
+  border-radius: 99px;
+  color: var(--is-ink);
+  font-weight: 650;
+}
+html[data-theme="island"] .fleet-filter-bars .home-group-tabs button {
+  font-size: var(--monitor-type-label);
+}
+html[data-theme="island"] .island-group-count {
+  margin-inline-start: 6px;
+  font-size: var(--monitor-type-meta);
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme="island"] .fleet-filter-bars .home-group-tabs button:hover {
+  background: var(--is-paper);
+}
+html[data-theme="island"] .fleet-filter-bars :is(.home-group-tabs button, .home-region-chip)[data-active="true"] {
+  background: var(--is-solid);
+  border-color: transparent;
+  color: #fffdf0;
+  box-shadow: inset 0 -2px var(--is-bottom);
+}
+html[data-theme="island"] .fleet-filter-bars .home-group-tabs button[data-active="true"] {
+  box-shadow: 0 3px var(--is-bottom);
+}
+html[data-theme="island"] .fleet-filter-bars .home-region-chip[data-active="true"] .home-region-chip-count {
+  background: var(--is-paper);
+  color: var(--is-ink);
+}
+html[data-theme="island"] .fleet-filter-bars :is(.home-group-tabs button, .home-region-chip)[data-active="true"]:focus-visible {
+  outline: 2px solid #fffdf0;
+  outline-offset: -4px;
+}
+
+html[data-theme="island"] .island-tools {
+  display: flex;
+  align-items: center;
+  grid-column: 2;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+html[data-theme="island"] .island-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--is-rim);
+  border-radius: 99px;
+  background: var(--is-paper);
+  box-shadow: 0 3px var(--is-shadow);
+  color: var(--is-dim);
+  min-width: 0;
+  height: 38px;
+  font-size: var(--monitor-type-label);
+}
+html[data-theme="island"] .island-search input {
+  border: 0;
+  outline: none;
+  min-width: 0;
+  width: 15rem;
+  background: transparent;
+  color: var(--foreground);
+}
+html[data-theme="island"] .island-search input::placeholder { color: var(--is-dim); }
+html[data-theme="island"] .island-search:focus-within { outline: 2px solid var(--ring); }
+html[data-theme="island"] .island-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: var(--is-paper);
+  border-radius: 20px;
+  min-height: 96px;
+}
+html[data-theme="island"] .island-empty button {
+  color: var(--is-green);
+  text-decoration: underline;
+  cursor: pointer;
+}
+@media (width < 48rem) {
+  html[data-theme="island"] .fleet-filter-bars {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 11px;
+  }
+  html[data-theme="island"] .island-tools { grid-column: 1; width: 100%; flex-wrap: wrap; }
+  html[data-theme="island"] .island-search { flex: 1 1 12rem; height: 44px; }
+  html[data-theme="island"] .island-search input { flex: 1; }
+  html[data-theme="island"] button.island-badge { min-height: 40px; }
+  html[data-theme="island"] .fleet-filter-bars .home-region-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  html[data-theme="island"] .fleet-filter-bars .home-group-tabs button {
+    padding-inline: 8px;
+  }
+}
+
+/* Keep artwork inside the existing virtualised cards, never in the metric canvases. */
+html[data-theme="island"] :is(.mcard, .server-card) {
+  border: 2px solid var(--is-rim);
+  border-radius: 23px;
+  background: var(--is-paper);
+  box-shadow: var(--is-card-shadow);
+  color: var(--is-ink);
+}
+html[data-theme="island"] :is(.mcard, .server-card).is-offline {
+  background: color-mix(in srgb, var(--is-paper) 89%, var(--is-pink));
+}
+html[data-theme="island"] :is(.mcard, .server-card):hover {
+  border-color: color-mix(in srgb, var(--is-green) 30%, var(--is-rim));
+}
+html[data-theme="island"] .island-sticker {
+  flex: none;
+  grid-area: icon;
+  width: 48px;
+  height: 48px;
+  padding: 3px;
+  border-radius: 50%;
+  transform: rotate(-5deg);
+}
+html[data-theme="island"] .is-offline .island-sticker { filter: grayscale(.65); }
+html[data-theme="island"][data-island-stickers="false"] .island-sticker { display: none; }
+html[data-theme="island"] .mcard {
+  --tc-radius: 21px;
+  --tc-surface-high: var(--is-soft);
+  --tc-surface-highest: var(--is-inner);
+  --tc-overlay: color-mix(in srgb, var(--is-paper) 89%, var(--is-pink));
+}
+html[data-theme="island"] .mcard-identity {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-areas: "icon name name" "icon flag status";
+  gap: 4px 10px;
+}
+html[data-theme="island"][data-island-stickers="false"] .mcard-identity {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "name name" "flag status";
+}
+html[data-theme="island"] .mcard-flag { grid-area: flag; }
+html[data-theme="island"] .mcard-name { grid-area: name; font-weight: 750; font-size: 1.0625rem; }
+html[data-theme="island"] .mcard-identity .island-badge {
+  grid-area: status;
+  padding: 3px 8px;
+  overflow-wrap: anywhere;
+}
+html[data-theme="island"] .mcard-identity .island-badge::before {
+  content: "";
+  background: currentColor;
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+}
+html[data-theme="island"] .mcard-actions { gap: 3px; }
+html[data-theme="island"] .mcard-icon-btn { color: var(--is-green); }
+html[data-theme="island"] .mcard-label { color: var(--is-ink); }
+html[data-theme="island"] .mcard-bar {
+  height: 9px;
+  box-shadow: inset 0 1px 2px #173c301f;
+}
+html[data-theme="island"] .mcard-bar-fill {
+  background-image: repeating-linear-gradient(118deg, #fff2 0 4px, transparent 4px 9px);
+}
+html[data-theme="island"] .mcard-res:has(.is-warn) .mcard-res-head .mcard-num {
+  color: var(--is-gold);
+}
+html[data-theme="island"] .mcard-res:has(.is-bad) .mcard-res-head .mcard-num {
+  color: var(--is-danger);
+}
+html[data-theme="island"] .mcard-ping-panel { border-radius: 13px; }
+html[data-theme="island"] .mcard-speed.is-up { --tc-accent: var(--is-up); }
+html[data-theme="island"] .mcard-speed.is-down { --tc-accent: var(--is-down); }
+html[data-theme="island"] .mcard-speed strong { color: var(--tc-accent); }
+html[data-theme="island"] .mcard-row.is-tags {
+  border-top: 2px dashed var(--is-rule);
+  padding-top: 12px;
+}
+html[data-theme="island"] .mcard-chip {
+  min-height: 26px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  font-size: var(--monitor-type-meta);
+  line-height: 1.35;
+}
+html[data-theme="island"] .mcard-offline-content strong { font-size: 1rem; }
+
+html[data-theme="island"] .server-card-title-row .island-sticker {
+  width: 33px;
+  height: 33px;
+  padding: 2px;
+}
+html[data-theme="island"] .server-card-header { row-gap: 6px; }
+html[data-theme="island"] .server-card-offline-label {
+  border-radius: 99px;
+  background: var(--is-pink);
+  padding: 2px 7px;
+}
+html[data-theme="island"] .server-card.is-offline .server-card-title-link {
+  color: var(--is-danger);
+}
+html[data-theme="island"] .server-card-stack > .card-metric-section + .card-metric-section,
+html[data-theme="island"] .server-card-footer {
+  border-top: 2px dashed var(--is-rule);
+}
+html[data-theme="island"] .server-card-stack > .card-metric-section + .server-traffic-section {
+  border: 0;
+  background: var(--is-soft);
+  border-radius: 13px;
+  margin-inline: -7px;
+  padding: 10px 7px;
+}
+@container (width < 21rem) {
+  html[data-theme="island"] .mcard-head { gap: 4px; }
+  html[data-theme="island"] .mcard-identity { column-gap: 6px; }
+  html[data-theme="island"] .mcard-identity .island-sticker { width: 36px; height: 36px; }
+}
+@media (width < 24rem) {
+  html[data-theme="island"] .server-card-title-row { gap: 5px; }
+  html[data-theme="island"] .server-card-header { column-gap: 5px; }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  html[data-theme="island"][data-island-motion="true"] .mcard {
+    transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+  }
+  html[data-theme="island"][data-island-motion="true"] .mcard:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 0 var(--is-shadow), 0 11px 20px #2658410f;
+  }
+  html[data-theme="island"][data-island-motion="true"] .cluster-head-actions button:active {
+    transform: translateY(2px);
+    box-shadow: none;
+  }
+}
+@media (forced-colors: active) {
+  html[data-theme="island"] :is(.island-bay, .island-sticker) { display: none; }
+  html[data-theme="island"] .fleet-filter-bars [data-active="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
+}

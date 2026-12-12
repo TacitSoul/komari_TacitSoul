@@ -1,5 +1,29 @@
 import type { EarthRegion } from '@/components/earth/earthRegions';
 import type { EarthMarkerStyle } from '@/components/earth/earthPerformance';
+import { anglesFor, latLngToVector } from './cobeProjection';
+
+/** One vote per region, independent of server count and the date line. */
+export function initialIslandCamera(
+  regions: readonly Pick<EarthRegion, 'code' | 'lat' | 'lng'>[],
+  hub: string | null,
+) {
+  if (!regions.length) return null;
+  let x = 0, y = 0, z = 0;
+  for (const region of regions) {
+    const v = latLngToVector(region.lat, region.lng);
+    x += v[0];
+    y += v[1];
+    z += v[2];
+  }
+  // Near-opposite vectors have an unstable mean. Center an actual pin instead.
+  if (Math.hypot(x, y, z) < regions.length * .2) {
+    const focus = regions.find(region => region.code === hub) ?? regions[0];
+    return anglesFor(focus.lat, focus.lng);
+  }
+  const phi = Math.atan2(-x, z);
+  const theta = Math.atan2(y, Math.hypot(x, z));
+  return { phi, theta: Math.max(-1.2, Math.min(1.2, theta)) };
+}
 
 /** Ignore traffic updates, but never reuse a region's old membership or online count. */
 export function regionsKey(regions: readonly EarthRegion[]) {

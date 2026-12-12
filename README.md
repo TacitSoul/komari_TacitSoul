@@ -2,13 +2,13 @@
 
 Tacit Soul 是 [Komari](https://github.com/komari-monitor/komari) 的第三方监控主题，提供节点资源监控、网络流量展示和可用性统计，支持桌面与移动端访问。
 
-当前版本：[v1.0.6](https://github.com/TacitSoul/komari_TacitSoul/releases/tag/v1.0.6) · 许可证：[MIT](LICENSE) · [版本说明](RELEASE-NOTES.md)
+当前构建 v1.0.7-rc.14 · [MIT 许可证](LICENSE) · [版本说明](RELEASE-NOTES.md)
 
 [在线演示](https://agent.tacitsoul.com/) · [下载主题](https://github.com/TacitSoul/komari_TacitSoul/releases/latest) · [界面预览](#效果展示)
 
-![地球视图](docs/screenshots/desktop-globe-dark.png)
+![森屿地球视图](docs/screenshots/island-globe.png)
 
-*v1.0.2 界面预览，合成测试数据，非实时监控。*
+*森屿地球视图使用合成测试数据。点选地区标记后才显示对应节点。*
 
 ## 主要功能
 
@@ -17,8 +17,20 @@ Tacit Soul 是 [Komari](https://github.com/komari-monitor/komari) 的第三方�
 - **网络统计**：延迟、丢包、流量统计，支持单线路与三网模式。
 - **可用性统计**：节点在线率、离线时长和历史状态。
 - **节点管理展示**：分组筛选、地区筛选、排序及大列表虚拟滚动。
-- **外观设置**：简洁、深空两套配色，支持跟随系统；站点图标沿用 Komari 后台配置。
+- 简洁、深空和森屿三种外观均沿用 Komari 后台设置的站点图标。
 - **多语言**：简体中文、繁体中文和 English。
+
+## 森屿
+
+在页面右上角展开主题菜单，选择「森屿」。再次展开可选日间、夜间、跟随系统明暗或按本地时间。直接点太阳或月亮可以在森屿内切换日夜。按时间切换时，浏览器当地 06:00 至 18:00 为日间，晨曦和黄昏的灯塔场景会随时间变化。
+
+地球初始朝向由节点地区分布决定，没有常驻列表或概览。可拖拽旋转，点选地区查看该处节点，按 Esc 关闭。设置中心节点后显示的弧线用于说明地理位置关系，不代表实测网络路径。
+
+卡片、矩阵、表格支持搜索与离线筛选。点集群状态中的离线数量可快速查看离线节点，再点一次取消。汇总值始终覆盖全部节点。
+
+管理员可在 `/theme-settings` 选择默认主题、季节、装饰天气、场景动效和节点贴纸。天气使用本地绘制的视觉效果，不访问定位或气象服务。自动季节按北半球月份切换。节点贴纸默认根据 UUID 稳定分配，也可以在 Komari 节点标签里指定 `island:cottage`、`island:boat`、`island:grove`、`island:tent`、`island:hill` 或 `island:mill`。
+
+![森屿卡片视图](docs/screenshots/island-cards.png)
 
 ## 效果展示
 
@@ -48,13 +60,13 @@ Tacit Soul 是 [Komari](https://github.com/komari-monitor/komari) 的第三方�
 
 ## 安装
 
-1. 从 [Releases](https://github.com/TacitSoul/komari_TacitSoul/releases/latest) 下载主题安装包 `TacitSoul-v1.0.6.zip`，可使用附带的 `SHA256SUMS.txt` 校验。
+1. 使用构建生成的 `TacitSoul-v1.0.7-rc.14.zip`。若有校验文件，可先核对 SHA-256。
 2. 进入 Komari 后台的主题管理页面，上传安装包并启用。
 3. 通过后台菜单中的 **Tacit Soul 主题设置** 调整视图、配色及显示选项。
 
 请使用 Release 附件中的主题安装包，GitHub 自动生成的 Source code 压缩包不能直接安装。
 
-本版在 Komari 1.6.2 上验收。升级前建议备份现有安装包和配置；保持同一 `TacitSoul` 主题标识，直接上传新版，不需要先删除原主题。
+升级时保持同一 `TacitSoul` 主题标识，可直接上传新版，无需先删除原主题。
 
 ## 使用说明
 
@@ -109,4 +121,4 @@ pnpm run package    # 构建并生成主题安装包
 
 ## 许可证
 
-本项目采用 [MIT License](LICENSE)。
+本项目采用 [MIT License](LICENSE)。海图使用项目内置的 world-atlas 数据，[地图许可](public/world-atlas-LICENSE.txt)随安装包分发。森屿的画面与控件独立实现，设计灵感来自 [Komari Animal Island](https://github.com/imbigbomb/komari-animal-island)。

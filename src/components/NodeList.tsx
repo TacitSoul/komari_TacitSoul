@@ -9,6 +9,7 @@ import { ClusterStatusPanel } from './fleet/ClusterStatusPanel';
 import { FleetFilterBars } from './fleet/FleetFilterBars';
 import { filterByGroupAndRegion } from '@/lib/fleetFilterNodes';
 import { useFleetFilter } from '@/lib/fleetFilter';
+import { filterIslandNodes, useIslandQuery } from '@/island/fleetSearch';
 import { useThemeSettings } from '@/matrix/hooks/useThemeSettings';
 
 const MatrixGrid = lazy(() => import('@/matrix/MatrixGrid'));
@@ -31,12 +32,13 @@ export function NodeList({ nodes = [], fleetNodes = nodes, loading = false, defa
   const [assetStatsOpen, setAssetStatsOpen] = useState(false);
   const filterSettings = useThemeSettings();
   const fleetFilter = useFleetFilter(nodes, filterSettings);
+  const { query, update } = useIslandQuery();
 
   // Group tabs + region bar only filter the canonical backend-ordered list.
   // Do not introduce a second tie-break after the API has restored admin order.
   const sortedNodes = useMemo(
-    () => filterByGroupAndRegion(nodes, fleetFilter.group, fleetFilter.region),
-    [nodes, fleetFilter.group, fleetFilter.region],
+    () => filterIslandNodes(filterByGroupAndRegion(nodes, fleetFilter.group, fleetFilter.region), query),
+    [nodes, fleetFilter.group, fleetFilter.region, query],
   );
   const matrixUuids = useMemo(() => sortedNodes.map(node => node.uuid), [sortedNodes]);
   const skeletonCardWidths = [58, 74, 66, 82, 62, 70];
@@ -123,6 +125,11 @@ export function NodeList({ nodes = [], fleetNodes = nodes, loading = false, defa
             <div className="text-xs text-muted-foreground">{t('node.noNodesAvailable')}</div>
             <div className="text-xs text-muted-foreground">{t('node.addFromAdmin')}</div>
           </div>
+        </div>
+      ) : sortedNodes.length === 0 && (query.text || query.offline) ? (
+        <div className="island-empty">
+          <span role="status">{t('filter.noMatchingNodes')}</span>
+          <button type="button" onClick={() => update({ text: '', offline: false })}>{t('action.clear')}</button>
         </div>
       ) : (
         <Suspense fallback={<div className="h-64" aria-busy />}>

@@ -2,10 +2,11 @@ import { createContext, useContext, useState, useEffect, useMemo, useCallback, u
 import { createElement } from 'react';
 import { syncSettingsDraftOwner } from '@/pages/settings/settingsDraftMemory';
 import { apiService, type MetricDefinition, type UserInfo } from '@/services/api';
-import { parseStoredTheme } from '@/hooks/useTheme';
+import { parseStoredTheme, type Theme } from '@/hooks/useTheme';
+import { parseIslandSettings, type IslandSettings } from '@/pages/settings/islandSettings';
 import { clearOfflineCacheOnLogout } from '@/lib/offlineCache';
 
-export interface ThemeConfig {
+export interface ThemeConfig extends IslandSettings {
   default_view: 'globe' | 'grid' | 'matrix' | 'table' | 'uptime';
   enable_globe: boolean;
   /** Matrix view (large cards). */
@@ -15,7 +16,7 @@ export interface ThemeConfig {
   enable_uptime: boolean;
   /** Fleet asset / billing statistics panel in grid & table views. */
   enable_asset_stats: boolean;
-  default_theme: 'deepspace' | 'clean' | 'auto';
+  default_theme: Theme;
   custom_footer: string;
   /** Hide the footer credit line (Powered by Komari Monitor · version · theme); only custom footer text remains. */
   hide_footer_credit: boolean;
@@ -45,6 +46,7 @@ const defaultThemeConfig: ThemeConfig = {
   enable_uptime: true,
   enable_asset_stats: false,
   default_theme: 'clean',
+  ...parseIslandSettings({}),
   custom_footer: '',
   hide_footer_credit: false,
   enable_privacy_mode: false,
@@ -230,6 +232,12 @@ export function parseThemeConfigFromPublicSettings(
   if (typeof eas === 'boolean') tc.enable_asset_stats = eas;
   if (eas === 'true') tc.enable_asset_stats = true;
   if (eas === 'false') tc.enable_asset_stats = false;
+  Object.assign(tc, parseIslandSettings({
+    island_season: pick('island_season'),
+    island_weather: pick('island_weather'),
+    island_motion: pick('island_motion'),
+    island_stickers: pick('island_stickers'),
+  }));
   const dt = pick('default_theme');
   if (typeof dt === 'string') {
     // Legacy palette names from the base theme and Komari's own appearance values are accepted.
