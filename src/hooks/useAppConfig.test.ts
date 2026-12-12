@@ -53,12 +53,13 @@ describe('parseThemeConfigFromPublicSettings', () => {
     });
     expect(settings).toMatchObject({
       default_theme: 'island', island_weather: 'leaves', island_season: 'autumn',
-      island_stickers: false, island_motion: false,
+      island_motion: false,
     });
+    expect(settings).not.toHaveProperty('island_stickers');
   });
 
   it('uses the same Island defaults on missing and malformed settings', () => {
-    const defaults = { island_season: 'auto', island_weather: 'clear', island_motion: true, island_stickers: true };
+    const defaults = { island_season: 'auto', island_weather: 'clear', island_motion: true };
     expect(parseThemeConfigFromPublicSettings(null)).toMatchObject(defaults);
     expect(parseThemeConfigFromPublicSettings({
       island_season: 'rain', island_weather: 'spring', island_motion: 1, island_stickers: null,

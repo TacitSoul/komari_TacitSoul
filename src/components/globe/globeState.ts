@@ -1,30 +1,33 @@
 import type { EarthRegion } from '@/components/earth/earthRegions';
 import type { EarthMarkerStyle } from '@/components/earth/earthPerformance';
-import { anglesFor, latLngToVector } from './cobeProjection';
 
-/** Look straight at the route hub. Without one, average the mapped regions on the sphere. */
-export function initialIslandCamera(
-  regions: readonly Pick<EarthRegion, 'code' | 'lat' | 'lng'>[],
-  hub: string | null,
-) {
-  if (!regions.length) return null;
-  const focus = regions.find(region => region.code === hub);
-  if (focus) return anglesFor(focus.lat, focus.lng);
+interface GlobeCamera {
+  phi: number;
+  theta: number;
+  targetPhi: number | null;
+  targetTheta: number | null;
+}
 
-  let x = 0, y = 0, z = 0;
-  for (const region of regions) {
-    const v = latLngToVector(region.lat, region.lng);
-    x += v[0];
-    y += v[1];
-    z += v[2];
+/** All maps open at the same angle, independent of the route hub and node data. */
+export function createGlobeCamera(): GlobeCamera {
+  return { phi: 0, theta: 0.15, targetPhi: null, targetTheta: null };
+}
+
+const SPIN_RATE = 0.16; // radians per second
+
+export function advanceGlobeCamera(camera: GlobeCamera, dt: number, spinning: boolean) {
+  if (camera.targetPhi !== null && camera.targetTheta !== null) {
+    const dPhi = camera.targetPhi - camera.phi;
+    const dTheta = camera.targetTheta - camera.theta;
+    camera.phi += dPhi * 0.1;
+    camera.theta += dTheta * 0.1;
+    if (Math.abs(dPhi) < 0.001 && Math.abs(dTheta) < 0.001) {
+      camera.targetPhi = null;
+      camera.targetTheta = null;
+    }
+  } else if (spinning) {
+    camera.phi += SPIN_RATE * dt;
   }
-  // Near-opposite vectors have an unstable mean. Center an actual pin instead.
-  if (Math.hypot(x, y, z) < regions.length * .2) {
-    return anglesFor(regions[0].lat, regions[0].lng);
-  }
-  const phi = Math.atan2(-x, z);
-  const theta = Math.atan2(y, Math.hypot(x, z));
-  return { phi, theta: Math.max(-1.2, Math.min(1.2, theta)) };
 }
 
 /** Ignore traffic updates, but never reuse a region's old membership or online count. */

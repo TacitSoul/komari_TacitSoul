@@ -26,7 +26,7 @@ export function IslandSummary({ online, total, unknown, up, down }: IslandSummar
     <>
       <IslandBay />
       <div className="island-heading">
-        <h2>{t('cluster.title')}</h2>
+        <h2>{t('cluster.islandTitle')}</h2>
         <IslandOfflineButton count={offline} />
         {unknown > 0 && (
           <span className="island-badge is-unknown">

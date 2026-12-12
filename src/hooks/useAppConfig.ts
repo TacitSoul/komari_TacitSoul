@@ -238,7 +238,6 @@ export function parseThemeConfigFromPublicSettings(
     island_season: pick('island_season'),
     island_weather: pick('island_weather'),
     island_motion: pick('island_motion'),
-    island_stickers: pick('island_stickers'),
   }));
   Object.assign(tc, parseThemeDefaults(pick('default_theme'), pick('default_tone')));
   const cf = pick('custom_footer');

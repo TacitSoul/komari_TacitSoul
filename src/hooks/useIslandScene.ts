@@ -8,14 +8,13 @@ export function useIslandScene(config: ThemeConfig) {
   const { resolvedTheme, islandHour } = useTheme();
   const {
     island_season: season, island_weather: weather,
-    island_motion: motion, island_stickers: stickers,
+    island_motion: motion,
   } = config;
   useLayoutEffect(() => {
     if (resolvedTheme !== 'island') return;
     const { dataset } = document.documentElement;
     dataset.islandWeather = weather;
     dataset.islandMotion = String(motion);
-    dataset.islandStickers = String(stickers);
     let timer: number | undefined;
     const updateScene = () => {
       window.clearTimeout(timer);
@@ -35,9 +34,8 @@ export function useIslandScene(config: ThemeConfig) {
       document.removeEventListener('visibilitychange', updateScene);
       delete dataset.islandWeather;
       delete dataset.islandMotion;
-      delete dataset.islandStickers;
       delete dataset.islandSeason;
       delete dataset.islandSky;
     };
-  }, [resolvedTheme, islandHour, season, weather, motion, stickers]);
+  }, [resolvedTheme, islandHour, season, weather, motion]);
 }

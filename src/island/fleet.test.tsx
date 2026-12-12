@@ -4,16 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import en from '@/locales/en.json';
 import { IslandSummary } from './IslandSummary';
-import { chooseSticker, visibleStickerTags } from './sticker';
 import { filterIslandNodes } from './fleetSearch';
-
-it('uses a stable sticker unless a supported tag explicitly requests one', () => {
-  const tags = [{ label: 'core' }, { label: 'island:tent' }, { label: 'island:rabbit' }];
-  expect(chooseSticker('alpha', 'core;island:boat<green>;island:hill')).toBe('boat');
-  expect(chooseSticker('alpha', 'island:https://example.invalid;island:constructor')).toBe(chooseSticker('alpha'));
-  expect(visibleStickerTags(tags, null)).toBe(tags);
-  expect(visibleStickerTags(tags, 'tent')).toEqual([tags[0], tags[2]]);
-});
 
 it('intersects the offline filter with masked text, group, real tag labels, and region aliases, preserving backend order', () => {
   const nodes = [
@@ -42,6 +33,9 @@ it('keeps missing samples distinct from zero in the island overview', async () =
     </I18nextProvider>,
   );
   const unknown = render(1);
+  expect(unknown).toContain(en.cluster.islandTitle);
+  expect(unknown).not.toContain(en.cluster.title);
+  expect(unknown).not.toContain('island-boat');
   expect(unknown).toContain('1 awaiting data');
   expect(unknown).not.toContain('1 offline');
   expect(unknown).toContain('<strong>—</strong>');

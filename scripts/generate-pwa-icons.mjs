@@ -1,7 +1,5 @@
-// Rasterize public/favicon.svg into the PNG/ICO icon set used by the PWA
+// Package public/favicon.png into the PNG/ICO icon set used by the PWA
 // manifest, Apple touch icon and browser favicons.
-// Keep public/favicon.svg free of CSS variables: sharp/librsvg may not resolve
-// them, which makes generated PNG/ICO thumbnails render nearly black.
 //
 //   pnpm run icons   (see package.json)
 //
@@ -20,23 +18,21 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 const publicDir = resolve(__dirname, "..", "public")
 const BG = "#0a0e14"
 
-const svg = await readFile(resolve(publicDir, "favicon.svg"))
+const source = await readFile(resolve(publicDir, "favicon.png"))
 
 async function render(size, file, { background } = {}) {
-  let img = sharp(svg, { density: 384 }).resize(size, size, { fit: "contain" })
+  let img = sharp(source).resize(size, size, { fit: "contain" })
   if (background) img = img.flatten({ background })
   const out = resolve(publicDir, file)
   await img.png().toFile(out)
   console.log("✓", file)
 }
 
-// Maskable: SVG already has ~12% inset (rounded plate), but Android maskable
-// crops up to 20% on each side. Re-wrap with extra padding so the globe stays
-// inside the safe zone regardless of mask shape.
+// Keep the mark inside the Android maskable safe zone.
 async function renderMaskable() {
   const inner = 360 // content box inside 512 (≈70%) → safe under circular mask
   const pad = Math.round((512 - inner) / 2)
-  const content = await sharp(svg, { density: 384 })
+  const content = await sharp(source)
     .resize(inner, inner, { fit: "contain" })
     .png()
     .toBuffer()

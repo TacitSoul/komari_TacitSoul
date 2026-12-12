@@ -497,7 +497,6 @@ function ThemeSettingsEditor({ owner }: { owner: string }) {
           onChange={value => patch('island_weather', value)}
         />
         <Toggle field="island_motion" draft={draft} onChange={patchBool} title={t('settings.island.motion')} desc={t('settings.island.motionDesc')} />
-        <Toggle field="island_stickers" draft={draft} onChange={patchBool} title={t('settings.island.stickers')} desc={t('settings.island.stickersDesc')} />
       </Section>
 
       <Section id="overview" title={t('settings.sections.overview')} description={t('settings.overviewDesc')}>

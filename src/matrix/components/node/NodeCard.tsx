@@ -1,9 +1,5 @@
-import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
+import { memo, useCallback, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { useIsIsland } from "@/hooks/useTheme";
-import { useAppConfig } from "@/hooks/useAppConfig";
-import { IslandSticker } from "@/island/IslandSticker";
-import { chooseSticker, visibleStickerTags } from "@/island/sticker";
 import { useTranslation } from "react-i18next";
 import {
   Cpu,
@@ -215,14 +211,9 @@ function NodeCardHeader({
   tags: DisplayTag[];
   renewalPrice: string | null;
 }) {
-  const { themeConfig } = useAppConfig();
-  const showSticker = useIsIsland() && themeConfig.island_stickers;
-  const sticker = useMemo(() => showSticker ? chooseSticker(node.uuid, node.tags) : null, [showSticker, node.uuid, node.tags]);
-  const visibleTags = useMemo(() => visibleStickerTags(tags, sticker), [tags, sticker]);
   return (
     <header className="server-card-header">
       <div className="server-card-title-row">
-        {sticker && <IslandSticker sticker={sticker} />}
         <Flag region={node.region} size={15} />
         <Link
           to={`/node/${encodeURIComponent(node.uuid)}`}
@@ -243,7 +234,7 @@ function NodeCardHeader({
         subtitle={subtitle}
         ipv4={Boolean(node.ipv4)}
         ipv6={Boolean(node.ipv6)}
-        tags={visibleTags}
+        tags={tags}
         renewalPrice={renewalPrice}
       />
     </header>

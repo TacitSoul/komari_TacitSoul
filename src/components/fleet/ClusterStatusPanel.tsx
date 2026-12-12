@@ -76,7 +76,7 @@ export function ClusterStatusPanel({ nodes, onOpenAssetStats }: { nodes: NodeWit
   const { up, down } = useMemo(() => summarizeNetworkRates(nodes), [nodes]);
 
   return (
-    <section className="cluster-panel" aria-label={`${t('fleet.status')} · ${t('fleet.siteScope')}`}>
+    <section className="cluster-panel" aria-label={island ? t('cluster.islandTitle') : `${t('fleet.status')} · ${t('fleet.siteScope')}`}>
       <header className="cluster-head">
         {island ? (
           <IslandSummary online={online} total={nodes.length} unknown={unknown} up={up} down={down} />

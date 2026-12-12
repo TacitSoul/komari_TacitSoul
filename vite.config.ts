@@ -45,6 +45,7 @@ function localKomariThemePlugin(): Plugin {
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_")
+  const appName = env.VITE_PWA_NAME?.trim()
   const apiTarget = (env.VITE_API_TARGET || "http://127.0.0.1:25774").trim()
 
   return {
@@ -78,8 +79,8 @@ export default defineConfig(({ mode }) => {
         includeAssets: ["apple-touch-icon.png"],
         manifest: {
           id: "/",
-          name: "Komari Monitor",
-          short_name: "Komari",
+          name: appName || "Komari Monitor",
+          short_name: appName || "Komari",
           description: "A simple server monitor tool.",
           lang: "en",
           theme_color: "#0a0e14",

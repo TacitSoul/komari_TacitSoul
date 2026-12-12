@@ -11,7 +11,7 @@ import { buildEarthRegions, buildHubArcs, hubRegionCode, type EarthRegion } from
 import { buildEarthPolygons } from '@/components/earth/earthPolygons';
 import { earthSpinFps, type EarthMarkerStyle } from '@/components/earth/earthPerformance';
 import { createFrameProbe } from './frameProbe';
-import { initialIslandCamera, markerClassName, regionCardPosition, regionsKey, type RegionCardLayout } from './globeState';
+import { advanceGlobeCamera, createGlobeCamera, markerClassName, regionCardPosition, regionsKey, type RegionCardLayout } from './globeState';
 import { drawHubRoutes, prepareHubRoutes, type HubRoutePalette } from './hubRoutes';
 import { createGlobeBasemap } from './globeBasemap';
 import { createIslandBasemap } from './islandBasemap';
@@ -142,9 +142,6 @@ const ISLAND_PALETTES: Record<AppliedAppearance, Palette> = {
   },
 };
 
-/** Auto-spin speed (radians per second). */
-const SPIN_RATE = 0.16;
-const ISLAND_HUB_HOLD_MS = 3000;
 const INTERACTION_FPS = 60;
 
 function dprFor(size: number) {
@@ -236,10 +233,7 @@ export function DotGlobe({
 
   /* state read by the long-lived render loop */
   const live = useRef({
-    phi: 0,
-    theta: 0.15,
-    targetPhi: null as number | null,
-    targetTheta: null as number | null,
+    ...createGlobeCamera(),
     size: 0,
     choiceAnchor,
     palette,
@@ -504,22 +498,9 @@ export function DotGlobe({
 
     /* ── drawing ── */
     let lastMarkerKey = '';
-    let opening: 'pending' | 'fallback' | 'done' = 'pending';
-    let spinAfter = 0;
     let appliedPalette: Palette | undefined;
     const drawFrame = (now: number) => {
       const s = live.current;
-      if (s.selected || s.choiceAnchor || s.targetPhi !== null) opening = 'done';
-      // The hub can arrive after the first region list. Never override a user gesture.
-      if (s.palette.island && (opening === 'pending' || (opening === 'fallback' && s.hubCode))) {
-        const camera = initialIslandCamera(s.regions, s.hubCode);
-        if (camera) {
-          s.phi = camera.phi;
-          s.theta = camera.theta;
-          opening = s.hubCode ? 'done' : 'fallback';
-          if (s.hubCode) spinAfter = now + ISLAND_HUB_HOLD_MS;
-        }
-      }
       const view: CobeView = { phi: s.phi, theta: s.theta, size, scale: s.palette.cobe?.scale ?? 1 };
       const r = screenRadius(view);
       projection.rotate(d3Rotation(s.phi, s.theta)).scale(r).translate([size / 2, size / 2]);
@@ -632,18 +613,7 @@ export function DotGlobe({
       const dt = lastDraw ? Math.min(0.05, (now - lastDraw) / 1000) : 1 / INTERACTION_FPS;
       lastDraw = now;
       const s = live.current;
-      if (s.targetPhi !== null && s.targetTheta !== null) {
-        const dPhi = s.targetPhi - s.phi;
-        const dTheta = s.targetTheta - s.theta;
-        s.phi += dPhi * 0.1;
-        s.theta += dTheta * 0.1;
-        if (Math.abs(dPhi) < 0.001 && Math.abs(dTheta) < 0.001) {
-          s.targetPhi = null;
-          s.targetTheta = null;
-        }
-      } else if (!dragging && s.spinning && (!s.palette.island || now >= spinAfter) && !markerHasKeyboardFocus()) {
-        s.phi += SPIN_RATE * dt;
-      }
+      advanceGlobeCamera(s, dt, !dragging && s.spinning && !markerHasKeyboardFocus());
       probe.frame();
       drawFrame(now);
       schedule(interval());
@@ -699,7 +669,6 @@ export function DotGlobe({
 
     /* drag to rotate (both axes), click on empty globe clears the selection */
     const onPointerDown = (event: PointerEvent) => {
-      opening = 'done';
       dragging = { x: event.clientX, y: event.clientY, phi: live.current.phi, theta: live.current.theta, moved: 0 };
       live.current.targetPhi = null;
       live.current.targetTheta = null;

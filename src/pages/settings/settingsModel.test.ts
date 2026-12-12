@@ -13,7 +13,8 @@ import {
 describe('settings model', () => {
   it('persists Island edits and preserves concurrent changes to other scene options', () => {
     const baseline = draftFromSettings({ island_stickers: 'false' });
-    expect(baseline).toMatchObject({ island_stickers: false, island_motion: true, island_season: 'auto', island_weather: 'clear' });
+    expect(baseline).toMatchObject({ island_motion: true, island_season: 'auto', island_weather: 'clear' });
+    expect(baseline).not.toHaveProperty('island_stickers');
     const edited = draftFromSettings({
       default_theme: 'island', island_stickers: 'false', island_motion: false, island_season: 'winter',
     });

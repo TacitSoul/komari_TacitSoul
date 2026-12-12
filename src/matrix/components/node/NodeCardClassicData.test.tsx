@@ -2,6 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import '@/i18n';
+import { TacitNodeCard } from '@/components/cards/TacitNodeCard';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { ThemeProvider } from '@/hooks/useTheme';
 import type { NodeWithStatus, NodeStats } from '@/services/api';
 import { getNodeTrafficTrendSnapshot, resetMatrixNodeStore, syncMatrixNodes } from '@/matrix/services/nodeStore';
 import { NodeCard } from './NodeCard';
@@ -28,6 +31,31 @@ const rates = (html: string) => [...html.matchAll(/<span class="traffic-stat-val
 const history = () => getNodeTrafficTrendSnapshot(fixture.uuid);
 
 afterEach(resetMatrixNodeStore);
+
+it('keeps the default leading flag and node link in both Island card headers', ({ onTestFinished }) => {
+  syncMatrixNodes([fixture]);
+  onTestFinished(() => { vi.unstubAllGlobals(); });
+  const headers = (skin: string) => {
+    vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'tacitsoul:skin' ? skin : null });
+    const html = renderToStaticMarkup(
+      <ThemeProvider>
+        <MemoryRouter>
+          <NodeCard uuid={fixture.uuid} showTodayTraffic={false} />
+          <TooltipProvider>
+            <TacitNodeCard node={fixture} options={{
+              showPrice: false, showGroup: true, singleColumn: false, splitTrafficColor: false, isLoggedIn: false,
+            }} />
+          </TooltipProvider>
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+    return html.match(/<header\b.*?<\/header>/gs) ?? [];
+  };
+  const island = headers('island');
+  expect(island).toEqual(headers('default'));
+  expect(island[0]).toMatch(/class="server-card-title-row"><span[^>]*height:15px[^>]*><img src="\/assets\/flags\/JP\.svg"[^>]*><\/span><a /);
+  expect(island[1]).toMatch(/class="mcard-identity"><img src="\/assets\/flags\/JP\.svg"[^>]*height="22"[^>]*><h2 /);
+});
 
 it('reserves the same metadata row even when there is no label, IP or price', () => {
   const empty = render();

@@ -460,6 +460,7 @@
     "saveFailed": "排序保存失败，已恢复原顺序，请重试。"
   },
   "cluster": {
+    "islandTitle": "群岛概览",
     "title": "集群状态",
     "subtitle": "服务器在线率与实时网络吞吐",
     "healthy": "状态健康",
@@ -542,13 +543,11 @@
         "leaves": "落叶"
       },
       "motion": "启用场景动画",
-      "motionDesc": "访客开启系统的减少动态效果选项时，场景保持静止。",
-      "stickers": "显示节点贴纸",
-      "stickersDesc": "可给节点添加标签指定图案。支持 island:boat、island:cottage、island:tent、island:mill、island:hill、island:grove，取第一个匹配项。"
+      "motionDesc": "访客开启系统的减少动态效果选项时，场景保持静止。"
     },
     "overviewDesc": "卡片、矩阵、表格三个视图顶部共用的区域。",
     "clusterPanel": "显示集群状态",
-    "clusterPanelDesc": "在线率、每台服务器的在线块、实时总带宽与上下行曲线。",
+    "clusterPanelDesc": "森屿中显示为「群岛概览」。可查看在线节点数、实时带宽与上下行曲线。",
     "groupTabs": "显示分组标签",
     "regionBar": "显示地区条",
     "regionBarDesc": "国旗 + 地区代码 + 数量；只有一个地区时自动隐藏。登录后可长按拖动排序。",

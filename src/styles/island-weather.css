@@ -67,7 +67,6 @@ html[data-island-weather="leaves"] .island-weather::before {
 @media (prefers-reduced-motion: no-preference) {
   html[data-island-motion="true"]:not([data-page-hidden]) .island-bay {
     .island-clouds { animation: ts-clouds 18s ease-in-out infinite alternate; }
-    .island-boat { animation: ts-boat 4.2s ease-in-out infinite alternate; }
     .island-waves { animation: ts-waves 5s ease-in-out infinite alternate; }
     .island-beam { transform-origin: -12px -83px; animation: ts-lantern 6s ease-in-out infinite alternate; }
     .island-weather::before { animation: ts-fall 8s linear infinite; }
@@ -84,7 +83,6 @@ html[data-island-weather="leaves"] .island-weather::before {
   50% { transform: translate(-8px,48px); }
   100% { transform: translateY(96px); }
 }
-@keyframes ts-boat { from { transform: translate(-3px, 1px); } to { transform: translate(5px, -2px); } }
 @keyframes ts-clouds { to { transform: translateX(18px); } }
 @keyframes ts-waves { to { transform: translateX(-11px); opacity: .35; } }
 @keyframes ts-lantern { from { transform: rotate(-7deg); opacity: .22; } to { transform: rotate(5deg); opacity: .5; } }

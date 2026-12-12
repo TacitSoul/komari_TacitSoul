@@ -466,6 +466,7 @@
     "saveFailed": "Could not save the order; it was restored. Try again."
   },
   "cluster": {
+    "islandTitle": "Island overview",
     "title": "Cluster status",
     "subtitle": "Server availability and realtime network throughput",
     "healthy": "Healthy",
@@ -549,13 +550,11 @@
         "leaves": "Falling leaves"
       },
       "motion": "Animate scenery",
-      "motionDesc": "Scenery stays still for visitors who prefer reduced motion.",
-      "stickers": "Show node stickers",
-      "stickersDesc": "Choose a sticker with a node tag. The first matching tag wins. Supported tags are island:boat, island:cottage, island:tent, island:mill, island:hill and island:grove."
+      "motionDesc": "Scenery stays still for visitors who prefer reduced motion."
     },
     "overviewDesc": "Shared by the card, matrix and table views.",
     "clusterPanel": "Show cluster status",
-    "clusterPanelDesc": "Online rate, one block per server, live total bandwidth with up / down charts.",
+    "clusterPanelDesc": "The Island overview shows online nodes, live bandwidth and traffic trends.",
     "groupTabs": "Show group tabs",
     "regionBar": "Show region bar",
     "regionBarDesc": "Flag, region code and count; hidden when there is only one region. Admins can long-press to reorder.",

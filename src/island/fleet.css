@@ -329,10 +329,9 @@ html[data-theme="island"] .island-empty button {
   }
 }
 
-/* Keep artwork inside the existing virtualised cards, never in the metric canvases. */
+/* Share the default card geometry, including flag slots and narrow-screen spacing. */
 html[data-theme="island"] :is(.mcard, .server-card) {
-  border: 2px solid var(--is-rim);
-  border-radius: 23px;
+  border-color: var(--is-rim);
   background: var(--is-paper);
   box-shadow: var(--is-card-shadow);
   color: var(--is-ink);
@@ -343,114 +342,25 @@ html[data-theme="island"] :is(.mcard, .server-card).is-offline {
 html[data-theme="island"] :is(.mcard, .server-card):hover {
   border-color: color-mix(in srgb, var(--is-green) 30%, var(--is-rim));
 }
-html[data-theme="island"] .island-sticker {
-  flex: none;
-  grid-area: icon;
-  width: 48px;
-  height: 48px;
-  padding: 3px;
-  border-radius: 50%;
-  transform: rotate(-5deg);
-}
-html[data-theme="island"] .is-offline .island-sticker { filter: grayscale(.65); }
-html[data-theme="island"][data-island-stickers="false"] .island-sticker { display: none; }
 html[data-theme="island"] .mcard {
-  --tc-radius: 21px;
+  --tc-radius: var(--monitor-panel-radius);
   --tc-surface-high: var(--is-soft);
   --tc-surface-highest: var(--is-inner);
   --tc-overlay: color-mix(in srgb, var(--is-paper) 89%, var(--is-pink));
 }
-html[data-theme="island"] .mcard-identity {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
-  grid-template-areas: "icon name name" "icon flag status";
-  gap: 4px 10px;
-}
-html[data-theme="island"][data-island-stickers="false"] .mcard-identity {
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas: "name name" "flag status";
-}
-html[data-theme="island"] .mcard-flag { grid-area: flag; }
-html[data-theme="island"] .mcard-name { grid-area: name; font-weight: 750; font-size: 1.0625rem; }
-html[data-theme="island"] .mcard-identity .island-badge {
-  grid-area: status;
-  padding: 3px 8px;
-  overflow-wrap: anywhere;
-}
-html[data-theme="island"] .mcard-identity .island-badge::before {
-  content: "";
-  background: currentColor;
-  border-radius: 50%;
-  width: 6px;
-  height: 6px;
-  flex-shrink: 0;
-}
-html[data-theme="island"] .mcard-actions { gap: 3px; }
 html[data-theme="island"] .mcard-icon-btn { color: var(--is-green); }
 html[data-theme="island"] .mcard-label { color: var(--is-ink); }
-html[data-theme="island"] .mcard-bar {
-  height: 9px;
-  box-shadow: inset 0 1px 2px #173c301f;
-}
-html[data-theme="island"] .mcard-bar-fill {
-  background-image: repeating-linear-gradient(118deg, #fff2 0 4px, transparent 4px 9px);
-}
 html[data-theme="island"] .mcard-res:has(.is-warn) .mcard-res-head .mcard-num {
   color: var(--is-gold);
 }
 html[data-theme="island"] .mcard-res:has(.is-bad) .mcard-res-head .mcard-num {
   color: var(--is-danger);
 }
-html[data-theme="island"] .mcard-ping-panel { border-radius: 13px; }
 html[data-theme="island"] .mcard-speed.is-up { --tc-accent: var(--is-up); }
 html[data-theme="island"] .mcard-speed.is-down { --tc-accent: var(--is-down); }
 html[data-theme="island"] .mcard-speed strong { color: var(--tc-accent); }
-html[data-theme="island"] .mcard-row.is-tags {
-  border-top: 2px dashed var(--is-rule);
-  padding-top: 12px;
-}
-html[data-theme="island"] .mcard-chip {
-  min-height: 26px;
-  padding: 3px 9px;
-  border-radius: 99px;
-  font-size: var(--monitor-type-meta);
-  line-height: 1.35;
-}
-html[data-theme="island"] .mcard-offline-content strong { font-size: 1rem; }
-
-html[data-theme="island"] .server-card-title-row .island-sticker {
-  width: 33px;
-  height: 33px;
-  padding: 2px;
-}
-html[data-theme="island"] .server-card-header { row-gap: 6px; }
-html[data-theme="island"] .server-card-offline-label {
-  border-radius: 99px;
-  background: var(--is-pink);
-  padding: 2px 7px;
-}
 html[data-theme="island"] .server-card.is-offline .server-card-title-link {
   color: var(--is-danger);
-}
-html[data-theme="island"] .server-card-stack > .card-metric-section + .card-metric-section,
-html[data-theme="island"] .server-card-footer {
-  border-top: 2px dashed var(--is-rule);
-}
-html[data-theme="island"] .server-card-stack > .card-metric-section + .server-traffic-section {
-  border: 0;
-  background: var(--is-soft);
-  border-radius: 13px;
-  margin-inline: -7px;
-  padding: 10px 7px;
-}
-@container (width < 21rem) {
-  html[data-theme="island"] .mcard-head { gap: 4px; }
-  html[data-theme="island"] .mcard-identity { column-gap: 6px; }
-  html[data-theme="island"] .mcard-identity .island-sticker { width: 36px; height: 36px; }
-}
-@media (width < 24rem) {
-  html[data-theme="island"] .server-card-title-row { gap: 5px; }
-  html[data-theme="island"] .server-card-header { column-gap: 5px; }
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   html[data-theme="island"][data-island-motion="true"] .mcard {
@@ -466,6 +376,6 @@ html[data-theme="island"] .server-card-stack > .card-metric-section + .server-tr
   }
 }
 @media (forced-colors: active) {
-  html[data-theme="island"] :is(.island-bay, .island-sticker) { display: none; }
+  html[data-theme="island"] .island-bay { display: none; }
   html[data-theme="island"] .fleet-filter-bars [data-active="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
 }

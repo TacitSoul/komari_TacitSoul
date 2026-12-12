@@ -1,51 +1,50 @@
 import { describe, expect, it } from 'vitest';
 import type { NodeWithStatus } from '@/services/api';
 import { buildEarthRegions, buildHubArcs, hubRegionCode } from '@/components/earth/earthRegions';
-import { initialIslandCamera, markerClassName, regionCardPosition, regionsKey, type RegionCardLayout } from './globeState';
-import { projectLatLng } from './cobeProjection';
+import { advanceGlobeCamera, createGlobeCamera, markerClassName, regionCardPosition, regionsKey, type RegionCardLayout } from './globeState';
 
 function node(uuid: string, region: string, status: 'online' | 'offline' = 'online'): NodeWithStatus {
   return { uuid, name: uuid, region, status } as NodeWithStatus;
 }
 
-describe('Island opening camera', () => {
-  it('centres the configured hub even when distant regions pull the mean towards the pole', () => {
-    const regions = buildEarthRegions(['DE', 'CA', 'CN', 'FR', 'JP', 'MY', 'US'].map(code => node(code, code)));
-    for (const code of ['CN', 'DE', 'MY']) {
-      const { lat, lng } = regions.find(region => region.code === code)!;
-      const camera = initialIslandCamera(regions, hubRegionCode(regions, code))!;
-      const point = projectLatLng(lat, lng, { ...camera, size: 600, scale: 1 });
-      expect(point.x).toBeCloseTo(300, 6);
-      expect(point.y).toBeCloseTo(300, 6);
-      expect(point.z).toBeCloseTo(1, 6);
-    }
+describe('shared globe camera', () => {
+  it('starts at the default angle and spins on the first animation frame', () => {
+    const camera = createGlobeCamera();
+    expect(camera).toEqual({ phi: 0, theta: 0.15, targetPhi: null, targetTheta: null });
+    advanceGlobeCamera(camera, 1 / 60, true);
+    expect(camera.phi).toBeCloseTo(0.16 / 60, 9);
+    expect(camera.theta).toBe(0.15);
   });
 
-  it('uses the cluster when the configured hub cannot be mapped', () => {
-    const regions = buildEarthRegions(['JP', 'DE', 'AU'].map(code => node(code, code)));
-    expect(initialIslandCamera(regions, 'XX')).toEqual(initialIslandCamera(regions, null));
-    expect(initialIslandCamera([], 'CN')).toBeNull();
+  it.each([20, 30])('maintains the same spin speed at %i fps', fps => {
+    const camera = createGlobeCamera();
+    for (let i = 0; i < fps; i++) advanceGlobeCamera(camera, 1 / fps, true);
+    expect(camera.phi).toBeCloseTo(0.16, 9);
   });
 
-  it('waits for coordinates and opens toward the actual region cluster', () => {
-    expect(initialIslandCamera([], null)).toBeNull();
-    const regions = buildEarthRegions(['DE', 'JP', 'FI', 'SG', 'AU', 'HK'].map(code => node(code, code)));
-    const camera = initialIslandCamera(regions, null)!;
-    const view = { ...camera, size: 600, scale: 1 };
-    for (const { lat, lng } of regions) expect(projectLatLng(lat, lng, view).z).toBeGreaterThan(.08);
+  it('keeps the current view when paused and resumes immediately from a dragged angle', () => {
+    const camera = createGlobeCamera();
+    advanceGlobeCamera(camera, 1 / 30, false);
+    expect(camera).toEqual(createGlobeCamera());
+    camera.phi = 0.5;
+    camera.theta = -0.1;
+    advanceGlobeCamera(camera, 1 / 30, true);
+    expect(camera.phi).toBeCloseTo(0.5 + 0.16 / 30, 9);
+    expect(camera.theta).toBe(-0.1);
   });
 
-  it('averages across the date line and prefers the hub in a tie', () => {
-    const west = { code: 'A', lat: 0, lng: -170 };
-    const east = { code: 'B', lat: 0, lng: 170 };
-    const camera = initialIslandCamera([west, east], null)!;
-    expect(projectLatLng(0, 180, { ...camera, size: 600, scale: 1 }).z).toBeCloseTo(1);
-    const opposite = { code: 'C', lat: 0, lng: 10 };
-    for (const hub of ['C', null]) {
-      const fallback = initialIslandCamera([west, opposite], hub)!;
-      const lng = hub ? opposite.lng : west.lng;
-      expect(projectLatLng(0, lng, { ...fallback, size: 600, scale: 1 }).z).toBeCloseTo(1);
-    }
+  it('turns toward a selected region while auto-spin is disabled', () => {
+    const camera = createGlobeCamera();
+    camera.targetPhi = 1;
+    camera.targetTheta = 0.65;
+    advanceGlobeCamera(camera, 1 / 60, false);
+    expect(camera.phi).toBeCloseTo(0.1);
+    expect(camera.theta).toBeCloseTo(0.2);
+    for (let i = 0; i < 100; i++) advanceGlobeCamera(camera, 1 / 60, false);
+    expect(camera.targetPhi).toBeNull();
+    expect(camera.targetTheta).toBeNull();
+    expect(camera.phi).toBeCloseTo(1);
+    expect(camera.theta).toBeCloseTo(0.65);
   });
 });
 

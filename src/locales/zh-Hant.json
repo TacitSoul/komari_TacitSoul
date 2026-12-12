@@ -460,6 +460,7 @@
     "saveFailed": "排序儲存失敗，已恢復原順序，請重試。"
   },
   "cluster": {
+    "islandTitle": "群島概覽",
     "title": "叢集狀態",
     "subtitle": "伺服器線上率與即時網路吞吐",
     "healthy": "狀態健康",
@@ -542,13 +543,11 @@
         "leaves": "落葉"
       },
       "motion": "啟用場景動畫",
-      "motionDesc": "訪客開啟系統的減少動態效果選項時，場景維持靜止。",
-      "stickers": "顯示節點貼紙",
-      "stickersDesc": "可為節點新增標籤指定圖案。支援 island:boat、island:cottage、island:tent、island:mill、island:hill、island:grove，採用第一個符合的項目。"
+      "motionDesc": "訪客開啟系統的減少動態效果選項時，場景維持靜止。"
     },
     "overviewDesc": "卡片、矩陣、表格三個檢視頂部共用的區域。",
     "clusterPanel": "顯示叢集狀態",
-    "clusterPanelDesc": "線上率、每台伺服器的線上塊、即時總頻寬與上下行曲線。",
+    "clusterPanelDesc": "森嶼中顯示為「群島概覽」。可查看線上節點數、即時頻寬與上下行曲線。",
     "groupTabs": "顯示分組標籤",
     "regionBar": "顯示地區條",
     "regionBarDesc": "國旗 + 地區程式碼 + 數量；只有一個地區時自動隱藏。登入後可長按拖動排序。",

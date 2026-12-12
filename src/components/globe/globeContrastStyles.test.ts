@@ -15,3 +15,14 @@ describe('globe readable ink', () => {
     expect(ruleColor(css, 'html[data-appearance="light"] .dot-marker.status-unknown .dot-marker-count')).toBe('var(--background)');
   });
 });
+
+describe('globe flags', () => {
+  it('keeps the full flag image at its natural aspect ratio in Island', () => {
+    const css = read('./dot-globe.css');
+    const flag = css.split('\n.dot-marker img {')[1].split('}')[0];
+    expect(flag).toContain('width: 100%;');
+    expect(flag).toContain('height: auto;');
+    expect(flag).not.toMatch(/border-radius|object-fit:\s*cover/);
+    expect(css).not.toMatch(/\[data-theme="island"\]\s+\.dot-marker(?:\s+img|:not\(\.is-lite\))?\s*\{/);
+  });
+});

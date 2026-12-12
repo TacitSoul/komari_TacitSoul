@@ -2,7 +2,10 @@ import { useState, useEffect } from 'react';
 import { apiService } from '@/services/api';
 
 export function useSiteMeta() {
-  const [siteName, setSiteName] = useState('Komari Monitor');
+  // Komari substitutes the site title in the HTML before the public API responds.
+  const [siteName, setSiteName] = useState(() =>
+    typeof document !== 'undefined' && document.title ? document.title : 'Komari Monitor',
+  );
   const [siteDescription, setSiteDescription] = useState('');
   const [version, setVersion] = useState('');
 

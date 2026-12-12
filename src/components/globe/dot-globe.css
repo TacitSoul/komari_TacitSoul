@@ -540,8 +540,7 @@ html[data-appearance="light"] .dot-marker.status-unknown .dot-marker-count {
   --earth-tip-fg: rgba(255, 255, 255, 0.92);
 }
 
-/* Island. Keep pins on their real geographic anchors. A small status rim
-   replaces neon shadows and leaves adjacent regions independently tappable. */
+/* Island shares the flag shape and sizing with the other themes. */
 [data-theme="island"] .dot-globe-slot {
   --earth-accent: var(--primary);
   --earth-online: #13795f;
@@ -551,42 +550,16 @@ html[data-appearance="light"] .dot-marker.status-unknown .dot-marker-count {
   --earth-tip-fg: var(--card-foreground);
 }
 
-[data-theme="island"] .dot-marker {
-  --dm-size: clamp(23px, 5cqw, 36px);
-  --dm-paper: #fff9e1;
-  --dm-glow: #55666a;
-  border-radius: 50%;
-  background: var(--dm-glow);
-  box-shadow: 0 0 0 2px var(--dm-paper), 0 3px 0 2px #16403b40;
-  filter: none;
-}
-
-[data-theme="island"] .dot-marker.status-online { --dm-glow: var(--earth-online); }
-[data-theme="island"] .dot-marker.status-mixed { --dm-glow: var(--earth-mixed); }
-[data-theme="island"] .dot-marker.status-offline { --dm-glow: var(--earth-offline); }
-[data-theme="island"] .dot-marker:not(.is-lite) {
-  aspect-ratio: 1;
-  padding: 3px;
-}
-
-[data-theme="island"] .dot-marker img {
-  height: 100%;
-  object-fit: cover;
-  border-radius: 50%;
-}
+[data-theme="island"] .dot-marker.status-unknown { --dm-glow: #55666a; }
 
 [data-theme="island"] .dot-marker.is-hub::after {
-  inset: -6px;
-  border: 2px solid #ffd371;
+  border-color: #ffd371;
   box-shadow: 0 0 0 1.5px #965323;
 }
 
 [data-theme="island"] .dot-marker .dot-marker-count {
-  top: -4px;
-  right: -7px;
-  box-shadow: 0 0 0 1.5px var(--dm-paper);
+  box-shadow: 0 0 0 1.5px #fff9e1;
   color: #fff;
-  font: 700 11px/15px var(--font-sans);
 }
 
 [data-theme="island"] .earth-tooltip {

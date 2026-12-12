@@ -50,15 +50,6 @@ export const IslandBay = memo(function IslandBay() {
         <g stroke="var(--is-bird)" strokeWidth="3" strokeLinecap="round" fill="none">
           <path d="M347 30q8-3 11 6 3-8 11-9m18 16q6-2 9 4 2-7 9-8m-158-8q5-1 9 4 3-5 8-6"/>
         </g>
-        <g className="island-boat">
-          <g transform="translate(282 138) rotate(-5)">
-            <path d="M0 0V-40" stroke="#8b6844" strokeWidth="2.6" strokeLinecap="round"/>
-            <path d="M-3-37L-22-7H-3Z" fill="#fffde0"/>
-            <path d="M3-31L18-7H3Z" fill="#ffc65c"/>
-            <path d="M-23-3H22L12 7H-13Z" fill="#cf6048"/>
-            <path d="M-21-1H20" stroke="#ffbc71" strokeWidth="3"/>
-          </g>
-        </g>
         <path d="M335 143Q355 119 387 123Q459 89 517 106Q555 110 590 136Q597 151 507 151H397Q349 151 335 143Z" fill="#e1a65f"/>
         <path d="M333 139Q354 118 389 118Q445 86 519 103Q541 107 584 133Q586 140 557 141L390 145Z" fill="#ffe19a"/>
         <use href={`#${id}-fir`} transform="translate(398 120) scale(.77)"/>
