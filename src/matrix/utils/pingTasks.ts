@@ -3,6 +3,13 @@ export type HomepagePingTaskBindings = Record<string, string[]>;
 export function isIcmpTask(type?: string) {
   return type?.trim().toLowerCase() === "icmp";
 }
+
+/** Visible task label without a trailing protocol / port note in brackets. */
+export function shortTaskName(name: string): string {
+  const short = name.replace(/\s*[（(][^（）()]*(?:TCP|UDP|ICMP|HTTP|PING)[^（）()]*[）)]\s*$/i, "").trim();
+  return short || name;
+}
+
 export type HomepageMultiPingNodeTaskIds = Record<string, number[]>;
 export const HOMEPAGE_MULTI_PING_TASK_COUNT = 3;
 

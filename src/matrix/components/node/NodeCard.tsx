@@ -249,6 +249,12 @@ function NodeMetricSection({
   loadFraction: number;
   redrawKey: string;
 }) {
+  const { t } = useTranslation();
+  const loadTitle = [
+    node.load1 == null ? null : `${t("label.load1m")} ${node.load1.toFixed(2)}`,
+    node.load5 == null ? null : `${t("label.load5m")} ${node.load5.toFixed(2)}`,
+    node.load15 == null ? null : `${t("label.load15m")} ${node.load15.toFixed(2)}`,
+  ].filter(Boolean).join(" · ");
   const capacity = (used: number | null, total: number | null) => `${formatReading(used, formatBytes)} / ${formatReading(total, formatBytes)}`;
   return (
     <div className="card-metric-section server-metric-grid">
@@ -261,6 +267,15 @@ function NodeMetricSection({
         fraction={(node.cpuPct ?? 0) / 100}
         redrawKey={redrawKey}
         paint="var(--ts-progress-cpu)"
+      />
+      <MetricBar
+        icon={<Gauge size={13} strokeWidth={2} />}
+        label={tsText("负载")}
+        title={loadTitle || undefined}
+        valueText={node.load1?.toFixed(2) ?? "—"}
+        fraction={node.load1 !== null && node.cpu_cores > 0 ? loadFraction : 0}
+        redrawKey={redrawKey}
+        paint="var(--ts-progress-load)"
       />
       <MetricBar
         icon={<MemoryStick size={13} strokeWidth={2} />}
@@ -281,14 +296,6 @@ function NodeMetricSection({
         fraction={(node.diskPct ?? 0) / 100}
         redrawKey={redrawKey}
         paint="var(--ts-progress-disk)"
-      />
-      <MetricBar
-        icon={<Gauge size={13} strokeWidth={2} />}
-        label={tsText("负载")}
-        valueText={node.load1?.toFixed(2) ?? "—"}
-        fraction={node.load1 !== null && node.cpu_cores > 0 ? loadFraction : 0}
-        redrawKey={redrawKey}
-        paint="var(--ts-progress-load)"
       />
     </div>
   );

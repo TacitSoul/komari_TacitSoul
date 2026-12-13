@@ -1,8 +1,16 @@
-import { describe, expect, it } from "vitest";
-import { resolveLatencySource, resolveTableLatencyReading, summarizeSamples } from "@/matrix/hooks/useNodeLatency";
+import { describe, expect, it, vi } from "vitest";
+import {
+  readNodeLatencyItem,
+  readNodeLatestLatency,
+  readNodeLoss,
+  resolveLatencySource,
+  summarizeSamples,
+} from "@/matrix/hooks/useNodeLatency";
+import * as overview from "@/matrix/hooks/usePingOverview";
 import { buildPingBuckets, buildPingOverviewMap } from "@/matrix/hooks/usePingOverview";
 import { PingTaskSchema } from "@/matrix/types/komari";
 import type { PingOverviewItem } from "@/matrix/types/komari";
+import { resolveSummaryPingBindings } from "@/matrix/utils/summaryPing";
 
 const base = {
   showLatency: true,
@@ -12,15 +20,68 @@ const base = {
   homepageMultiPingNodeTaskIds: {},
 };
 
-describe("table latency readout", () => {
-  it("prefers even a measured zero over the hour average", () => {
-    expect(resolveTableLatencyReading({ latest: 0, avgLatency: 12, loading: false })).toEqual({ value: 0, source: "latest" });
+describe("independent card/table probes", () => {
+  const settings = {
+    ...base,
+    homepagePingBindings: { "1": ["home"], "7": ["core", "edge"] },
+    enableHomepageMultiPing: true,
+    homepageMultiPingTaskIds: [1, 2, 3],
+    homepageMultiPingNodeTaskIds: { home: [1, 4, 5], core: [5, 6, 7] },
+  };
+
+  it("selects an explicit single task even outside the matrix, preserving its three ordered lines", async () => {
+    const uuids = ["home", "core", "edge"];
+    const load = vi.fn(async (_hours?: number, id = 0, options?: { entityIds?: string[] }) => ({
+      tasks: [PingTaskSchema.parse({ id, name: id === 7 ? "Home" : "ISP", type: "icmp" })],
+      records: (options?.entityIds ?? []).map(client => ({
+        client, task_id: id, time: 1, value: 10 * id,
+      })),
+    }));
+    const summary = resolveSummaryPingBindings(uuids, settings);
+    expect(summary).toEqual(settings.homepagePingBindings);
+    const result = await buildPingOverviewMap(1, uuids, summary, [], undefined, undefined, load);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(load).toHaveBeenCalledWith(1, 7, expect.objectContaining({ entityIds: ["core", "edge"] }));
+    expect(result.multiLines.size).toBe(0);
+    expect(result.singleItems.get("core")).toMatchObject({ taskId: 7, taskName: "Home", lastValue: 70 });
+    expect(result.singleItems.get("edge")).toMatchObject({ taskId: 7, taskName: "Home", lastValue: 70 });
+    expect(result.singleItems.get("home")).toMatchObject({ taskId: 1, taskName: "ISP", lastValue: 10 });
+
+    const matrix = await buildPingOverviewMap(
+      1, uuids, settings.homepagePingBindings, settings.homepageMultiPingTaskIds, undefined, result,
+      load, undefined, undefined, settings.homepageMultiPingNodeTaskIds,
+    );
+    expect(matrix.singleItems.size).toBe(0);
+    expect(matrix.multiLines.get("edge")?.map(l => l.taskId)).toEqual([1, 2, 3]);
+    expect(matrix.multiLines.get("core")?.map(l => l.taskId)).toEqual([5, 6, 7]);
+    expect(matrix.multiLines.get("home")?.map(l => l.taskId)).toEqual([1, 4, 5]);
   });
 
-  it("identifies a fallback average without substituting it for pending or missing reads", () => {
-    expect(resolveTableLatencyReading({ latest: null, avgLatency: 12, loading: false })).toEqual({ value: 12, source: "average" });
-    expect(resolveTableLatencyReading({ latest: null, avgLatency: 12, loading: true })).toBeNull();
-    expect(resolveTableLatencyReading({ latest: null, avgLatency: null, loading: false })).toBeNull();
+  it("uses matrix line one only for unbound nodes, and respects the master switches", () => {
+    const uuids = ["home", "core", "edge", "new"];
+    const partial = { ...settings, homepagePingBindings: { "7": ["edge"] } };
+    expect(resolveSummaryPingBindings(uuids, partial)).toEqual({ "1": ["home", "new"], "5": ["core"], "7": ["edge"] });
+    expect(resolveSummaryPingBindings(uuids, { ...partial, enableHomepageMultiPing: false })).toEqual({ "7": ["edge"] });
+    expect(resolveSummaryPingBindings(uuids, { ...partial, showLatency: false })).toEqual({});
+  });
+
+  it("sorts the selected task, keeps zero latency and refuses stale readings from a previous target", () => {
+    const single = {
+      client: "edge", taskId: 7, taskName: "Home", taskType: "icmp", isAssigned: true,
+      samples: [{ time: 1, value: -1 }, { time: 2, value: 0 }], lastValue: 0, max: 1, loss: 50,
+    };
+    const spy = vi.spyOn(overview, "readPingSnapshot").mockReturnValue({ single, lines: [] });
+    try {
+      expect(readNodeLatestLatency("edge", settings)).toBe(0);
+      expect(readNodeLoss("edge", settings, 2)).toBe(50);
+      expect(readNodeLoss("edge", settings, 4_000_000)).toBeUndefined();
+      const switched = { ...settings, homepagePingBindings: { "3": ["edge"] } };
+      expect(readNodeLatencyItem("edge", switched)).toBeUndefined();
+      expect(readNodeLatestLatency("edge", switched)).toBeUndefined();
+      expect(readNodeLoss("edge", switched, 2)).toBeUndefined();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
@@ -40,7 +101,7 @@ describe("shared latency source", () => {
   it("is not configured without a binding, and never when latency is switched off", () => {
     expect(resolveLatencySource("a", base).configured).toBe(false);
     const bound = { ...base, homepagePingBindings: { "7": ["a"] } };
-    expect(resolveLatencySource("a", bound)).toEqual({ configured: true, multi: false, taskId: null });
+    expect(resolveLatencySource("a", bound)).toEqual({ configured: true, multi: false, taskId: 7 });
     expect(resolveLatencySource("a", { ...bound, showLatency: false }).configured).toBe(false);
   });
 
@@ -58,7 +119,7 @@ describe("shared latency source", () => {
       homepageMultiPingTaskIds: [3, 4],
       homepagePingBindings: { "7": ["a"] },
     };
-    expect(resolveLatencySource("a", partial)).toEqual({ configured: true, multi: false, taskId: null });
+    expect(resolveLatencySource("a", partial)).toEqual({ configured: true, multi: false, taskId: 7 });
   });
 
   it("weights latency by successful samples and computes loss over all samples", () => {

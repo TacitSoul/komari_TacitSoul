@@ -28,14 +28,15 @@ import { usePingStoreVersion } from '@/matrix/hooks/usePingOverview';
 import {
   readNodeLatestLatency,
   resolveLatencySource,
-  resolveTableLatencyReading,
+  readNodeLatencyItem,
+  readNodeLoss,
   useLatencyFeed,
   useNodeLatency,
   type NodeLatencySummary,
 } from '@/matrix/hooks/useNodeLatency';
 import { useThemeSettings } from '@/matrix/hooks/useThemeSettings';
-import { formatLatency, latencyHeatColor } from '@/matrix/utils/latencyScale';
-import { isIcmpTask } from '@/matrix/utils/pingTasks';
+import { formatLatency, formatLoss, latencyHeatColor, lossHeatColor } from '@/matrix/utils/latencyScale';
+import { isIcmpTask, shortTaskName } from '@/matrix/utils/pingTasks';
 import { formatBytes } from '@/matrix/utils/format';
 import { canViewCosts } from '@/matrix/utils/themeSettings';
 import { formatPriceLabel } from '@/components/cards/billing';
@@ -46,6 +47,7 @@ import {
   capacityTier,
   cpuTier,
   filledSegments,
+  groupProbeRows,
   osArchLabel,
   trafficCell,
   type MetricTier,
@@ -103,65 +105,85 @@ function clock(ms: number | null) {
 function LatencyCell({ uuid, online, stacked = false }: { uuid: string; online: boolean; stacked?: boolean }) {
   const { t } = useTranslation();
   const latency = useNodeLatency(uuid, LATENCY_BLOCKS);
-  if (!latency.configured || !online) return stacked ? null : <span className="ztable-dim">—</span>;
-  const reading = <LatencyReading latency={latency} />;
-  return stacked ? (
-    <span className="ztable-item-metric">
-      <span className="ztable-item-label">{t('ztable.latency')}</span>
-      {reading}
+  if (!latency.configured || !online) {
+    const blank = <span className="ztable-dim">—</span>;
+    return stacked ? null : <><td>{blank}</td><td>{blank}</td></>;
+  }
+
+  const { latest, loss, taskName, taskType } = latency;
+  const icmp = isIcmpTask(taskType);
+  const lossLabel = t(icmp ? 'chart.icmpLoss' : 'chart.probeFailure');
+  const historyWindow = t('mcard.lastHour');
+  const placeholder = t(latency.loading ? 'mcard.loading' : latency.error ? 'mcard.loadFailed' :
+    latency.loss === 100 ? 'mcard.unreachable' : 'mcard.noSamples');
+  const prefix = taskName ? `${taskName} · ` : '';
+  const target = taskName && <span className="ztable-target" title={taskName}>{shortTaskName(taskName)}</span>;
+  const value = latest == null ? <span className="ztable-dim">{placeholder}</span> : (
+    <span
+      className="ztable-latency-value"
+      data-latency-source="latest"
+      style={{ '--tt-value': latencyHeatColor(latest) } as CSSProperties}
+      title={`${prefix}${t('chart.latestProbeLatency')}`}
+    >
+      {formatLatency(latest)}
     </span>
-  ) : reading;
+  );
+  const failures = (
+    <span
+      className={loss == null ? 'ztable-dim' : 'ztable-latency-value'}
+      style={loss == null ? undefined : ({ '--tt-value': lossHeatColor(loss) } as CSSProperties)}
+      title={`${prefix}${lossLabel} · ${historyWindow}`}
+    >
+      {formatLoss(loss)}
+    </span>
+  );
+  if (stacked) return (
+    <span className="ztable-item-metric ztable-item-probe">
+      {target}
+      <span className="ztable-probe-readings">
+        <span><span className="ztable-item-label">{t('ztable.latency')}</span> {value}</span>
+        <span><span className="ztable-item-label">{t(icmp ? 'mcard.packetLossLabel' : 'mcard.probeFailureLabel')}</span> {failures}</span>
+      </span>
+      <LatencyHistory latency={latency} />
+    </span>
+  );
+
+  return <>
+    <td>
+      <span className="ztable-probe">
+        <span className="ztable-probe-readings">{target}{value}</span>
+        <LatencyHistory latency={latency} />
+      </span>
+    </td>
+    <td>{failures}</td>
+  </>;
 }
 
-function LatencyReading({ latency }: { latency: NodeLatencySummary }) {
+function LatencyHistory({ latency }: { latency: NodeLatencySummary }) {
   const { t } = useTranslation();
-  const reading = resolveTableLatencyReading(latency);
-  if (!reading) {
-    return <span className="ztable-dim">{t(latency.loading ? 'mcard.loading' : latency.error ? 'mcard.loadFailed' : 'mcard.noSamples')}</span>;
-  }
   const lossLabel = t(isIcmpTask(latency.taskType) ? 'chart.icmpLoss' : 'chart.probeFailure');
-  const value = reading?.value ?? null;
-  const basis = reading?.source === 'average'
-    ? t('mcard.latencyHourAverage', { defaultValue: '1 h avg' })
-    : t('ztable.latencyLatest', { defaultValue: 'Latest' });
   const withData = latency.buckets.filter((bucket) => bucket.value != null).length;
   const historyWindow = t('mcard.lastHour');
   const label = `${t('ztable.latencyHistory', { count: withData })} · ${historyWindow}`;
   return (
-    <span className="ztable-metric ztable-blocks">
-      <span className="ztable-metric-value ztable-latency-reading" data-latency-source={reading?.source}>
-        <span
-          className="ztable-latency-value"
-          style={value != null ? ({ '--tt-value': latencyHeatColor(value) } as CSSProperties) : undefined}
-        >
-          {formatLatency(value)}
-        </span>
-        {reading && <small className="ztable-latency-basis">{' '}{basis}</small>}
-      </span>
-      <span className="ztable-track" role="img" aria-label={label} title={latency.taskName ? `${latency.taskName} · ${historyWindow}` : historyWindow}>
-        <span className="ztable-segments" style={{ gridTemplateColumns: `repeat(${LATENCY_BLOCKS}, minmax(0, 1fr))` }}>
-          {latency.buckets.map((bucket) => {
-            const has = bucket.value != null;
-            return (
+    <span className="ztable-track ztable-blocks" role="img" aria-label={label} title={latency.taskName ? `${latency.taskName} · ${historyWindow}` : historyWindow}>
+      <span className="ztable-segments" style={{ gridTemplateColumns: `repeat(${LATENCY_BLOCKS}, minmax(0, 1fr))` }}>
+        {latency.buckets.map((bucket) => {
+          const has = bucket.value != null;
+          const title = [
+            `${clock(bucket.startAt)}–${clock(bucket.endAt)}`,
+            has ? formatLatency(bucket.value) : null,
+            bucket.loss != null ? `${lossLabel} ${formatLoss(bucket.loss)}` : null,
+          ].filter(Boolean).join(' · ');
+          return (
+            <span key={bucket.index} className="ztable-seg-slot" title={has || bucket.loss != null ? title : undefined}>
               <span
-                key={bucket.index}
-                className="ztable-seg-slot"
-                title={
-                  has
-                    ? `${clock(bucket.startAt)}–${clock(bucket.endAt)} · ${formatLatency(bucket.value)}${
-                        bucket.loss != null ? ` · ${lossLabel} ${bucket.loss.toFixed(1)}%` : ''
-                      }`
-                    : undefined
-                }
-              >
-                <span
-                  className={`ztable-block${has ? ' has-data' : ''}`}
-                  style={has ? ({ '--tt-block': latencyHeatColor(bucket.value) } as CSSProperties) : undefined}
-                />
-              </span>
-            );
-          })}
-        </span>
+                className={`ztable-block${has ? ' has-data' : ''}`}
+                style={has ? ({ '--tt-block': latencyHeatColor(bucket.value) } as CSSProperties) : undefined}
+              />
+            </span>
+          );
+        })}
       </span>
     </span>
   );
@@ -359,11 +381,7 @@ const TableRow = memo(function TableRow({
       <td>{cpu != null ? <MetricBar pct={cpu} tier={cpuTier(cpu)} /> : '—'}</td>
       <td>{ram != null ? <MetricBar pct={ram} tier={capacityTier(ram)} /> : '—'}</td>
       <td>{disk != null ? <MetricBar pct={disk} tier={capacityTier(disk)} /> : '—'}</td>
-      {options.showLatency && (
-        <td>
-          <LatencyCell uuid={node.uuid} online={online} />
-        </td>
-      )}
+      {options.showLatency && <LatencyCell uuid={node.uuid} online={online} />}
       <td>
         {online && node.stats ? (
           <span className="ztable-bw">
@@ -506,7 +524,7 @@ function StackedSort({ table, sortHints }: { table: Table<NodeWithStatus>; sortH
       >
         {!current ? <ArrowDownUp size={16} aria-hidden /> : current.desc ? <ArrowDown size={16} aria-hidden /> : <ArrowUp size={16} aria-hidden />}
       </button>
-      {hint && <span id={`${id}-hint`} className="ztable-sort-hint">{hint}</span>}
+      {hint && <span id={`${id}-hint`} className="sr-only">{hint}</span>}
     </div>
   );
 }
@@ -531,13 +549,22 @@ export default function TacitNodeTable({ nodes, allNodes }: { nodes: NodeWithSta
     [showLatency, showExpiry, showPrice, isLoggedIn, now],
   );
 
-  const sortingByLatency = showLatency && sorting.some(sort => sort.id === 'latency');
-  const pingVersion = usePingStoreVersion(sortingByLatency);
-  // TanStack caches accessor values on the row model, not the column definitions.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const tableData = useMemo(() => sortingByLatency ? nodes.slice() : nodes, [nodes, sortingByLatency, pingVersion]);
+  const sortingByPing = showLatency && sorting.some(sort => sort.id === 'latency' || sort.id === 'loss');
+  const pingVersion = usePingStoreVersion(showLatency);
+  const icmpOnly = showLatency && nodes.every(node =>
+    !resolveLatencySource(node.uuid, settings).configured ||
+    isIcmpTask(readNodeLatencyItem(node.uuid, settings)?.taskType),
+  );
+  // TanStack caches accessor values on the row model. Invalidate on fresh readings,
+  // a changed target or when samples age out of the one-hour loss window.
+  const tableData = useMemo(
+    () => sortingByPing ? nodes.slice() : nodes,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [nodes, sortingByPing, pingVersion, settings, now],
+  );
   const sortHints: SortHints = {
-    latency: t('ztable.sortLatencyHint', { defaultValue: 'Sort uses latest readings only.' }),
+    latency: t('ztable.sortLatencyHint'),
+    loss: t('ztable.sortLossHint'),
     bandwidth: t('ztable.sortLiveRateHint', { defaultValue: 'Sort uses upload + download.' }),
   };
 
@@ -553,6 +580,13 @@ export default function TacitNodeTable({ nodes, allNodes }: { nodes: NodeWithSta
             columnHelper.accessor((node) => (node.status === 'online' ? readNodeLatestLatency(node.uuid, settings) : undefined), {
               id: 'latency',
               header: () => t('ztable.latency'),
+              sortDescFirst: false,
+              sortUndefined: 'last',
+            }),
+            columnHelper.accessor((node) => (node.status === 'online' ? readNodeLoss(node.uuid, settings, now) : undefined), {
+              id: 'loss',
+              header: () => t(icmpOnly ? 'mcard.packetLossLabel' : 'mcard.probeFailureLabel'),
+              sortDescFirst: false,
               sortUndefined: 'last',
             }),
           ]
@@ -568,7 +602,7 @@ export default function TacitNodeTable({ nodes, allNodes }: { nodes: NodeWithSta
           ? [columnHelper.accessor(priceSortValue, { id: 'price', header: () => t('ztable.price'), sortUndefined: 'last' })]
           : []),
     ],
-    [settings, showLatency, showExpiry, showPrice, t],
+    [settings, showLatency, showExpiry, showPrice, icmpOnly, now, t],
   );
 
   const table = useReactTable({
@@ -579,7 +613,17 @@ export default function TacitNodeTable({ nodes, allNodes }: { nodes: NodeWithSta
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
   });
-  const rows = table.getRowModel().rows;
+  const sortedRows = table.getRowModel().rows;
+  const primarySort = sorting[0]?.id;
+  const rows = useMemo(() => {
+    if (!showLatency || (primarySort !== 'latency' && primarySort !== 'loss')) return sortedRows;
+    const targets = new Map<string, number>();
+    for (const node of allNodes) {
+      const { taskId } = resolveLatencySource(node.uuid, settings);
+      if (taskId != null) targets.set(node.uuid, taskId);
+    }
+    return groupProbeRows(sortedRows, targets);
+  }, [allNodes, primarySort, settings, showLatency, sortedRows]);
 
   const bodyRef = useRef<HTMLDivElement>(null);
   const [scrollMargin, setScrollMargin] = useState(0);

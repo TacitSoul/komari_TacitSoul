@@ -1,11 +1,21 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
+import type { PingOverviewItem } from '@/matrix/types/komari';
 import type { NodeWithStatus } from '@/services/api';
 import TacitNodeTable from './TacitNodeTable';
 
-const state = vi.hoisted(() => ({ stacked: false, prices: false }));
+const state = vi.hoisted(() => ({ stacked: false, prices: false, sample: null as PingOverviewItem | null }));
+afterEach(() => { state.sample = null; });
+vi.mock('@/matrix/hooks/usePingOverview', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/matrix/hooks/usePingOverview')>();
+  return {
+    ...actual,
+    useNodePingOverview: (uuid: string) => state.sample?.client === uuid ? state.sample : actual.readPingSnapshot(uuid).single,
+    readPingSnapshot: (uuid: string) => state.sample?.client === uuid ? { single: state.sample, lines: [] } : actual.readPingSnapshot(uuid),
+  };
+});
 vi.mock('@/lib/rpc2', () => ({ rpc2Client: {} }));
 vi.mock('@/hooks/useIsMobile', () => ({ useIsMobile: () => state.stacked }));
 vi.mock('@/hooks/useAppConfig', () => ({
@@ -52,6 +62,48 @@ describe.each([false, true])('optional table columns (stacked=%s)', stacked => {
     expect(html).not.toMatch(/Not configured|0 days/);
     expect(html.match(/class="ztable-billing/g)).toHaveLength(1);
     if (!stacked) expect(html.match(/<td>/g)?.length).toBe(2 * (html.match(/<th /g)?.length ?? 0));
+  });
+
+  it('distinguishes a target without samples from one that failed every probe', () => {
+    state.stacked = stacked;
+    state.sample = {
+      taskId: 7, taskName: 'Home', taskType: 'tcp', client: 'bound', isAssigned: true,
+      loadState: 'ready', lastValue: null, max: 1, loss: null, samples: [],
+    };
+    const html = render([bound]);
+    expect(html).toContain('No samples');
+    expect(html).not.toContain('Unreachable');
+  });
+
+  it.each([['icmp', 'Packet loss'], ['tcp', 'Failure rate']])('shows the measured %s summary, target and latest latency', (taskType, heading) => {
+    state.stacked = stacked;
+    const now = Date.now();
+    state.sample = {
+      taskId: 7, taskName: '家庭 PVE (TCP 443)', taskType, client: 'bound', isAssigned: true,
+      loadState: 'ready', lastValue: 13, max: 101, loss: null,
+      samples: [{ time: now - 200_000, value: 101 }, { time: now - 150_000, value: -1 }, { time: now - 110_000, value: 13 }],
+    };
+    const html = render([bare, bound]);
+    expect(html).toContain('class="ztable-target" title="家庭 PVE (TCP 443)">家庭 PVE</span>');
+    expect(html).toContain('data-latency-source="latest"');
+    expect(html).toContain('>13 ms</span>');
+    expect(html).not.toContain('>57 ms</span>');
+    expect(html).toContain(heading);
+    expect(html).toContain('>33%</span>');
+    if (!stacked) expect(html.match(/<td>/g)?.length).toBe(2 * (html.match(/<th /g)?.length ?? 0));
+  });
+
+  it('retains complete failure and never substitutes an older average for an absent latest value', () => {
+    state.stacked = stacked;
+    state.sample = {
+      taskId: 7, taskName: 'PVE', taskType: 'icmp', client: 'bound', isAssigned: true,
+      loadState: 'ready', lastValue: null, max: 0, loss: 100,
+      samples: [{ time: Date.now() - 100_000, value: -1 }],
+    };
+    const html = render([bound]);
+    expect(html).toContain('>100%</span>');
+    expect(html).toContain('Unreachable');
+    expect(html).not.toContain('data-latency-source="latest"');
   });
 
   it('keeps an authorized price without adding an empty expiry column', () => {

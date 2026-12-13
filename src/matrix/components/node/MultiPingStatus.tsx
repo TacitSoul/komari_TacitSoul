@@ -4,7 +4,7 @@ import { clsx } from "clsx";
 import { useMetricColorsVersion } from "@/matrix/hooks/useMetricColors";
 import { usePreferences } from "@/matrix/hooks/usePreferences";
 import type { HomepagePingDisplayLine } from "@/matrix/types/komari";
-import { isIcmpTask } from "@/matrix/utils/pingTasks";
+import { isIcmpTask, shortTaskName } from "@/matrix/utils/pingTasks";
 import { latencyHeatColor, lossHeatColor } from "@/matrix/utils/metricTone";
 import { HealthBucketTooltip } from "./HealthBucketTooltip";
 import { LatencyBars } from "./LatencyBars";
@@ -14,13 +14,10 @@ import { tsText } from "@/matrix/i18n/tsText";
 
 type MultiPingStatusDensity = "large" | "compact";
 
-/** Visible task label: without a trailing protocol / port note in brackets. */
+export { shortTaskName };
+
 const resolvedSignalColor = (color: string, metric: MultiPingMetric) => `color-mix(in srgb, ${color} ${metric === "loss" ? "var(--ts-loss-signal-ink, var(--ts-signal-ink, 100%))" : "var(--ts-signal-ink, 100%)"}, var(--foreground))`;
 
-export function shortTaskName(name: string): string {
-  const short = name.replace(/\s*[（(][^（）()]*(?:TCP|UDP|ICMP|HTTP|PING)[^（）()]*[）)]\s*$/i, "").trim();
-  return short || name;
-}
 type MultiPingMetric = "latency" | "loss";
 
 const MultiPingMetricCell = memo(function MultiPingMetricCell({

@@ -378,17 +378,21 @@
   overflow-wrap: anywhere;
 }
 
-.mcard-ping-reading {
+.mcard-ping-label.is-latency {
   display: flex;
   flex-wrap: wrap;
+  align-content: start;
   align-items: baseline;
-  gap: 0 4px;
+  gap: 0 5px;
+  min-width: 0;
 }
 
-.mcard-ping-basis {
-  color: var(--tc-on-surface-variant);
-  font-size: var(--monitor-type-meta);
-  line-height: 1.2;
+.mcard-ping-target {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
 }
 
 .mcard-ping-icon {

@@ -20,18 +20,32 @@ async function render(overrides: Partial<NodeLatencySummary> = {}, lng = 'en') {
   );
 }
 
-it('labels a measured one-hour average and never substitutes the latest latency', async () => {
-  const html = await render();
-  expect(html).toContain('<strong class="mcard-ping-value">50 ms</strong>');
-  expect(html).not.toContain('<strong class="mcard-ping-value">10 ms</strong>');
-  expect(html).toMatch(/class="mcard-ping-basis">[^<]+/);
-  expect(await render({ avgLatency: null })).not.toContain('mcard-ping-basis');
+it('shows the latest latency and a short target name, keeping the full target in the tooltip', async () => {
+  const html = await render({ taskName: '家庭 PVE（ICMP）' });
+  expect(html).toContain('<strong class="mcard-ping-value">10 ms</strong>');
+  expect(html).not.toContain('50 ms');
+  expect(html).toContain('class="mcard-ping-target" title="家庭 PVE（ICMP）">家庭 PVE</span>');
+  expect(html).toContain('Latest latency 10 ms');
+});
+
+it('retains measured zeroes and never fills a missing latest sample with an average', async () => {
+  expect(await render({ latest: 0 })).toContain('>0.0 ms</strong>');
+  const html = await render({ latest: null, loss: 100 });
+  expect(html).toContain('>Unreachable</strong>');
+  expect(html).toContain('>100%</strong>');
+  expect(html).not.toContain('50 ms');
 });
 
 it.each([[50, '50%'], [0, '0.0%'], [null, 'No samples']])('distinguishes a reported loss from missing samples (%s)', async (loss, text) => {
   const html = await render({ loss });
   expect(html).toContain(`<strong class="mcard-ping-value">${text}</strong>`);
   expect(html).not.toContain('probe-anomaly');
+});
+
+it('reserves the no samples state for a probe without any results', async () => {
+  const html = await render({ latest: null, loss: null, taskType: 'tcp' });
+  expect(html).toContain('No samples');
+  expect(html).not.toContain('Unreachable');
 });
 
 it('shows only speeds for a node without a configured homepage task', async () => {

@@ -5,6 +5,7 @@ import '@/i18n';
 import { TacitNodeCard } from '@/components/cards/TacitNodeCard';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ThemeProvider } from '@/hooks/useTheme';
+import { metricPresence } from '@/lib/liveTelemetry';
 import type { NodeWithStatus, NodeStats } from '@/services/api';
 import { getNodeTrafficTrendSnapshot, resetMatrixNodeStore, syncMatrixNodes } from '@/matrix/services/nodeStore';
 import { NodeCard } from './NodeCard';
@@ -39,6 +40,19 @@ const rates = (html: string) => [...html.matchAll(/<span class="traffic-stat-val
 const history = () => getNodeTrafficTrendSnapshot(fixture.uuid);
 
 afterEach(resetMatrixNodeStore);
+
+it('pairs CPU with load, then memory with disk, and keeps longer load windows in a tooltip', () => {
+  const html = render({ status: 'online', stats: reading });
+  expect(text(html)).toMatch(/CPU .*Load 0\.60 .*Memory .*Disk /);
+  expect(html).toContain('title="1 min 0.60 · 5 min 0.10 · 15 min 0.10"');
+  expect(text(html)).not.toContain('5 min');
+});
+
+it('keeps real zero load readings and omits unreported and offline averages', () => {
+  const stats = { ...reading, load: { ...reading.load, load1: 0 }, liveMetricFields: metricPresence({ load1: 0, load15: 0.1 }) };
+  expect(render({ status: 'online', stats })).toContain('title="1 min 0.00 · 15 min 0.10"');
+  expect(render({ status: 'offline', lastStats: stats })).not.toContain('title="1 min');
+});
 
 it('keeps direction totals without a quota bar or empty metadata in the grid card', () => {
   const html = renderGridCard();

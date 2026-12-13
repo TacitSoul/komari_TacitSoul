@@ -9,6 +9,7 @@ interface MetricBarProps {
   valueText: string;
   unit?: string;
   detailText?: string;
+  title?: string;
   fraction: number; // 0..1
   redrawKey?: string;
   paint: string; // 填充色 (CSS color)
@@ -20,6 +21,7 @@ export function MetricBar({
   valueText,
   unit,
   detailText,
+  title,
   fraction,
   redrawKey,
   paint,
@@ -61,7 +63,7 @@ export function MetricBar({
   );
 
   return (
-    <div className="metric-item">
+    <div className="metric-item" title={title}>
       <div className="flex flex-wrap justify-between items-center gap-x-3 min-w-0">
         <div className="flex items-center gap-1.5 text-[var(--ts-text-secondary)] flex-shrink-0">
           <span>{icon}</span>

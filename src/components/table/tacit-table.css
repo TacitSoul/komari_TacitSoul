@@ -348,16 +348,50 @@
 }
 
 /* latency history blocks */
-.ztable-latency-reading {
+.ztable-probe {
   display: grid;
-  gap: 1px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  width: 8.5rem;
 }
 
-.ztable-latency-basis {
+.ztable-probe-readings {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px 6px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.ztable-target {
+  min-width: 0;
   color: var(--tt-fg-muted);
   font-size: var(--monitor-type-meta);
-  font-weight: 400;
+  font-weight: 500;
   line-height: 1.2;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ztable-item-probe {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ztable-item-probe .ztable-probe-readings {
+  flex-wrap: wrap;
+}
+
+.ztable-item-probe .ztable-probe-readings > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ztable-item-probe .ztable-item-label {
+  font-weight: 400;
 }
 
 .ztable-blocks .ztable-seg-slot {
@@ -554,11 +588,6 @@
 .ztable-stacked-sort :is(select, button):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
-}
-
-.ztable-sort-hint {
-  flex-basis: 100%;
-  font-size: var(--monitor-type-meta);
 }
 
 @media (pointer: coarse) {

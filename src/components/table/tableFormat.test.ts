@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capacityTier, cpuTier, filledSegments, osArchLabel, trafficCell } from './tableFormat';
+import { capacityTier, cpuTier, filledSegments, groupProbeRows, osArchLabel, trafficCell } from './tableFormat';
 
 const GB = 1024 ** 3;
 
@@ -41,5 +41,29 @@ describe('table cell formatting rules', () => {
     expect(unlimited.text).toBe('3.00 GB');
     expect(trafficCell(1, 2, 100, 'up').badge).toBe('OUT');
     expect(trafficCell(1, 2, 100, 'down').badge).toBe('IN');
+  });
+});
+
+describe('groupProbeRows', () => {
+  const home = { original: { uuid: 'PVE' } };
+  const a = { original: { uuid: 'A' } };
+  const b = { original: { uuid: 'B' } };
+  const targets = new Map([['PVE', 9], ['A', 2], ['B', 2]]);
+
+  it('keeps the reference host last for either sort direction', () => {
+    expect(groupProbeRows([home, a, b], targets)).toEqual([a, b, home]);
+    expect(groupProbeRows([b, home, a], targets)).toEqual([b, a, home]);
+  });
+
+  it('uses the whole roster to find the majority even when filtered', () => {
+    expect(groupProbeRows([home, b], targets)).toEqual([b, home]);
+    expect(groupProbeRows([home], targets)).toEqual([home]);
+  });
+
+  it('preserves the chosen order if there is no strict majority or only one target', () => {
+    const rows = [a, home, b];
+    expect(groupProbeRows(rows, new Map([['PVE', 9], ['A', 2]]))).toBe(rows);
+    expect(groupProbeRows(rows, new Map([['A', 2], ['B', 2]]))).toBe(rows);
+    expect(groupProbeRows(rows, new Map())).toBe(rows);
   });
 });

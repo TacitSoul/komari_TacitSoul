@@ -314,6 +314,9 @@ export type PingOverviewTaskLoadState = "pending" | "ready" | "error";
 
 export interface PingOverviewItem {
   client: string;
+  /** Attached when the sample is bound to a specific dashboard task. */
+  taskId?: number;
+  taskName?: string;
   /** Only a declared ICMP task can report packet loss. */
   taskType?: string;
   isAssigned: boolean;

@@ -25,6 +25,7 @@ import {
   type HomepageMultiPingNodeTaskIds,
   type HomepagePingTaskBindings,
 } from "@/matrix/utils/pingTasks";
+import { resolveSummaryPingBindings } from "@/matrix/utils/summaryPing";
 import type { NodeViewMode } from "@/matrix/utils/themeSettings";
 import { tsText } from "@/matrix/i18n/tsText";
 
@@ -140,6 +141,8 @@ function equalPingItem(a: PingOverviewItem | undefined, b: PingOverviewItem | un
   if (!a || !b) return false;
   return (
     a.client === b.client &&
+    a.taskId === b.taskId &&
+    a.taskName === b.taskName &&
     a.taskType === b.taskType &&
     a.isAssigned === b.isAssigned &&
     a.loadState === b.loadState &&
@@ -148,14 +151,6 @@ function equalPingItem(a: PingOverviewItem | undefined, b: PingOverviewItem | un
     a.max === b.max &&
     a.loss === b.loss &&
     equalSamples(a.samples, b.samples)
-  );
-}
-
-function equalPingLine(a: HomepagePingLine | undefined, b: HomepagePingLine | undefined) {
-  return (
-    a?.taskId === b?.taskId &&
-    a?.taskName === b?.taskName &&
-    equalPingItem(a, b)
   );
 }
 
@@ -451,7 +446,9 @@ export async function buildPingOverviewMap(
       : taskState;
     singleItems.set(
       uuid,
-      previousItem ? { ...previousItem, loadState: displayState } : assignedEmptyPing(uuid, displayState),
+      previousItem?.taskId === taskId
+        ? { ...previousItem, loadState: displayState }
+        : { ...assignedEmptyPing(uuid, taskState), taskId },
     );
     changedUuids.add(uuid);
   }
@@ -492,6 +489,8 @@ export async function buildPingOverviewMap(
     const next = successfulTaskIds.has(taskId)
       ? {
           ...resolveLoadedItem(uuid, taskId),
+          taskId,
+          taskName: taskNames.get(taskId) ?? current.taskName ?? tsText("任务 #{0}", taskId),
           taskType: taskTypes.get(taskId),
           loadState: "ready" as const,
         }
@@ -521,7 +520,7 @@ export async function buildPingOverviewMap(
           loadState: "ready" as const,
         }
       : { ...current, loadState: displayState };
-    if (equalPingLine(current, next)) return;
+    if (equalPingItem(current, next)) return;
     const nextLines = [...lines];
     nextLines[index] = next;
     multiLines.set(uuid, nextLines);
@@ -759,6 +758,9 @@ function parseCachedPingItem(value: unknown): PingOverviewItem | null {
 
   return {
     client: value.client,
+    taskId: typeof value.taskId === "number" && Number.isSafeInteger(value.taskId) && value.taskId > 0
+      ? value.taskId : undefined,
+    taskName: typeof value.taskName === "string" ? value.taskName : undefined,
     taskType: typeof value.taskType === "string" ? value.taskType : undefined,
     isAssigned: value.isAssigned,
     loadState: "ready",
@@ -804,7 +806,7 @@ function readPingOverviewCache(
         return null;
       }
       const item = parseCachedPingItem(entry[1]);
-      if (!item || item.client !== entry[0]) return null;
+      if (!item || item.client !== entry[0] || item.taskId == null) return null;
       singleItems.push([entry[0], item]);
     }
 
@@ -827,7 +829,7 @@ function readPingOverviewCache(
         if (typeof line.taskName !== "string") return null;
         const item = parseCachedPingItem(line);
         if (!item || item.client !== entry[0]) return null;
-        lines.push({ taskId: line.taskId, taskName: line.taskName, ...item });
+        lines.push({ ...item, taskId: line.taskId, taskName: line.taskName });
       }
       multiLines.push([entry[0], lines]);
     }
@@ -987,7 +989,7 @@ function commitPingOverview(
       continue;
     }
     const stable = nextLines.map((line, index) =>
-      equalPingLine(prevLines?.[index], line) ? (prevLines?.[index] ?? line) : line,
+      equalPingItem(prevLines?.[index], line) ? (prevLines?.[index] ?? line) : line,
     );
     const unchanged =
       prevLines?.length === stable.length &&
@@ -1255,7 +1257,13 @@ export function useHomepagePingOverview(viewMode: NodeViewMode) {
     themeSettings.homepageMultiPingTaskIds,
     themeSettings.homepageMultiPingNodeTaskIds,
   );
-  const requestedBindings = themeSettings.homepagePingBindings;
+  // Cards and table share a one-line feed, independent of the matrix's three tasks.
+  const requestedBindings = useMemo(
+    () => viewMode === "list"
+      ? resolveSummaryPingBindings(effectiveUuids, themeSettings)
+      : themeSettings.homepagePingBindings,
+    [viewMode, effectiveUuids, themeSettings],
+  );
   const requestedMultiTaskIds =
     requestMode === "multi"
       ? themeSettings.homepageMultiPingTaskIds

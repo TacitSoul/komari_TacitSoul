@@ -92,3 +92,25 @@ export function trafficCell(
     sortValue: used === null ? undefined : used / limit,
   };
 }
+
+/**
+ * A different destination is not directly comparable with the fleet's usual target.
+ * Use the configured tasks, not successful samples or the filtered set, to find the
+ * strict majority. Preserve the chosen ascending/descending order inside each group.
+ */
+export function groupProbeRows<T extends { original: { uuid: string } }>(
+  rows: T[],
+  targets: ReadonlyMap<string, number>,
+): T[] {
+  const counts = new Map<number, number>();
+  for (const target of targets.values()) counts.set(target, (counts.get(target) ?? 0) + 1);
+  if (counts.size < 2) return rows;
+  const main = [...counts].find(([, count]) => count > targets.size / 2)?.[0];
+  if (main === undefined) return rows;
+  const matching: T[] = [];
+  const other: T[] = [];
+  for (const row of rows) {
+    (targets.get(row.original.uuid) === main ? matching : other).push(row);
+  }
+  return matching.concat(other);
+}

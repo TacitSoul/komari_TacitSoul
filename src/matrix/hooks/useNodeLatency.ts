@@ -7,61 +7,14 @@ import {
   readPingSnapshot,
   useHomepagePingOverview,
   useNodePingOverview,
-  useNodePingOverviewLines,
 } from "@/matrix/hooks/usePingOverview";
 import { useThemeSettings } from "@/matrix/hooks/useThemeSettings";
 import { isMatrixStoreEmpty, syncMatrixNodes } from "@/matrix/services/nodeStore";
 import type { PingOverviewBucket, PingOverviewItem } from "@/matrix/types/komari";
 import { resolvePingSampleCounts } from "@/matrix/utils/pingMetrics";
-import {
-  HOMEPAGE_MULTI_PING_TASK_COUNT,
-  hasHomepagePingTaskBinding,
-  resolveHomepageMultiPingTaskIds,
-} from "@/matrix/utils/pingTasks";
-import type { ResolvedThemeSettings } from "@/matrix/utils/themeSettings";
+import { resolveLatencySource, type LatencySettings } from "@/matrix/utils/summaryPing";
 
-/*
- * One latency source for the card and table views: the store, settings and selection rules the
- * matrix view uses. Cards show the hour average, while the table prefers the latest reading.
- *
- * - Three-line mode with three tasks resolved for the node: its first line.
- * - Otherwise: the node's single-line binding.
- * - Neither: "not configured". Nothing is ever simulated.
- */
-
-type LatencySettings = Pick<
-  ResolvedThemeSettings,
-  | "showLatency"
-  | "homepagePingBindings"
-  | "enableHomepageMultiPing"
-  | "homepageMultiPingTaskIds"
-  | "homepageMultiPingNodeTaskIds"
->;
-
-export interface LatencySource {
-  configured: boolean;
-  multi: boolean;
-  /** Task shown in three-line mode (line 1). */
-  taskId: number | null;
-}
-
-const NOT_CONFIGURED: LatencySource = { configured: false, multi: false, taskId: null };
-
-/** Mirrors the matrix card and the store's request selection (`resolveHomepagePingSelections`). */
-export function resolveLatencySource(uuid: string, settings: LatencySettings): LatencySource {
-  if (!uuid || !settings.showLatency) return NOT_CONFIGURED;
-  if (settings.enableHomepageMultiPing) {
-    const ids = resolveHomepageMultiPingTaskIds(
-      uuid,
-      settings.homepageMultiPingTaskIds,
-      settings.homepageMultiPingNodeTaskIds,
-    );
-    if (ids.length === HOMEPAGE_MULTI_PING_TASK_COUNT) return { configured: true, multi: true, taskId: ids[0] };
-  }
-  return hasHomepagePingTaskBinding(uuid, settings.homepagePingBindings)
-    ? { configured: true, multi: false, taskId: null }
-    : NOT_CONFIGURED;
-}
+export { resolveLatencySource, type LatencySource } from "@/matrix/utils/summaryPing";
 
 export interface NodeLatencySummary {
   /** Latency is shown at all (master switch). */
@@ -70,7 +23,8 @@ export interface NodeLatencySummary {
   configured: boolean;
   loading: boolean;
   error: boolean;
-  /** Task name in three-line mode. */
+  /** The summary target can differ from every matrix line. */
+  taskId?: number | null;
   taskName: string | null;
   taskType?: string;
   /** Latest latency (ms). */
@@ -118,30 +72,31 @@ function finiteOrNull(value: number | null | undefined): number | null {
   return value != null && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
-export function resolveTableLatencyReading({ latest, avgLatency, loading }: Pick<NodeLatencySummary, "latest" | "avgLatency" | "loading">) {
-  if (latest !== null) return { value: latest, source: "latest" } as const;
-  if (!loading && avgLatency !== null) return { value: avgLatency, source: "average" } as const;
-  return null;
+/** Never show samples from the previous task while switching settings or views. */
+export function readNodeLatencyItem(uuid: string, settings: LatencySettings): PingOverviewItem | undefined {
+  const { taskId } = resolveLatencySource(uuid, settings);
+  if (taskId == null) return undefined;
+  const { single } = readPingSnapshot(uuid);
+  return single.taskId === taskId ? single : undefined;
 }
 
 /** Latest latency for sorting (undefined = no value, sorts last). Reads the store directly. */
 export function readNodeLatestLatency(uuid: string, settings: LatencySettings): number | undefined {
-  const source = resolveLatencySource(uuid, settings);
-  if (!source.configured) return undefined;
-  const { single, lines } = readPingSnapshot(uuid);
-  const item = source.multi ? lines.find((line) => line.taskId === source.taskId) : single;
-  return finiteOrNull(item?.lastValue) ?? undefined;
+  return finiteOrNull(readNodeLatencyItem(uuid, settings)?.lastValue) ?? undefined;
+}
+
+/** Same one-hour window and sample weighting as the card and table cells. */
+export function readNodeLoss(uuid: string, settings: LatencySettings, now: number): number | undefined {
+  const item = readNodeLatencyItem(uuid, settings);
+  return item ? summarizeSamples(item.samples, now).loss ?? undefined : undefined;
 }
 
 export function useNodeLatency(uuid: string, bucketCount = 24): NodeLatencySummary {
   const settings = useThemeSettings();
   const source = useMemo(() => resolveLatencySource(uuid, settings), [uuid, settings]);
-  const single = useNodePingOverview(uuid, source.configured && !source.multi);
-  const lines = useNodePingOverviewLines(uuid, source.multi);
+  const single = useNodePingOverview(uuid, source.configured);
   const now = useMinuteClock(source.configured);
-
-  const line = source.multi ? lines.find((entry) => entry.taskId === source.taskId) : undefined;
-  const item: PingOverviewItem | null = source.multi ? line ?? null : source.configured ? single : null;
+  const item = single.taskId === source.taskId ? single : null;
 
   const buckets = useMemo(
     () => (item ? buildPingBuckets(item, bucketCount, now) : EMPTY_BUCKETS),
@@ -155,6 +110,7 @@ export function useNodeLatency(uuid: string, bucketCount = 24): NodeLatencySumma
         configured: false,
         loading: false,
         error: false,
+        taskId: null,
         taskName: null,
         latest: null,
         avgLatency: null,
@@ -169,14 +125,15 @@ export function useNodeLatency(uuid: string, bucketCount = 24): NodeLatencySumma
       configured: true,
       loading: loadState === "pending",
       error: loadState === "error",
-      taskName: line?.taskName ?? null,
+      taskId: source.taskId,
+      taskName: item?.taskName ?? null,
       taskType: item?.taskType,
       latest: finiteOrNull(item?.lastValue),
       avgLatency: stats.avgLatency,
       loss: stats.loss,
       buckets,
     };
-  }, [buckets, item, line?.taskName, now, settings.showLatency, source.configured]);
+  }, [buckets, item, now, settings.showLatency, source]);
 }
 
 /**
@@ -189,5 +146,5 @@ export function useLatencyFeed(allNodes: readonly NodeWithStatus[]) {
     if (isMatrixStoreEmpty()) syncMatrixNodes(allNodes);
   });
   useMatrixNodeSync(allNodes);
-  useHomepagePingOverview("large");
+  useHomepagePingOverview("list");
 }

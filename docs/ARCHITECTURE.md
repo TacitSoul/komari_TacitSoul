@@ -1,6 +1,6 @@
 # Tacit Soul — architecture notes
 
-## Island (v1.0.7-rc.20)
+## Island (v1.0.7-rc.21)
 
 - The visitor chooses a skin (default or island) and a tone (light, dark or clock) independently. The Default skin renders clean by day and deepspace by night. Island uses the same tone and its own scene. The clock uses the local day interval from 06:00 until 18:00.
 - Matrix strips and fleet trends subscribe to the post-layout palette key so even a change between two light skins invalidates cached colours. Scene settings affect decorative artwork only.
@@ -27,7 +27,7 @@ Target servers verified for v1.0.2: Komari 1.6.1 and 1.6.2.
   CSS custom properties prefixed `--ts-` so they cannot collide with the base tokens.
   Boundary modules are adapters onto the base data layer (single polling loop, single RPC client):
   `services/nodeStore.ts`, `hooks/useNode.ts`, `hooks/useThemeSettings.ts`, `hooks/usePreferences.ts`.
-- One ping model for every view: matrix view bindings (`homepagePingBindings`, three-line mode).
+- Matrix uses the three ordered defaults or a per-node override. Cards and the table use `homepagePingBindings`, falling back to the first matrix target only when no independent binding exists.
   Simulated latency is deliberately not implemented.
 - Views: globe / grid (card) / matrix (matrix card) / table (tabular rows) / uptime.
 

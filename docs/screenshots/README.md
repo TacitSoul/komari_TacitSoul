@@ -1,6 +1,6 @@
 # 界面截图
 
-- 主题版本：`v1.0.7-rc.20`
+- 主题版本：`v1.0.7-rc.21`
 - 截图日期：2026 年 12 月 13 日
 - 界面语言：简体中文
 - 截图来源：实际构建后的主题在独立 Chromium 中渲染，使用合成 QA 节点和虚拟监控数据。
@@ -20,6 +20,6 @@
 | [desktop-uptime-dark.png](desktop-uptime-dark.png) | 可用性 | 默认 · 夜间 | 1440 × 960 |
 | [desktop-matrix-light.png](desktop-matrix-light.png) | 矩阵 | 默认 · 日间 | 1440 × 960 |
 | [mobile-cards-dark.png](mobile-cards-dark.png) | 卡片（设备模拟） | 默认 · 夜间 | 390 × 844 |
-| [island-globe.png](island-globe.png) | 地球 | 森屿 · 日间 | 1440 × 960 |
-| [island-cards.png](island-cards.png) | 卡片 | 森屿 · 日间 | 1440 × 960 |
-| [island-uptime.png](island-uptime.png) | 可用性 | 森屿 · 日间 | 1440 × 960 |
+| [island-globe.png](island-globe.png) | 地球 | 动森 · 日间 | 1440 × 960 |
+| [island-cards.png](island-cards.png) | 卡片 | 动森 · 日间 | 1440 × 960 |
+| [island-uptime.png](island-uptime.png) | 可用性 | 动森 · 日间 | 1440 × 960 |

@@ -2,11 +2,11 @@
     "name": "Tacit Soul",
     "short": "TacitSoul",
     "description": {
-        "zh-CN": "Komari 监控主题，提供地球、矩阵、卡片、表格和可用性五种视图。默认和森屿主题均支持手动或按本地时间切换日夜。",
-        "zh-TW": "Komari 監控主題，提供地球、矩陣、卡片、表格和可用性五種檢視。預設和森嶼主題均可手動或依本地時間切換日夜。",
+        "zh-CN": "Komari 监控主题，提供地球、矩阵、卡片、表格和可用性五种视图。默认和动森主题均支持手动或按本地时间切换日夜。",
+        "zh-TW": "Komari 監控主題，提供地球、矩陣、卡片、表格和可用性五種檢視。預設和動森主題均可手動或依本地時間切換日夜。",
         "en": "A Komari Monitor theme with globe, matrix, card, table and uptime views. Choose Default or Island, then select day, night or a local time schedule."
     },
-    "version": "1.0.7-rc.20",
+    "version": "1.0.7-rc.21",
     "author": "Tacit Soul",
     "preview": "preview.png",
     "configuration": {

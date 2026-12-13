@@ -3,13 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import type { NodeLatencySummary } from '@/matrix/hooks/useNodeLatency';
 import type { PingOverviewBucket } from '@/matrix/types/komari';
-import { isIcmpTask } from '@/matrix/utils/pingTasks';
+import { isIcmpTask, shortTaskName } from '@/matrix/utils/pingTasks';
 import { formatLatency, formatLoss, latencyHeatColor, lossHeatColor } from '@/matrix/utils/latencyScale';
 import { formatCompactRate } from './cardFormat';
 
 /*
  * Latency / loss / speed strip of the node card.
- * Values are the last hour from the shared latency store; colours follow the theme-wide scale.
+ * The current latency and the past hour's loss use the same target and sample rules as the table.
  */
 
 type Metric = 'latency' | 'loss';
@@ -86,17 +86,18 @@ export const PingSummary = memo(function PingSummary({
   const { t } = useTranslation();
 
   const showPing = latency.enabled && latency.configured;
-  const placeholder = t(latency.loading ? 'mcard.loading' : latency.error ? 'mcard.loadFailed' : 'mcard.noSamples');
+  const placeholder = t(latency.loading ? 'mcard.loading' : latency.error ? 'mcard.loadFailed' :
+    latency.loss === 100 ? 'mcard.unreachable' : 'mcard.noSamples');
   const icmp = isIcmpTask(latency.taskType);
   const lossLabel = t(icmp ? 'chart.icmpLoss' : 'chart.probeFailure');
 
-  const hasLatency = latency.avgLatency != null;
+  const hasLatency = latency.latest != null;
   const hasLoss = latency.loss != null;
-  const latencyText = hasLatency ? formatLatency(latency.avgLatency) : placeholder;
+  const latencyText = hasLatency ? formatLatency(latency.latest) : placeholder;
   const lossText = hasLoss ? formatLoss(latency.loss) : placeholder;
   const prefix = latency.taskName ? `${latency.taskName} · ` : '';
-  const latencyTitle = `${prefix}${hasLatency ? t('mcard.avgLatency', { value: latencyText }) : latencyText}`;
-  const lossTitle = `${prefix}${lossLabel} ${lossText}`;
+  const latencyTitle = `${prefix}${t('chart.latestProbeLatency')} ${latencyText}`;
+  const lossTitle = `${prefix}${lossLabel} ${lossText} · ${t('mcard.lastHour')}`;
   const upText = up === null ? '—' : formatCompactRate(up);
   const downText = down === null ? '—' : formatCompactRate(down);
   const speedTitle = t('mcard.speedTitle', { up: upText, down: downText });
@@ -107,15 +108,15 @@ export const PingSummary = memo(function PingSummary({
         <>
           <section
             className={`mcard-ping-panel${hasLatency ? '' : ' is-empty'}`}
-            style={hasLatency ? ({ '--tc-curve': latencyHeatColor(latency.avgLatency) } as CSSProperties) : undefined}
+            style={hasLatency ? ({ '--tc-curve': latencyHeatColor(latency.latest) } as CSSProperties) : undefined}
             title={latencyTitle}
           >
             <div className="mcard-ping-head" data-ping-metric="latency">
-              <span className="mcard-ping-label">{t('mcard.latencyLabel')}</span>
-              <span className="mcard-ping-reading">
-                <strong className="mcard-ping-value">{latencyText}</strong>
-                {hasLatency && <small className="mcard-ping-basis">{' '}{t('mcard.latencyHourAverage', { defaultValue: '1 h avg' })}</small>}
+              <span className="mcard-ping-label is-latency">
+                <span>{t('mcard.latencyLabel')}</span>
+                {latency.taskName && <span className="mcard-ping-target" title={latency.taskName}>{shortTaskName(latency.taskName)}</span>}
               </span>
+              <strong className="mcard-ping-value">{latencyText}</strong>
             </div>
             <Sparkline buckets={latency.buckets} metric="latency" label={`${latencyTitle} · ${t('mcard.lastHour')}`} />
           </section>
@@ -131,7 +132,7 @@ export const PingSummary = memo(function PingSummary({
               </span>
               <strong className="mcard-ping-value">{lossText}</strong>
             </div>
-            <Sparkline buckets={latency.buckets} metric="loss" label={`${lossTitle} · ${t('mcard.lastHour')}`} />
+            <Sparkline buckets={latency.buckets} metric="loss" label={lossTitle} />
           </section>
         </>
       )}

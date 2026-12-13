@@ -233,7 +233,7 @@ export function MultiPingNodeConfigPanel({
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-[11px] font-semibold text-[var(--ts-text-tertiary)]">
               <SlidersHorizontal size={14} />
-              {tsText("三网延迟")}
+              {tsText("多线路延迟")}
             </div>
             <h2
               id="multi-ping-config-title"
