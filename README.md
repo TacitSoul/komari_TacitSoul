@@ -2,7 +2,7 @@
 
 Tacit Soul 是 [Komari](https://github.com/komari-monitor/komari) 的第三方监控主题，提供节点资源监控、网络流量展示和节点上报历史，支持桌面与移动端访问。
 
-当前构建 v1.0.7-rc.21 · [MIT 许可证](LICENSE) · [版本说明](RELEASE-NOTES.md)
+当前正式版 [v1.0.7](https://github.com/TacitSoul/komari_TacitSoul/releases/tag/v1.0.7) · [MIT 许可证](LICENSE) · [版本说明](RELEASE-NOTES.md)
 
 [在线演示](https://agent.tacitsoul.com/) · [下载主题](https://github.com/TacitSoul/komari_TacitSoul/releases/latest) · [界面预览](#效果展示)
 
@@ -42,7 +42,7 @@ Tacit Soul 是 [Komari](https://github.com/komari-monitor/komari) 的第三方�
 
 ## 效果展示
 
-以下为 v1.0.7-rc.21 构建的实际浏览器截图，使用固定的合成节点数据，仅供界面展示，不代表真实服务器状态。实时界面可访问[演示站点](https://agent.tacitsoul.com/)。
+以下截图使用合成的节点和监测数据，展示 v1.0.7 在桌面与移动端的布局。实时界面可访问[演示站点](https://agent.tacitsoul.com/)。
 
 ### 默认主题 · 夜间
 
@@ -68,7 +68,7 @@ Tacit Soul 是 [Komari](https://github.com/komari-monitor/komari) 的第三方�
 
 ## 安装
 
-1. 使用构建生成的 `TacitSoul-v1.0.7-rc.21.zip`。若有校验文件，可先核对 SHA-256。
+1. 下载 [TacitSoul-v1.0.7.zip](https://github.com/TacitSoul/komari_TacitSoul/releases/download/v1.0.7/TacitSoul-v1.0.7.zip)，可用 [SHA256SUMS.txt](https://github.com/TacitSoul/komari_TacitSoul/releases/download/v1.0.7/SHA256SUMS.txt) 核对文件。
 2. 进入 Komari 后台的主题管理页面，上传安装包并启用。
 3. 通过后台菜单中的 **Tacit Soul 主题设置** 调整视图、配色及显示选项。
 
@@ -80,7 +80,7 @@ Tacit Soul 是 [Komari](https://github.com/komari-monitor/komari) 的第三方�
 
 - 主题设置需要管理员登录，且当前启用的主题须为 Tacit Soul。
 - 各视图默认沿用 Komari 后台的服务器顺序；表格排序等手动操作不受影响。
-- 延迟与丢包展示需要配置监测线路，未配置时显示相应提示。
+- 未配置监测线路时隐藏对应指标。ICMP 任务显示丢包率，TCP 和 HTTP 任务显示探测失败率。
 - 浏览器标签图标和页面 Logo 使用 Komari 后台设置的站点图标。主屏幕图标由 `public/favicon.png` 生成。修改源图后运行 `pnpm run icons`。可在构建时通过 `VITE_PWA_NAME` 设置应用名称。
 - 主题设置对访客公开可读，请勿在其中保存密钥或其他私密信息。
 - 更新主题后，如页面仍显示旧内容，可刷新或重新打开标签页；已安装的 PWA 可在收到提示后点击「重新加载」。

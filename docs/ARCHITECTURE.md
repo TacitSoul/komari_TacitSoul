@@ -1,6 +1,6 @@
 # Tacit Soul — architecture notes
 
-## Island (v1.0.7-rc.21)
+## Island (v1.0.7)
 
 - The visitor chooses a skin (default or island) and a tone (light, dark or clock) independently. The Default skin renders clean by day and deepspace by night. Island uses the same tone and its own scene. The clock uses the local day interval from 06:00 until 18:00.
 - Matrix strips and fleet trends subscribe to the post-layout palette key so even a change between two light skins invalidates cached colours. Scene settings affect decorative artwork only.
