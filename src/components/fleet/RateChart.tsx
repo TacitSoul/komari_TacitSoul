@@ -89,6 +89,8 @@ export function RateChart({ points, visible, onToggle, appearance, range, totalN
 
     const ticks = [axisMax, axisMax / 2, 0].map(formatByteRateLabel);
     const style = getComputedStyle(canvas);
+    // CSS color can still be transitioning when a palette change triggers the only redraw.
+    const axisColor = style.getPropertyValue('--muted-foreground').trim() || style.color;
     ctx.font = `${style.fontSize} ${style.fontFamily}`;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
@@ -121,7 +123,7 @@ export function RateChart({ points, visible, onToggle, appearance, range, totalN
     ctx.strokeStyle = isDark ? 'rgba(160, 176, 195, 0.22)' : 'rgba(90, 110, 132, 0.2)';
     ctx.lineWidth = 1;
     ctx.setLineDash([3, 3]);
-    ctx.fillStyle = style.color;
+    ctx.fillStyle = axisColor;
     ticks.forEach((label, i) => {
       const y = padTop + plotH * i / 2;
       ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(width - PAD_RIGHT, y); ctx.stroke();
@@ -148,7 +150,7 @@ export function RateChart({ points, visible, onToggle, appearance, range, totalN
     const yAt = (v: number) => padTop + plotH - v / axisMax * plotH;
     if (hoverIndex !== null) {
       const x = xAt(hoverIndex);
-      ctx.strokeStyle = style.color;
+      ctx.strokeStyle = axisColor;
       ctx.setLineDash([2, 3]);
       ctx.beginPath(); ctx.moveTo(x, padTop); ctx.lineTo(x, padTop + plotH); ctx.stroke();
       ctx.setLineDash([]);
