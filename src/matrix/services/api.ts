@@ -99,7 +99,7 @@ const PingMetricStatSchema = z
     entity_id: z.string().default(""),
     task_id: z.union([z.string(), z.number()]),
     name: z.string().default(""),
-    type: z.string().default("icmp"),
+    type: z.string().default(""),
     interval: z.number().default(60),
     total: z.number().default(0),
     valid: z.number().default(0),
@@ -344,7 +344,7 @@ function derivePingTasks(records: PingRecordsResponse["records"]): PingTask[] {
       name: tsText("任务 #{0}", id),
       loss: 0,
       clients: [],
-      type: "icmp",
+      type: "",
       target: "",
       weight: id,
     }));

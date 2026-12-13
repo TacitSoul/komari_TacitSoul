@@ -143,7 +143,7 @@ function ChartTooltipContent({
     if (labelFormatter) {
       return (
         <div className={cn("font-medium", labelClassName)}>
-          {labelFormatter(value, payload)}
+          {labelFormatter(typeof label === "number" ? label : value, payload)}
         </div>
       )
     }

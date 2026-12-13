@@ -56,7 +56,7 @@
 }
 .matrix-grid > * > .server-card { flex: 1 1 auto; min-width: 0; }
 
-/* Fixed header metadata line. All visible chips fit completely; the price has
+/* Optional header metadata line. All visible chips fit completely; the price has
    its own priority space and extra metadata is available through one +N chip. */
 .server-card-subtitle-row .dstatus-tag-chip,
 .server-card-subtitle-row .dstatus-price-chip {

@@ -4,25 +4,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import en from '@/locales/en.json';
 import { IslandSummary } from './IslandSummary';
-import { filterIslandNodes } from './fleetSearch';
-
-it('intersects the offline filter with masked text, group, real tag labels, and region aliases, preserving backend order', () => {
-  const nodes = [
-    { name: 'Alpha', region: '🇯🇵', tags: 'edge<blue>', group: 'core', status: 'offline' },
-    { name: 'Beta', region: 'JP', tags: 'edge', group: 'test', status: 'online' },
-    { name: 'Gamma', region: 'SG', tags: '', group: 'core', status: 'unknown' },
-  ] as const;
-  const list = [...nodes];
-  const match = (text: string, offline = false) => filterIslandNodes(list, { text, offline });
-  expect(match(' ')).toBe(list);
-  expect(match(' ALP ')).toEqual([nodes[0]]);
-  expect(match('edge')).toEqual([nodes[0], nodes[1]]);
-  expect(match('blue')).toEqual([]);
-  expect(match('日本')).toEqual([nodes[0], nodes[1]]);
-  expect(match('core')).toEqual([nodes[0], nodes[2]]);
-  expect(match('jp', true)).toEqual([nodes[0]]);
-  expect(match('', true)).toEqual([nodes[0]]);
-});
 
 it('keeps missing samples distinct from zero in the island overview', async () => {
   const i18n = createInstance();
@@ -41,4 +22,5 @@ it('keeps missing samples distinct from zero in the island overview', async () =
   expect(unknown).toContain('<strong>—</strong>');
   expect(unknown).toContain('<strong>0 <small>B/s</small></strong>');
   expect(render(0)).toContain('1 offline');
+  expect(render(0)).not.toContain('<button');
 });

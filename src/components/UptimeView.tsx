@@ -1,18 +1,19 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UptimeListControls } from './uptime/UptimeListControls';
+import { UptimeListHeading } from './uptime/UptimeListHeading';
 import { UptimeNodeRow } from './uptime/UptimeNodeRow';
 import './uptime/uptime-list.css';
 import { apiService } from '@/services/api';
 import type { NodeWithStatus } from '@/services/api';
 import { useAppConfig } from '@/hooks/useAppConfig';
 import {
-  computeUptime,
-  observableStart,
+  computeNodeUptime,
   needsUptimeRefresh,
   isCurrentUptimeRequest,
   hydrateUptimeMeasurements,
   sortUptimeNodes,
+  sortByMissingReports,
   buildUptimeRanges,
   type UptimeResult,
   type UptimeMeasurement,
@@ -54,11 +55,11 @@ function getSharedObserver(): IntersectionObserver {
 
 function useLazyVisible() {
   const ref = useRef<HTMLDivElement>(null);
-  const [isVisible, setIsVisible] = useState(false);
+  const [isVisible, setIsVisible] = useState(() => typeof IntersectionObserver === 'undefined');
 
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
     const observer = getSharedObserver();
     const cb: VisibilityCb = (visible) => {
       if (visible) {
@@ -94,6 +95,7 @@ interface NodeCache {
 interface IncrementalCache {
   nodes: Map<string, NodeCache>;
   rangeHours: number;
+  retentionHours: number;
 }
 
 let _cache: IncrementalCache | null = null;
@@ -135,6 +137,7 @@ interface LazyNodeRowProps {
   now: number;
   onResult: (uuid: string, result: UptimeMeasurement) => void;
   forceKey: number;
+  eager: boolean;
   /** Index used for tiny initial-fetch stagger */
   indexHint: number;
 }
@@ -147,9 +150,12 @@ const LazyNodeRow = memo(function LazyNodeRow({
   now,
   onResult,
   forceKey,
+  eager,
   indexHint,
 }: LazyNodeRowProps) {
   const { ref, isVisible } = useLazyVisible();
+  // Sorting needs evidence from below the fold too. Keep the same request limit.
+  const shouldLoad = isVisible || eager;
   const [history, setHistory] = useState<NodeCache | null>(() => cache.nodes.get(node.uuid) ?? null);
   const [failed, setFailed] = useState(() => history?.failed ?? false);
   const [loading, setLoading] = useState(false);
@@ -170,7 +176,7 @@ const LazyNodeRow = memo(function LazyNodeRow({
     lastForceKey.current = forceKey;
     lastRetryKey.current = retryKey;
 
-    if (!isVisible && !isForceRefresh) return;
+    if (!shouldLoad && !isForceRefresh) return;
     const cached = cache.nodes.get(node.uuid);
     if (!isForceRefresh && !needsUptimeRefresh(cached?.fetchedAt, cached?.failed ?? false, now, NODE_REFRESH_INTERVAL)) return;
 
@@ -191,10 +197,11 @@ const LazyNodeRow = memo(function LazyNodeRow({
         const data = await apiService.getLoadHistory(node.uuid, rangeHours, { loadType: 'cpu', throwOnError: true, deduplicate: false, strictRecords: true });
         if (!isCurrent()) return;
         if (!data) throw new Error('Missing load history response');
+        const records = data.records as unknown as LoadRecord[];
         const entry: NodeCache = {
-          records: data.records as unknown as LoadRecord[],
-          result: computeUptime(data.records as unknown as LoadRecord[], rangeHours, observableStart(node.created_at, retentionHours, now), now),
-          fetchedAt: Date.now(),
+          records,
+          result: computeNodeUptime(records, rangeHours, node.created_at, retentionHours, now),
+          fetchedAt: now,
           failed: false,
         };
         cache.nodes.set(node.uuid, entry);
@@ -222,7 +229,7 @@ const LazyNodeRow = memo(function LazyNodeRow({
       cancelled = true;
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [isVisible, forceKey, retryKey, node.uuid, node.created_at, retentionHours, rangeHours, cache, now]);
+  }, [shouldLoad, forceKey, retryKey, node.uuid, node.created_at, retentionHours, rangeHours, cache, now]);
 
   return (
     <div ref={ref}>
@@ -238,7 +245,7 @@ interface UptimeViewProps {
   nodes: NodeWithStatus[];
 }
 
-type SortMode = 'weight' | 'uptime';
+type SortMode = 'weight' | 'missing';
 
 export function UptimeView({ nodes }: UptimeViewProps) {
   const { recordPreserveTime } = useAppConfig();
@@ -267,17 +274,17 @@ export function UptimeView({ nodes }: UptimeViewProps) {
 
   return (
     <div ref={rootRef}>
-    <UptimeRangeView
-      key={range.hours}
-      nodes={nodes}
-      rangeHours={range.hours}
-      retentionHours={recordPreserveTime}
-      uptimeRanges={uptimeRanges}
-      rangeIdx={currentIdx}
-      onRangeChange={chooseRange}
-      sortMode={sortMode}
-      onToggleSort={() => setSortMode(mode => mode === 'weight' ? 'uptime' : 'weight')}
-    />
+      <UptimeRangeView
+        key={`${range.hours}-${recordPreserveTime}`}
+        nodes={nodes}
+        rangeHours={range.hours}
+        retentionHours={recordPreserveTime}
+        uptimeRanges={uptimeRanges}
+        rangeIdx={currentIdx}
+        onRangeChange={chooseRange}
+        sortMode={sortMode}
+        onToggleSort={() => setSortMode(mode => mode === 'weight' ? 'missing' : 'weight')}
+      />
     </div>
   );
 }
@@ -296,7 +303,9 @@ function UptimeRangeView({ nodes, rangeHours, retentionHours, uptimeRanges, rang
   const { t } = useTranslation();
   const [now, setNow] = useState(Date.now);
   const [cache, setCache] = useState<IncrementalCache>(() => {
-    if (!_cache || _cache.rangeHours !== rangeHours) _cache = { nodes: new Map(), rangeHours };
+    if (!_cache || _cache.rangeHours !== rangeHours || _cache.retentionHours !== retentionHours) {
+      _cache = { nodes: new Map(), rangeHours, retentionHours };
+    }
     return _cache;
   });
   const [forceKey, setForceKey] = useState(0);
@@ -343,37 +352,30 @@ function UptimeRangeView({ nodes, rangeHours, retentionHours, uptimeRanges, rang
     [nodes],
   );
 
-  // Apply optional sort by uptime
-  const visibleList = useMemo(() => {
-    if (sortMode === 'weight') return baseSortedNodes;
-    return [...baseSortedNodes].sort((a, b) => {
-      const am = resultMap.get(a.uuid);
-      const bm = resultMap.get(b.uuid);
-      const ap = am?.failed ? 101 : am?.result?.uptimePercent ?? 101;
-      const bp = bm?.failed ? 101 : bm?.result?.uptimePercent ?? 101;
-      return ap - bp;
-    });
-  }, [baseSortedNodes, resultMap, sortMode]);
+  const visibleList = useMemo(
+    () => sortMode === 'missing' ? sortByMissingReports(baseSortedNodes, resultMap) : baseSortedNodes,
+    [baseSortedNodes, resultMap, sortMode],
+  );
 
   const handleRefresh = useCallback(() => {
     // A new object invalidates every queued/in-flight request, while retaining stale data.
-    const nextCache = { nodes: new Map(cache.nodes), rangeHours };
+    const nextCache = { ...cache, nodes: new Map(cache.nodes) };
     _cache = nextCache;
     setCache(nextCache);
     setNow(Date.now());
     setForceKey((k) => k + 1);
-  }, [cache, rangeHours]);
+  }, [cache]);
 
   return (
     <section className="uptime-view uptime-list" aria-labelledby="uptime-list-heading">
       <header className="uptime-list-toolbar">
-        <h2 id="uptime-list-heading">{t('uptime.serverAvailability')}</h2>
+        <UptimeListHeading rangeHours={rangeHours} showLegend={visibleList.length > 0} />
         {visibleList.length > 0 && (
           <UptimeListControls
             ranges={uptimeRanges}
             rangeIdx={rangeIdx}
             onRangeChange={onRangeChange}
-            sortByUptime={sortMode === 'uptime'}
+            sortByMissing={sortMode === 'missing'}
             onToggleSort={onToggleSort}
             onRefresh={handleRefresh}
           />
@@ -391,11 +393,12 @@ function UptimeRangeView({ nodes, rangeHours, retentionHours, uptimeRanges, rang
               now={now}
               onResult={handleResult}
               forceKey={forceKey}
+              eager={sortMode === 'missing'}
               indexHint={index}
             />
           ))}
         </div>
-      ) : <p className="uptime-list-empty">{t('uptime.noVisibleServers')}</p>}
+      ) : <p className="uptime-list-empty" role="status">{t('uptime.noVisibleServers')}</p>}
     </section>
   );
 }

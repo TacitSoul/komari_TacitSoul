@@ -21,7 +21,7 @@ import { useMetricColorsVersion } from "@/matrix/hooks/useMetricColors";
 import { useThemeSettings } from "@/matrix/hooks/useThemeSettings";
 import { formatBytes, formatByteRate, formatByteRateLabel } from "@/matrix/utils/format";
 import { TRAFFIC_TREND_SAMPLE_COUNT } from "@/matrix/services/nodeStore";
-import { HOMEPAGE_MULTI_PING_TASK_COUNT } from "@/matrix/utils/pingTasks";
+import { HOMEPAGE_MULTI_PING_TASK_COUNT, isIcmpTask } from "@/matrix/utils/pingTasks";
 import {
   speedRateColor,
   trafficQuotaSegmentColor,
@@ -99,7 +99,6 @@ export const NodeCard = memo(function NodeCard({
     upRate,
     downRate,
     hasRealHomepagePingBinding,
-    shouldRenderPingBars,
     pingLoading,
     pingError,
     isOnline,
@@ -140,13 +139,15 @@ export const NodeCard = memo(function NodeCard({
             redrawKey={redrawKey}
           />
 
-          <NodeTrafficQuota
-            litCount={limited ? trafficQuotaLitCount(traffic.fraction) : 0}
-            remainingLabel={traffic.remainingLabel}
-            detail={traffic.detail}
-            typeLabel={traffic.typeLabel}
-            reset={trafficReset}
-          />
+          {limited && (
+            <NodeTrafficQuota
+              litCount={trafficQuotaLitCount(traffic.fraction)}
+              remainingLabel={traffic.remainingLabel}
+              detail={traffic.detail}
+              typeLabel={traffic.typeLabel}
+              reset={trafficReset}
+            />
+          )}
 
           {showConnections && (
             <div className="card-metric-section server-card-meta-grid">
@@ -165,7 +166,7 @@ export const NodeCard = memo(function NodeCard({
             </div>
           )}
 
-          {themeSettings.showLatency && (showMultiPing ? (
+          {themeSettings.showLatency && (showMultiPing || hasRealHomepagePingBinding) && (showMultiPing ? (
             <MultiPingStatus
               lines={homepagePingLines}
               density="large"
@@ -176,8 +177,6 @@ export const NodeCard = memo(function NodeCard({
               ping={ping}
               pingBuckets={pingBuckets}
               redrawKey={redrawKey}
-              hasRealHomepagePingBinding={hasRealHomepagePingBinding}
-              shouldRenderPingBars={shouldRenderPingBars}
               pingLoading={pingLoading}
               pingError={pingError}
               latencyColor={latencyColor}
@@ -419,8 +418,6 @@ const NodeHealthSection = memo(function NodeHealthSection({
   ping,
   pingBuckets,
   redrawKey,
-  hasRealHomepagePingBinding,
-  shouldRenderPingBars,
   pingLoading,
   pingError,
   latencyColor,
@@ -429,8 +426,6 @@ const NodeHealthSection = memo(function NodeHealthSection({
   ping: PingOverviewItem;
   pingBuckets: PingOverviewBucket[];
   redrawKey: string;
-  hasRealHomepagePingBinding: boolean;
-  shouldRenderPingBars: boolean;
   pingLoading: boolean;
   pingError: boolean;
   latencyColor: string;
@@ -448,10 +443,10 @@ const NodeHealthSection = memo(function NodeHealthSection({
     if (index != null) setHoveredLatencyIndex(null);
   }, []);
   const { title: emptyTitle, text: emptyText } = pingEmptyLabels(
-    hasRealHomepagePingBinding,
     pingLoading,
     pingError,
   );
+  const icmp = isIcmpTask(ping.taskType);
   const hoveredLatencyBucket =
     hoveredLatencyIndex == null ? null : (pingBuckets[hoveredLatencyIndex] ?? null);
   const hoveredLossBucket =
@@ -493,15 +488,11 @@ const NodeHealthSection = memo(function NodeHealthSection({
           </span>
         </div>
         <div className="server-health-chart-wrap">
-          {shouldRenderPingBars ? (
-            <LatencyBars
-              buckets={pingBuckets}
-              redrawKey={redrawKey}
-              onHoverIndex={onLatencyHover}
-            />
-          ) : (
-            <div className="server-health-placeholder">{tsText("未配置首页 Ping")}</div>
-          )}
+          <LatencyBars
+            buckets={pingBuckets}
+            redrawKey={redrawKey}
+            onHoverIndex={onLatencyHover}
+          />
           <HealthBucketTooltip
             text={latencyTooltip}
             index={hoveredLatencyIndex}
@@ -514,8 +505,8 @@ const NodeHealthSection = memo(function NodeHealthSection({
           <div className="server-health-label">
             <Unplug size={13} strokeWidth={2} />
             <span>
-              <span className="sr-only">{t("chart.probeFailure")}</span>
-              <span aria-hidden>{t("mcard.probeFailureLabel")}</span>
+              <span className="sr-only">{t(icmp ? "chart.icmpLoss" : "chart.probeFailure")}</span>
+              <span aria-hidden>{t(icmp ? "mcard.packetLossLabel" : "mcard.probeFailureLabel")}</span>
             </span>
           </div>
           <span
@@ -540,15 +531,11 @@ const NodeHealthSection = memo(function NodeHealthSection({
           </span>
         </div>
         <div className="server-health-chart-wrap">
-          {shouldRenderPingBars ? (
-            <QualityBars
-              buckets={pingBuckets}
-              redrawKey={redrawKey}
-              onHoverIndex={onLossHover}
-            />
-          ) : (
-            <div className="server-health-placeholder">{tsText("未配置首页 Ping")}</div>
-          )}
+          <QualityBars
+            buckets={pingBuckets}
+            redrawKey={redrawKey}
+            onHoverIndex={onLossHover}
+          />
           <HealthBucketTooltip
             text={lossTooltip}
             index={hoveredLossIndex}
@@ -580,13 +567,15 @@ function NodeCardFooter({
           unit={uptime.unit}
           color="var(--ts-progress-cpu)"
         />
-        <FooterStat
-          icon={<Calendar size={13} strokeWidth={2} />}
-          label={tsText("到期")}
-          value={expire.value}
-          unit={expire.unit}
-          color={expireColor}
-        />
+        {expire.value && (
+          <FooterStat
+            icon={<Calendar size={13} strokeWidth={2} />}
+            label={tsText("到期")}
+            value={expire.value}
+            unit={expire.unit}
+            color={expireColor}
+          />
+        )}
       </div>
     </div>
   );

@@ -40,6 +40,7 @@ describe.each(languages)('globe stage notices: $language', language => {
     expect(html).not.toContain(language.title);
     expect(html).not.toContain(language.regions);
     expect(html).not.toContain(language.healthy);
+    expect(html).not.toContain('globe-exceptions');
     expect(html).not.toContain('globe-top-strip');
     expect(html).not.toMatch(/<button\b|globe-rotation-btn/);
     expect(html).not.toContain(language.pause);
@@ -68,6 +69,8 @@ describe.each(languages)('globe stage notices: $language', language => {
       connections: { tcp: 0, udp: 0 }, message: '', updated_at: '',
     };
     const html = await render(language, [node({ status: 'offline' }), node({ uuid: 'busy', stats })]);
+    expect(html).toContain('<details class="globe-exceptions">');
+    expect(html).toContain('<summary>');
     expect(html).toContain('is-offline');
     expect(html.match(/data-globe-load-notice="true"/g)).toHaveLength(1);
     expect(html).toContain('CPU 96%');

@@ -19,13 +19,15 @@ export const UptimeNodeTimeline = memo(function UptimeNodeTimeline({ slots, name
   const stamp = useMemo(() => new Intl.DateTimeFormat(i18n.language, {
     month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   }), [i18n.language]);
-  const period = (slot: UptimeSlot) => slot.end > slot.start && typeof stamp.formatRange === 'function'
-    ? stamp.formatRange(slot.start, slot.end) : stamp.format(slot.start);
-  const status = (slot: UptimeSlot) => slot.status === 'online' ? t('uptime.slotReported', { defaultValue: 'Reported' })
-    : slot.status === 'offline' ? t('status.offline')
-      : slot.status === 'partial' ? t('uptime.slotDegraded')
-        : t('uptime.slotInsufficientEvidence', { defaultValue: 'Insufficient records' });
-  const title = t('uptime.nodeReportingTimeline', { defaultValue: 'Reporting history for {{name}}', name });
+  const period = (slot: UptimeSlot) => typeof stamp.formatRange === 'function'
+    ? stamp.formatRange(slot.start, slot.end) : `${stamp.format(slot.start)} – ${stamp.format(slot.end)}`;
+  const status = (slot: UptimeSlot) => {
+    const label = slot.status === 'unregistered' ? t('uptime.slotUnregistered')
+      : slot.status === 'online' ? t('uptime.slotReported') : t('uptime.slotInsufficientEvidence');
+    return slot.eligibleFrom === undefined ? label
+      : `${label} · ${t('uptime.assessedFrom', { time: stamp.format(slot.eligibleFrom) })}`;
+  };
+  const title = t('uptime.nodeReportingTimeline', { name });
 
   const cells = useMemo(() => slots.map((slot, i) => <span key={slot.start} aria-hidden data-idx={i}
     data-status={slot.status} className={`uptime-slot uptime-cell is-${slot.status}${i === picked ? ' is-selected' : ''}`} />), [slots, picked]);
@@ -44,6 +46,16 @@ export const UptimeNodeTimeline = memo(function UptimeNodeTimeline({ slots, name
   }, [pinned]);
 
   if (!current) return null;
+  const start = slots[0].start;
+  const end = slots[slots.length - 1].end;
+
+  // A gap can be almost as wide as a cell on a phone showing sixty days.
+  function cellAt(bar: HTMLDivElement, target: EventTarget, clientX: number) {
+    if (target instanceof HTMLElement && target.dataset.idx !== undefined) return target;
+    const rect = bar.getBoundingClientRect();
+    const index = Math.floor((clientX - rect.left) / rect.width * slots.length);
+    return bar.children.item(Math.min(slots.length - 1, Math.max(0, index))) as HTMLElement | null;
+  }
 
   function select(i: number) {
     const slot = slots[Math.min(slots.length - 1, Math.max(0, i))];
@@ -78,12 +90,12 @@ export const UptimeNodeTimeline = memo(function UptimeNodeTimeline({ slots, name
           aria-label={title} aria-describedby={`${id}-help`} aria-valuemin={1} aria-valuemax={slots.length}
           aria-valuenow={index + 1} aria-valuetext={`${period(current)} · ${status(current)}`}
           onClick={event => {
-            const el = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-idx]') : null;
+            const el = cellAt(event.currentTarget, event.target, event.clientX);
             if (el) select(Number(el.dataset.idx));
           }}
           onPointerMove={event => {
             if (pinned || event.pointerType !== 'mouse') return;
-            const el = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-idx]') : null;
+            const el = cellAt(event.currentTarget, event.target, event.clientX);
             const slot = el && slots[Number(el.dataset.idx)];
             if (!el || !slot) { setHover(null); return; }
             const rect = el.getBoundingClientRect();
@@ -96,6 +108,10 @@ export const UptimeNodeTimeline = memo(function UptimeNodeTimeline({ slots, name
           style={{ left: `clamp(min(120px, 50%), ${hover.left}px, max(50%, calc(100% - 120px)))` }}>
           {period(over)} · {status(over)}
         </div>}
+      </div>
+      <div className="uptime-node-bounds">
+        <time dateTime={new Date(start).toISOString()}>{stamp.format(start)}</time>
+        <time dateTime={new Date(end).toISOString()}>{stamp.format(end)}</time>
       </div>
       {pinned && <div className="uptime-node-inspector">
         <div className="uptime-node-reading" id={`${id}-reading`} role="status" aria-atomic="true">

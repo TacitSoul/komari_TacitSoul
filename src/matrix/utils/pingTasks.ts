@@ -1,4 +1,8 @@
 export type HomepagePingTaskBindings = Record<string, string[]>;
+
+export function isIcmpTask(type?: string) {
+  return type?.trim().toLowerCase() === "icmp";
+}
 export type HomepageMultiPingNodeTaskIds = Record<string, number[]>;
 export const HOMEPAGE_MULTI_PING_TASK_COUNT = 3;
 

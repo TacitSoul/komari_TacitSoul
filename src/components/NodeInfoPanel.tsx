@@ -7,6 +7,7 @@ import { OfflineNodeState } from '@/components/OfflineNodeState';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { useAppConfig } from '@/hooks/useAppConfig';
 import { useMediaQuery } from '@/matrix/hooks/useMediaQuery';
+import { useMinuteClock } from '@/matrix/hooks/useClock';
 import { parseTagList } from '@/lib/parseTags';
 import { SystemIcon } from '@/lib/systemIcon';
 import {
@@ -16,6 +17,7 @@ import {
   getUsageStatus,
   formatTrafficType,
   getExpiryStatus,
+  getExpiryTimestamp,
   formatExpiryRelative,
   cn,
 } from '@/lib/utils';
@@ -57,7 +59,10 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
   const uptime = readMetric(stats, 'uptime');
   const processes = readMetric(stats, 'process');
   const isFree = node.price === -1;
-  const expiryStatus = getExpiryStatus(node.expired_at);
+  const expiry = getExpiryTimestamp(node.expired_at);
+  const now = useMinuteClock(expiry !== null);
+  const expiryStatus = getExpiryStatus(node.expired_at, now);
+  const expiryText = formatExpiryRelative(node.expired_at, now, t);
   const hasTraffic = !!(node.traffic_limit && node.traffic_limit > 0 && node.traffic_limit_type && node.traffic_limit_type !== 'no_limit');
   const tagList = parseTagList(node.tags);
   const hasSystemTags = !!(node.group || node.hidden);
@@ -253,7 +258,7 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
                   <span className="type-hud-label">{t('label.uptime')}</span>
                 </div>
                 <div className="type-metric-hero tabular-nums text-foreground">
-                  {formatReading(uptime, n => formatUptime(n, 'minute', 5))}
+                  {formatReading(uptime, n => formatUptime(n))}
                 </div>
                 {processes !== null && (
                   <div className="flex items-center gap-2 mt-auto pt-1.5 border-t border-border/15">
@@ -328,11 +333,11 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
                       'type-metric-lg tabular-nums leading-none',
                       expiryStatus === 'expired' ? 'text-destructive' : expiryStatus === 'warning' ? 'text-warning' : 'text-foreground/85',
                     )}>
-                      {formatExpiryRelative(node.expired_at)}
+                      {expiryText}
                     </div>
                     <div className="flex items-center justify-between gap-3 mt-auto pt-1 border-t border-border/15">
                       <span className="type-hud-label-sm tabular-nums">
-                        {dayjs(node.expired_at).format('YYYY-MM-DD')}
+                        {dayjs(expiry).format('YYYY-MM-DD')}
                       </span>
                       {node.billing_cycle > 0 && (
                         <div className="flex items-center gap-2">
@@ -360,10 +365,10 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
                         'type-metric-lg tabular-nums leading-none',
                         expiryStatus === 'expired' ? 'text-destructive' : expiryStatus === 'warning' ? 'text-warning' : 'text-foreground/85',
                       )}>
-                        {formatExpiryRelative(node.expired_at)}
+                        {expiryText}
                       </span>
                       <span className="type-hud-label-sm tabular-nums">
-                        {dayjs(node.expired_at).format('YYYY-MM-DD')}
+                        {dayjs(expiry).format('YYYY-MM-DD')}
                       </span>
                     </div>
                   </div>
@@ -372,13 +377,13 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
                 <TooltipContent side="bottom" className="whitespace-pre-line text-xs">
                   {appConfig.isLoggedIn
                     ? t('label.expiryTooltipDetail', {
-                        date: dayjs(node.expired_at).format('YYYY-MM-DD HH:mm'),
+                        date: dayjs(expiry).format('YYYY-MM-DD HH:mm'),
                         cycle: node.billing_cycle ?? '-',
                         renewal: node.auto_renewal ? t('label.yes') : t('label.no'),
                         price: priceLabel,
                       })
                     : t('label.expiryTooltip', {
-                        date: dayjs(node.expired_at).format('YYYY-MM-DD HH:mm'),
+                        date: dayjs(expiry).format('YYYY-MM-DD HH:mm'),
                       })
                   }
                 </TooltipContent>
@@ -388,11 +393,7 @@ export function NodeInfoPanel({ node }: { node: NodeWithStatus }) {
         </>
       ) : node.liveState === 'offline' ? (
         <OfflineNodeState node={node} lastStats={node.lastStats} lastSeenAt={node.lastSeenAt} variant="detail" statusInHeader />
-      ) : (
-        <div data-node-detail-signal="waiting" role="status" className="flex items-center justify-center min-h-[4.5rem] text-muted-foreground text-xs leading-relaxed px-2 text-center">
-          {t('telemetry.awaiting')}
-        </div>
-      )}
+      ) : null}
       {hardware && (
         <details key={node.uuid} className="node-hardware-details">
           <summary>

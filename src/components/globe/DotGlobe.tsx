@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { X } from 'lucide-react';
+import { rememberGlobeReturn } from '@/lib/globeRosterReturn';
 import { geoOrthographic, geoPath } from 'd3-geo';
 import type { NodeWithStatus } from '@/services/api';
 import type { AppliedAppearance, VisualTheme } from '@/hooks/useTheme';
@@ -183,6 +185,8 @@ export function DotGlobe({
   markerStyle = 'rich',
 }: DotGlobeProps) {
   const { t } = useTranslation();
+  const homeKey = useLocation().key;
+  const chooseRef = useRef<HTMLButtonElement>(null);
   const { setViewMode } = useViewMode();
   const slotRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -228,7 +232,7 @@ export function DotGlobe({
     return () => mq.removeEventListener('change', onChange);
   }, []);
   const choiceAnchor = regionChoice?.anchor ?? null;
-  const spinning = autoRotate && !slowDevice && !(respectReducedMotion && reduceMotion) && !selectedRegionCode && !choiceAnchor;
+  const spinning = autoRotate && !slowDevice && !(respectReducedMotion && reduceMotion) && !selectedRegionCode && !regionChoice;
   const animateArcs = arcs.length > 0 && !slowDevice && !(respectReducedMotion && reduceMotion) && markerStyle !== 'lite';
 
   /* state read by the long-lived render loop */
@@ -277,11 +281,12 @@ export function DotGlobe({
     if (node) onSelectRef.current?.(node.uuid);
   }, []);
 
-  const focusMarker = (code: string) => {
+  const focusMarker = useCallback((code: string) => {
+    if (!code) { chooseRef.current?.focus({ preventScroll: true }); return; }
     const buttons = Array.from(markersRef.current?.querySelectorAll<HTMLButtonElement>('[data-globe-region]') ?? []);
     const marker = buttons.find(button => button.dataset.globeRegion === code && !button.inert);
     (marker ?? hostRef.current?.closest<HTMLElement>('.globe-stage'))?.focus({ preventScroll: true });
-  };
+  }, []);
 
   useEffect(() => {
     if (!regionChoice) return;
@@ -389,6 +394,10 @@ export function DotGlobe({
           button.setAttribute('aria-hidden', 'true');
           const code = region.code;
           button.dataset.globeRegion = code;
+          const hit = document.createElement('span');
+          hit.className = 'dot-marker-target';
+          hit.setAttribute('aria-hidden', 'true');
+          button.appendChild(hit);
           button.addEventListener('pointerdown', (event) => event.stopPropagation());
           button.addEventListener('click', (event) => {
             event.stopPropagation();
@@ -762,21 +771,30 @@ export function DotGlobe({
     const region = regionsRef.current.find((r) => r.code === selectedRegionCode);
     if (!region) return;
     const target = anglesFor(region.lat, region.lng);
-    live.current.targetPhi = nearestAngle(live.current.phi, target.phi);
-    live.current.targetTheta = Math.max(-1.2, Math.min(1.2, target.theta * 0.85));
-    loopRef.current?.wake(1500);
-  }, [selectedRegionCode]);
+    const phi = nearestAngle(live.current.phi, target.phi);
+    const theta = Math.max(-1.2, Math.min(1.2, target.theta * 0.85));
+    if (respectReducedMotion && reduceMotion) {
+      Object.assign(live.current, { phi, theta, targetPhi: null, targetTheta: null });
+      loopRef.current?.redrawStatic();
+    } else {
+      Object.assign(live.current, { targetPhi: phi, targetTheta: theta });
+      loopRef.current?.wake(1500);
+    }
+  }, [selectedRegionCode, respectReducedMotion, reduceMotion]);
 
   useEffect(() => {
-    if (!selectedNodeId) return;
+    if (!selectedNodeId || regionChoice) return;
     const onKey = (event: KeyboardEvent) => {
       // Escape belongs to the top modal, not the globe preview behind it.
       if (event.key === 'Escape' && !event.defaultPrevented &&
-          !document.querySelector('[role="dialog"][aria-modal="true"]')) onClearRef.current?.();
+          !document.querySelector('[role="dialog"][aria-modal="true"]')) {
+        if (selectedRegionCode) focusMarker(selectedRegionCode);
+        onClearRef.current?.();
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [selectedNodeId]);
+  }, [selectedNodeId, regionChoice, selectedRegionCode, focusMarker]);
 
   const tipRegion = selectedRegionCode ? regions.find((r) => r.code === selectedRegionCode) : undefined;
   const choices = regionChoice?.codes.filter(code => stableRegions.some(region => region.code === code)) ?? [];
@@ -794,6 +812,12 @@ export function DotGlobe({
         <div className="globe-radar-ring globe-radar-ring-40" />
         <div className="globe-radar-ring globe-radar-ring-20" />
       </div>}
+      {stableRegions.length > 0 && (
+        <button type="button" ref={chooseRef} className="globe-keyboard-choose sr-only focus:not-sr-only"
+          onClick={() => setRegionChoice({ anchor: '', codes: stableRegions.map(r => r.code) })}>
+          {t('earth.chooseRegion')}
+        </button>
+      )}
       {/* cobe reparents its canvas. A CSS fallback must not insert a sibling before it. */}
       <div
         ref={hostRef}
@@ -818,7 +842,11 @@ export function DotGlobe({
           panelRef={tipRef}
           onClose={() => { focusMarker(regionChoice.anchor); setRegionChoice(null); }}
           onLeave={() => setRegionChoice(null)}
-          onPick={code => { focusMarker(code); setRegionChoice(null); selectRegion(code, false); }}
+          onPick={code => {
+            setRegionChoice(null);
+            selectRegion(code, false);
+            requestAnimationFrame(() => tipRef.current?.querySelector<HTMLButtonElement>('.earth-tooltip-item.is-selected')?.focus({ preventScroll: true }));
+          }}
         />
       ) : tipRegion && (
         <div
@@ -837,6 +865,10 @@ export function DotGlobe({
             <span className="earth-tooltip-status">
               {tipRegion.unknown === tipRegion.nodes.length ? '—' : t('earth.onlineOf', { online: tipRegion.online, total: tipRegion.nodes.length })}
             </span>
+            <button type="button" className="globe-region-close" aria-label={t('action.close')}
+              onClick={() => { focusMarker(tipRegion.code); onClearRef.current?.(); }}>
+              <X size={16} aria-hidden />
+            </button>
           </div>
           <ul className="earth-tooltip-list">
             {tipRegion.nodes.map((node) => (
@@ -846,6 +878,7 @@ export function DotGlobe({
                   className={`earth-tooltip-item is-${node.status}${
                     node.uuid === selectedNodeId ? ' is-selected' : ''
                   }`}
+                  aria-pressed={node.uuid === selectedNodeId}
                   onClick={() => onSelectRef.current?.(node.uuid)}
                 >
                   <span>{node.name}</span>
@@ -861,7 +894,9 @@ export function DotGlobe({
             </div>
           )}
           {selectedNodeId && (
-            <Link className="earth-tooltip-detail" to={`/node/${encodeURIComponent(selectedNodeId)}`}>
+            <Link className="earth-tooltip-detail" onClick={event => {
+              if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) rememberGlobeReturn(homeKey, selectedNodeId);
+            }} to={`/node/${encodeURIComponent(selectedNodeId)}`}>
               {t('action.detail')}
             </Link>
           )}

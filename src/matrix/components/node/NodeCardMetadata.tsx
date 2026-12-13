@@ -48,8 +48,7 @@ function MetaChip({ item }: { item: MetaItem }) {
   return <span className="dstatus-tag-chip" data-tag={item.color} data-meta-item style={{ background: 'var(--ts-tag-bg)', color: 'var(--ts-tag-fg)' }}>{item.label}</span>;
 }
 
-/** Always reserve the same second header line. Price is laid out before the
- * flexible chip rail, and no chip can push another metric section downward. */
+/** Use one row for metadata when present. Give the price priority over the chip rail. */
 export const NodeCardMetadata = memo(function NodeCardMetadata({ subtitle, ipv4, ipv6, tags, renewalPrice }: {
   subtitle: string;
   ipv4: boolean;
@@ -86,13 +85,13 @@ export const NodeCardMetadata = memo(function NodeCardMetadata({ subtitle, ipv4,
     return watchMetadataSize([rail, ruler, ...(priceRef.current ? [priceRef.current] : [])], measure);
   }, [items, renewalPrice]);
 
+  if (!hasMetadata) return null;
   const visible = layout.visible.filter(index => index < items.length);
   const hiddenCount = items.length - visible.length + (renewalPrice && layout.priceClipped ? 1 : 0);
   const completeTitle = [...items.map(item => item.label), ...(renewalPrice ? [renewalPrice] : [])].join(' · ');
 
   return (
     <div className="server-card-subtitle-row">
-      {hasMetadata && <>
         <div className="matrix-meta-rail" ref={railRef}>
           {visible.map(index => <MetaChip key={items[index].id} item={items[index]} />)}
           {hiddenCount > 0 && <Popover.Root>
@@ -118,7 +117,6 @@ export const NodeCardMetadata = memo(function NodeCardMetadata({ subtitle, ipv4,
           {items.map(item => <MetaChip key={item.id} item={item} />)}
           <span className="matrix-meta-more" data-meta-more-sample>+{items.length + (renewalPrice ? 1 : 0)}</span>
         </div>
-      </>}
     </div>
   );
 });

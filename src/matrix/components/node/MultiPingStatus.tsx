@@ -4,6 +4,7 @@ import { clsx } from "clsx";
 import { useMetricColorsVersion } from "@/matrix/hooks/useMetricColors";
 import { usePreferences } from "@/matrix/hooks/usePreferences";
 import type { HomepagePingDisplayLine } from "@/matrix/types/komari";
+import { isIcmpTask } from "@/matrix/utils/pingTasks";
 import { latencyHeatColor, lossHeatColor } from "@/matrix/utils/metricTone";
 import { HealthBucketTooltip } from "./HealthBucketTooltip";
 import { LatencyBars } from "./LatencyBars";
@@ -126,8 +127,9 @@ export const MultiPingStatus = memo(function MultiPingStatus({
   const colorsVersion = useMetricColorsVersion();
   const redrawKey = `${resolvedAppearance}:${colorsVersion}`;
   const latencyLabel = t("mcard.latencyLabel");
-  const lossHeading = t("mcard.probeFailureLabel");
-  const failureLabel = t("chart.probeFailure");
+  const allIcmp = lines.length > 0 && lines.every(line => isIcmpTask(line.taskType));
+  const lossHeading = t(allIcmp ? "mcard.packetLossLabel" : "mcard.probeFailureLabel");
+  const failureLabel = t(allIcmp ? "chart.icmpLoss" : "chart.probeFailure");
 
   return (
     <div
@@ -146,7 +148,7 @@ export const MultiPingStatus = memo(function MultiPingStatus({
             <MultiPingMetricCell
               line={line}
               metric="loss"
-              label={failureLabel}
+              label={t(isIcmpTask(line.taskType) ? "chart.icmpLoss" : "chart.probeFailure")}
               density={density}
               redrawKey={redrawKey}
             />

@@ -1,11 +1,11 @@
 /** Availability is measured in milliseconds, independently of display slots. */
-export type SlotStatus = 'online' | 'offline' | 'partial' | 'unknown';
+export type SlotStatus = 'online' | 'offline' | 'partial' | 'unknown' | 'unregistered';
 
 export interface UptimeSlot {
   /** Slot start timestamp (ms) */
   start: number;
-  /** Stable alignment key when the first slot is clipped to the actual query window. */
-  bucketStart?: number;
+  /** If the node joined mid-slot, only this part of the slot is assessed. */
+  eligibleFrom?: number;
   /** Slot end timestamp (ms) */
   end: number;
   status: SlotStatus;
@@ -46,7 +46,7 @@ export interface LoadRecord {
  * range in hours.  E.g. for 720 h (30 days) each slot = 24 h so we
  * get 30 bars; for 24 h each slot = 1 h → 24 bars, etc.
  */
-function slotHoursForRange(rangeHours: number): number {
+export function slotHoursForRange(rangeHours: number): number {
   if (rangeHours <= 24) return 1;       // 24 slots
   if (rangeHours <= 168) return 6;      // 28 slots for 7d
   return 24;                            // 30 slots for 30d
@@ -63,12 +63,13 @@ export function computeUptime(
   rangeHours: number,
   observedFrom: number = -Infinity,
   now: number = Date.now(),
+  registeredAt: number = observedFrom,
 ): UptimeResult {
   const rangeMs = rangeHours * 3600_000;
-  const slotMs = slotHoursForRange(rangeHours) * 3600_000;
+  // End every row at the shared sample time, even between clock-hour boundaries.
+  const slotCount = Math.ceil(rangeHours / slotHoursForRange(rangeHours));
+  const slotMs = rangeMs / slotCount;
   const rangeStart = now - rangeMs;
-  const anchor = Math.floor(rangeStart / slotMs) * slotMs;
-  const slotCount = Math.ceil((now - anchor) / slotMs);
   const times = [...new Set(records.map(r => Date.parse(r.time)))].filter(t => Number.isFinite(t) && t <= now).sort((a, b) => a - b);
   const gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
   const median = Math.floor(gaps.length / 2);
@@ -90,9 +91,8 @@ export function computeUptime(
   let onlineSlots = 0;
   let cursor = 0;
   for (let i = 0; i < slotCount; i++) {
-    const bucketStart = anchor + i * slotMs;
-    const start = Math.max(rangeStart, bucketStart);
-    const end = Math.min(bucketStart + slotMs, now);
+    const start = rangeStart + i * slotMs;
+    const end = rangeStart + (i + 1) * slotMs;
     const through = Math.min(end, observedUntil);
     const from = Math.min(through, Math.max(start, observedFrom));
     const eligible = Math.max(0, through - from);
@@ -106,8 +106,10 @@ export function computeUptime(
       covered += b - a;
       coveredUntil = b;
     }
-    const status: SlotStatus = eligible > 0 && covered >= eligible ? 'online' : 'unknown';
-    slots.push({ start, end, bucketStart, status, onlineMs: covered, offlineMs: 0 });
+    const status: SlotStatus = end <= registeredAt ? 'unregistered'
+      : eligible > 0 && covered >= eligible ? 'online' : 'unknown';
+    const eligibleFrom = eligible > 0 && from > start ? from : undefined;
+    slots.push({ start, end, eligibleFrom, status, onlineMs: covered, offlineMs: 0 });
     if (status === 'online') onlineSlots++;
     observedMs += covered;
     unknownMs += Math.max(0, eligible - covered);
@@ -123,6 +125,24 @@ export function computeUptime(
     unknownMs,
     observedMs,
   };
+}
+
+/** Retention can clip a window independently of when the node joined. */
+export function computeNodeUptime(records: LoadRecord[], rangeHours: number, createdAt: string | undefined, retentionHours: number, now: number) {
+  return computeUptime(records, rangeHours, observableStart(createdAt, retentionHours, now), now, Date.parse(createdAt ?? ''));
+}
+
+/** A successful empty history is missing throughout its eligible period. Unread rows have no ratio. */
+export function missingReportRatio(measurement?: UptimeMeasurement): number | null {
+  if (measurement?.failed || !measurement?.result) return null;
+  const { observedMs, unknownMs } = measurement.result;
+  const eligible = observedMs + unknownMs;
+  return eligible > 0 ? unknownMs / eligible : null;
+}
+
+export function sortByMissingReports<T extends { uuid: string }>(nodes: T[], measurements: ReadonlyMap<string, UptimeMeasurement>): T[] {
+  const score = (node: T) => missingReportRatio(measurements.get(node.uuid)) ?? -1;
+  return [...nodes].sort((a, b) => score(b) - score(a));
 }
 
 /** Ignore failed/deleted/unobservable nodes, and merge cells by timestamp rather than index. */
@@ -161,13 +181,12 @@ export function summarizeUptime(
     unknownMs += r.unknownMs;
     if (r.lastIncident !== null) lastIncident = Math.max(lastIncident ?? -Infinity, r.lastIncident);
     for (const slot of r.slots) {
-      const bucket = slot.bucketStart ?? slot.start;
-      let cell = fleet.get(bucket);
+      let cell = fleet.get(slot.start);
       if (!cell) {
         cell = { start: slot.start, down: 0, total: 0, partial: false };
-        fleet.set(bucket, cell);
-      } else cell.start = Math.max(cell.start, slot.start);
-      if (slot.status === 'unknown') continue;
+        fleet.set(slot.start, cell);
+      }
+      if (slot.status === 'unknown' || slot.status === 'unregistered') continue;
       cell.total++;
       if (slot.offlineMs > 0) cell.down++;
       if (slot.status === 'partial') cell.partial = true;
@@ -196,7 +215,7 @@ export function hydrateUptimeMeasurements(
     const history = histories.get(node.uuid);
     if (!history) continue;
     measurements.set(node.uuid, {
-      result: history.result ?? computeUptime(history.records, rangeHours, observableStart(node.created_at, retentionHours, now), now),
+      result: history.result ?? computeNodeUptime(history.records, rangeHours, node.created_at, retentionHours, now),
       failed: history.failed,
     });
   }

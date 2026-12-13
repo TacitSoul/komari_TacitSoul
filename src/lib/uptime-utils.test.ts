@@ -4,10 +4,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import {
   computeUptime,
+  computeNodeUptime,
   hydrateUptimeMeasurements,
   isCurrentUptimeRequest,
   needsUptimeRefresh,
   observableStart,
+  missingReportRatio,
+  sortByMissingReports,
   sortUptimeNodes,
   summarizeUptime,
   type LoadRecord,
@@ -47,7 +50,8 @@ describe('computeUptime', () => {
   it('U1 excludes time before creation and measures only the covered part of a slot', () => {
     const created = NOW - 2.5 * HOUR;
     const result = computeUptime(recordsBetween(created, NOW), 24, created, NOW);
-    expect(result.slots.filter(s => s.status === 'unknown')).toHaveLength(21);
+    expect(result.slots.filter(s => s.status === 'unregistered')).toHaveLength(21);
+    expect(result.slots[21].eligibleFrom).toBe(created);
     expect(result.slots[21].onlineMs).toBe(30 * MINUTE);
     expect(result).toMatchObject({ uptimePercent: 100, onlineSlots: 3, offlineSlots: 0, totalSlots: 3, offlineMs: 0, lastIncident: null });
   });
@@ -55,15 +59,16 @@ describe('computeUptime', () => {
   it('U1 clips retention independently of creation and does not count unobservable time as downtime', () => {
     const start = observableStart(new Date(NOW - 20 * DAY).toISOString(), 1.5, NOW);
     expect(start).toBe(NOW - 1.5 * HOUR);
-    const result = computeUptime([], 24, start, NOW);
+    const result = computeNodeUptime([], 24, new Date(NOW - 20 * DAY).toISOString(), 1.5, NOW);
     expect(result).toMatchObject({ uptimePercent: null, offlineMs: 0, offlineSlots: 0, totalSlots: 0, unknownMs: 1.5 * HOUR });
+    expect(result.slots.some(slot => slot.status === 'unregistered')).toBe(false);
     expect(observableStart('invalid', 744, NOW)).toBe(NOW - 744 * HOUR);
   });
 
   it('U1 returns null with no observable time, not zero percent', () => {
     const result = computeUptime([], 24, NOW, NOW);
     expect(result).toMatchObject({ uptimePercent: null, onlineSlots: 0, offlineSlots: 0, totalSlots: 0, offlineMs: 0, lastIncident: null });
-    expect(result.slots.every(s => s.status === 'unknown')).toBe(true);
+    expect(result.slots.every(s => s.status === 'unregistered')).toBe(true);
   });
 
   it('U2 leaves a 30-minute reporting gap unknown rather than inventing downtime', () => {
@@ -129,8 +134,8 @@ describe('computeUptime', () => {
     const records = recordsBetween(newest - 21 * DAY, newest, DAY);
     expect(records).toHaveLength(22);
     const result = computeUptime(records, 720, observableStart(new Date(created).toISOString(), 744, now), now);
-    expect(result.slots).toHaveLength(31);
-    expect(result.slots.some(s => s.status === 'unknown')).toBe(true);
+    expect(result.slots).toHaveLength(30);
+    expect(result.slots.filter(s => s.status === 'unregistered')).toHaveLength(9);
     expect(result).toMatchObject({ uptimePercent: 100, offlineMs: 0, offlineSlots: 0, lastIncident: null });
   });
 
@@ -151,21 +156,27 @@ describe('computeUptime', () => {
     expect(computeUptime(records, 24, -Infinity, NOW)).toMatchObject({ offlineMs: 0, unknownMs: 2 * HOUR });
   });
 
-  it('U9 aligns grids for rows loaded minutes apart', () => {
-    const a = computeUptime([], 24, -Infinity, NOW + MINUTE);
-    const b = computeUptime([], 24, -Infinity, NOW + 30 * MINUTE);
-    expect(a.slots.map(s => s.bucketStart)).toEqual(b.slots.map(s => s.bucketStart));
-    expect(a.slots[0].start).toBe(NOW + MINUTE - DAY);
-    expect(b.slots[0].start).toBe(NOW + 30 * MINUTE - DAY);
+  it.each([
+    { hours: 24, count: 24, width: HOUR },
+    { hours: 168, count: 28, width: 6 * HOUR },
+    { hours: 720, count: 30, width: DAY },
+    { hours: 1440, count: 60, width: DAY },
+  ])('U9 rolls $hours hours back from the exact sample time in equal intervals', ({ hours, count, width }) => {
+    const now = NOW + 23 * MINUTE + 15263;
+    const { slots } = computeUptime([], hours, -Infinity, now);
+    expect(slots).toHaveLength(count);
+    expect(slots[0].start).toBe(now - hours * HOUR);
+    expect(slots.at(-1)?.end).toBe(now);
+    expect(slots.every((s, index) => s.end - s.start === width && s.end === now - (count - index - 1) * width)).toBe(true);
   });
 
-  it('U1/U9 includes the current partial slot without inventing downtime before the API window', () => {
+  it('U1/U9 clips coverage to the registration time inside an equal-width slot', () => {
     const now = NOW + 23 * MINUTE;
     const records = recordsBetween(now - DAY, now);
     const result = computeUptime(records, 24, -Infinity, now);
-    expect(result.slots).toHaveLength(25);
+    expect(result.slots).toHaveLength(24);
     expect(result.slots[0].start).toBe(now - DAY);
-    expect(result.slots.at(-1)).toMatchObject({ end: now, status: 'online', onlineMs: 23 * MINUTE });
+    expect(result.slots.at(-1)).toMatchObject({ end: now, status: 'online', onlineMs: HOUR });
     expect(result.uptimePercent).toBe(100);
     expect(result.offlineMs).toBe(0);
     const created = now - 10 * MINUTE;
@@ -173,6 +184,30 @@ describe('computeUptime', () => {
     expect(fresh.uptimePercent).toBe(100);
     expect(fresh.totalSlots).toBe(1);
     expect(fresh.slots.at(-1)?.onlineMs).toBe(10 * MINUTE);
+  });
+});
+
+describe('missing reports first', () => {
+  it('sorts by the fraction of eligible time, preserving weight order on ties and putting unavailable results last', () => {
+    const measurements = new Map<string, UptimeMeasurement>([
+      ['full', success(computeUptime(recordsBetween(NOW - HOUR, NOW), 24, NOW - HOUR, NOW))],
+      ['large-gap', success(computeUptime(recordsBetween(NOW - DAY + 2 * HOUR, NOW), 24, -Infinity, NOW))],
+      ['new', success(computeUptime(recordsBetween(NOW - 5 * MINUTE, NOW), 24, NOW - 10 * MINUTE, NOW))],
+      ['empty', success(computeUptime([], 24, NOW - HOUR, NOW))],
+      ['stale', { failed: true, result: computeUptime([], 24, -Infinity, NOW) }],
+      ['failed', { failed: true, result: null }],
+      ['not-yet', success(computeUptime([], 24, NOW, NOW))],
+      ['full2', success(computeUptime(recordsBetween(NOW - DAY, NOW), 24, -Infinity, NOW))],
+    ]);
+    const ids = ['pending', ...measurements.keys()];
+    const nodes = ids.map(uuid => ({ uuid }));
+    expect(missingReportRatio(measurements.get('new'))).toBe(0.5);
+    expect(missingReportRatio(measurements.get('empty'))).toBe(1);
+    for (const id of ['pending', 'stale', 'failed', 'not-yet']) expect(missingReportRatio(measurements.get(id))).toBeNull();
+    expect(sortByMissingReports(nodes, measurements).map(n => n.uuid)).toEqual([
+      'empty', 'new', 'large-gap', 'full', 'full2', 'pending', 'stale', 'failed', 'not-yet',
+    ]);
+    expect(nodes.map(n => n.uuid)).toEqual(ids);
   });
 });
 
@@ -316,6 +351,12 @@ describe('uptime history requests', () => {
   });
 });
 
+it('displays an empty status without a legend, sort controls, loading skeletons or fake records', () => {
+  const html = renderToStaticMarkup(createElement(UptimeView, { nodes: [] }));
+  expect(html).toContain('role="status">uptime.noVisibleServers');
+  expect(html).not.toMatch(/uptime-reporting-legend|<button|uptime-cells|data-node-uuid/);
+});
+
 it('U10 renders a real keyboard-focusable node detail link with a visible focus style', () => {
   const node: NodeWithStatus = {
     uuid: 'node-link', name: 'Keyboard node', cpu_name: '', virtualization: '', arch: '', cpu_cores: 1,
@@ -327,5 +368,8 @@ it('U10 renders a real keyboard-focusable node detail link with a visible focus 
   expect(html).toContain('href="/node/node-link"');
   expect(html).toMatch(/<a[^>]*focus-visible:outline-ring[^>]*>.*Keyboard node.*<\/a>/);
   expect(html).toContain('aria-labelledby="uptime-list-heading"');
-  expect(html).not.toMatch(/uptime-reporting-basis|uptime-reporting-legend|Based on node reports|Gray means insufficient/);
+  expect(html).toContain('uptime-reporting-legend');
+  expect(html).toContain('uptime.slotUnregistered');
+  expect(html).toContain('uptime.slotReported');
+  expect(html).toContain('uptime.slotInsufficientEvidence');
 });

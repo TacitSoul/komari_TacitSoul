@@ -30,21 +30,18 @@ export function formatCompactUptime(seconds: number) {
   return tsText("在线：{0}{1}", uptime.value, uptime.unit);
 }
 
-/** 区分已绑定但无样本与未配置 Ping。 */
+/** 已绑定的 Ping 在请求中、失败和无样本时分别提示。 */
 export function pingEmptyLabels(
-  hasHomepagePingBinding: boolean,
   pingLoading = false,
   pingError = false,
 ): { title: string; text: string } {
-  if (hasHomepagePingBinding && pingLoading) {
+  if (pingLoading) {
     return { title: tsText("正在加载首页 Ping"), text: tsText("加载中") };
   }
-  if (hasHomepagePingBinding && pingError) {
+  if (pingError) {
     return { title: tsText("首页 Ping 加载失败"), text: tsText("加载失败") };
   }
-  return hasHomepagePingBinding
-    ? { title: tsText("暂无有效样本"), text: tsText("无样本") }
-    : { title: tsText("未配置首页 Ping"), text: tsText("未配置") };
+  return { title: tsText("暂无有效样本"), text: tsText("无样本") };
 }
 
 /** 生成“Debian 12”这类简短系统标签。 */

@@ -108,7 +108,8 @@ it('labels only fresh, measured directions as live, including a real zero', () =
   state.telemetry = 'stale';
   const old = render({ node: { ...node, liveState: 'stale', lastStats: node.stats, stats: undefined } });
   expect(old).toContain('data-node-rate-state="stale"');
-  expect(old).not.toContain('data-node-signal=');
+  expect(old).toContain('data-node-signal="stale"');
+  expect(old).toContain('telemetry.outdated');
   expect(old).not.toMatch(/nodeRatesStale|nodeTotalsLast/);
   expect(old).not.toContain('data-rate-live');
   expect(old).not.toContain('0 B/s');

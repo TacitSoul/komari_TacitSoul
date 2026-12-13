@@ -1,5 +1,6 @@
-import { formatSpeedParts } from "@/lib/utils";
-import { tsText } from "@/matrix/i18n/tsText";
+import type { TFunction } from "i18next";
+import { formatExpiryRelative, formatSpeedParts, formatUptime, getExpireDaysRemaining, LONG_TERM_EXPIRE_DAYS } from "@/lib/utils";
+export { getExpireDaysRemaining, getExpiryTimestamp as resolveExpireTimestamp, LONG_TERM_EXPIRE_DAYS } from "@/lib/utils";
 const UNITS = ["B", "KB", "MB", "GB", "TB", "PB"] as const;
 const CLOCK_TIME_FORMATTER = new Intl.DateTimeFormat("zh-CN", {
   hour: "2-digit",
@@ -12,7 +13,6 @@ const TRAFFIC_RATE_THRESHOLDS: Array<{ unit: Exclude<TrafficRateUnit, "bps">; di
   { unit: "Mbps", divisor: 1_000_000 },
   { unit: "Kbps", divisor: 1_000 },
 ];
-export const LONG_TERM_EXPIRE_DAYS = 36500;
 
 type ExpireTone = "ok" | "warn" | "critical" | "long" | "none";
 type TrafficRateUnit = "bps" | "Kbps" | "Mbps" | "Gbps" | "Tbps";
@@ -111,40 +111,7 @@ export function formatByteRateLabel(bytesPerSec: number | undefined | null): str
 }
 
 export function formatUptimeDays(seconds: number): { value: string; unit: string } {
-  if (!Number.isFinite(seconds) || seconds <= 0) return { value: "—", unit: "" };
-  const days = seconds / 86400;
-  if (days >= 1) return { value: Math.floor(days).toString(), unit: tsText("天") };
-  const hours = seconds / 3600;
-  if (hours >= 1) return { value: Math.floor(hours).toString(), unit: tsText("小时") };
-  // 不足 1 分钟向上取整,避免刚上线显示成「0 分钟」而 <=0 又显示「—」的口径分裂。
-  const minutes = Math.max(1, Math.floor(seconds / 60));
-  return { value: minutes.toString(), unit: tsText("分钟") };
-}
-
-// 将 `expired_at` 解析为毫秒；空值、Go 零时和 0/-1 哨兵均表示无到期。
-export function resolveExpireTimestamp(
-  iso: string | number | null | undefined,
-): number | null {
-  if (iso == null) return null;
-  const raw = String(iso).trim();
-  if (raw === "") return null;
-  if (/^-?\d+$/.test(raw)) {
-    const n = Number(raw);
-    if (n <= 0) return null; // 0 / -1 "无到期" 哨兵值
-    return n < 1e12 ? n * 1000 : n; // unix 秒 vs. 毫秒
-  }
-  const ts = Date.parse(raw);
-  if (Number.isNaN(ts) || ts <= 0) return null; // 无法解析或 Go 零时
-  return ts;
-}
-
-export function getExpireDaysRemaining(
-  iso: string | number | null | undefined,
-  now = Date.now(),
-): number | null {
-  const ts = resolveExpireTimestamp(iso);
-  if (ts == null || !Number.isFinite(now)) return null;
-  return Math.floor((ts - now) / 86400000);
+  return { value: formatUptime(seconds), unit: "" };
 }
 
 function resolveExpireTone(days: number | null | undefined): ExpireTone {
@@ -158,14 +125,10 @@ function resolveExpireTone(days: number | null | undefined): ExpireTone {
 export function formatExpireDays(
   iso: string | null | undefined,
   now = Date.now(),
+  t?: TFunction,
 ): { value: string; unit: string; tone: ExpireTone } {
-  const days = getExpireDaysRemaining(iso, now);
-  const tone = resolveExpireTone(days);
-  if (days == null) return { value: "—", unit: "", tone };
-  if (tone === "long") return { value: tsText("长期"), unit: "", tone };
-  if (days > 0) return { value: days.toString(), unit: tsText("天"), tone };
-  if (days === 0) return { value: tsText("今日"), unit: "", tone };
-  return { value: tsText("已过期"), unit: "", tone };
+  const tone = resolveExpireTone(getExpireDaysRemaining(iso, now));
+  return { value: formatExpiryRelative(iso, now, t), unit: "", tone };
 }
 
 function inferPlainTagColor(label: string): string {
@@ -193,5 +156,6 @@ export function parseTags(raw: string | undefined | null): Array<{ label: string
       const m = item.match(/^(.*?)<([a-zA-Z]+)>$/);
       if (m) return { label: m[1].trim(), color: m[2].toLowerCase() };
       return { label: item, color: inferPlainTagColor(item) };
-    });
+    })
+    .filter(tag => tag.label.length > 0);
 }

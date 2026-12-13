@@ -20,8 +20,8 @@ export function createChartRequestGuard() {
   };
 }
 
-/** A single row of chart data — `time` is always present, other keys are numeric task/metric values */
-export type ChartDataRow = { time: string; [key: string]: string | number | null };
+/** Chart rows use epoch milliseconds so spacing reflects elapsed time. */
+export type ChartDataRow = { time: number; [key: string]: number | null };
 
 /**
  * Metric / ping series colors — `--chart-1`…`--chart-9` in `index.css` (per theme).
@@ -90,7 +90,7 @@ export interface TaskInfo {
 }
 
 export interface ChartDataPoint {
-  time: string;
+  time: number;
   cpu: number | null;
   ram: number | null;
   swap: number | null;
@@ -155,14 +155,38 @@ const kibPerSecond = (raw: unknown) => {
   return rate === null ? null : rate / 1024;
 };
 
+// History is downsampled differently for each range. A lower median keeps a
+// single interruption from inflating the threshold in a short series.
+function historyGapLimit(rows: readonly { time: number }[], fallbackMs = 60_000) {
+  const intervals: number[] = [];
+  for (let i = 1; i < rows.length; i++) {
+    const interval = rows[i].time - rows[i - 1].time;
+    if (interval > 0) intervals.push(interval);
+  }
+  intervals.sort((a, b) => a - b);
+  const cadence = intervals.length >= 2 ? intervals[Math.floor((intervals.length - 1) / 2)] : fallbackMs;
+  return 3 * cadence;
+}
+
+function breakGaps<T extends { time: number }>(rows: T[], limit: number, blank: (time: number) => T) {
+  const result: T[] = [];
+  for (const row of rows) {
+    const prev = result.at(-1);
+    if (prev && row.time - prev.time > limit) result.push(blank((prev.time + row.time) / 2));
+    result.push(row);
+  }
+  return result;
+}
+
 /** Missing fields are gaps, including in otherwise valid live snapshots. */
-export function transformLoadRecords(records: LoadRecord[], breakLiveGaps = false): ChartDataPoint[] {
-  const data = records.flatMap((r): ChartDataPoint[] => {
+export function transformLoadRecords(records: LoadRecord[], realtime = false): ChartDataPoint[] {
+  const byTime = new Map<number, ChartDataPoint>();
+  for (const r of records) {
     const at = Date.parse(r?.time ?? '');
-    if (!Number.isFinite(at)) return [];
+    if (!Number.isFinite(at)) continue;
     const connections = readConnectionCounts(r.connections, r.connections_udp);
-    return [{
-      time: new Date(at).toISOString(),
+    byTime.set(at, {
+      time: at,
       cpu: gaugePercent(reportedNumber(r.cpu)),
       ram: usedPercent(r.ram, r.ram_total),
       swap: usedPercent(r.swap, r.swap_total),
@@ -173,26 +197,13 @@ export function transformLoadRecords(records: LoadRecord[], breakLiveGaps = fals
       connections_udp: connections.udp,
       network_in: kibPerSecond(r.net_in),
       network_out: kibPerSecond(r.net_out),
-    }];
-  });
-  if (!breakLiveGaps) return data;
-  return data.flatMap((row, i) => {
-    const prev = Date.parse(data[i - 1]?.time ?? '');
-    if (!(Date.parse(row.time) - prev > LIVE_LINE_GAP_MS)) return [row];
-    return [{ time: new Date(prev + LIVE_LINE_GAP_MS).toISOString(), cpu: null, ram: null, swap: null, disk: null,
-      load: null, process: null, connections: null, connections_udp: null, network_in: null, network_out: null }, row];
-  });
-}
-
-/** Format tooltip label with date + time */
-export function labelFormatter(value: number | string): string {
-  return new Date(value).toLocaleString([], {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
+    });
+  }
+  const data = [...byTime.values()].sort((a, b) => a.time - b.time);
+  return breakGaps(data, realtime ? LIVE_LINE_GAP_MS : historyGapLimit(data), time => ({
+    time, cpu: null, ram: null, swap: null, disk: null, load: null, process: null,
+    connections: null, connections_udp: null, network_in: null, network_out: null,
+  }));
 }
 
 /** Shared chart card CSS class */
@@ -224,40 +235,28 @@ export function processPingRecords(
   const fallbackIntervalSec = taskIntervals.length ? Math.min(...taskIntervals) : 60;
   const toleranceMs = Math.min(6000, Math.max(800, Math.floor(fallbackIntervalSec * 1000 * 0.25)));
 
-  const grouped: Record<number, ChartDataRow> = {};
-  const anchors: number[] = [];
-
-  for (const rec of records) {
-    const ts = new Date(rec.time).getTime();
-    let anchor: number | null = null;
-    for (const a of anchors) {
-      if (Math.abs(a - ts) <= toleranceMs) { anchor = a; break; }
+  const samples = records.map(rec => ({ rec, time: Date.parse(rec.time) }))
+    .filter(({ rec, time }) => Number.isFinite(time) && Number.isFinite(rec.value))
+    .sort((a, b) => a.time - b.time);
+  const merged: ChartDataRow[] = [];
+  for (const { rec, time } of samples) {
+    let row = merged.at(-1);
+    if (!row || time - row.time > toleranceMs) {
+      row = { time };
+      merged.push(row);
     }
-    const use = anchor ?? ts;
-    if (!grouped[use]) {
-      grouped[use] = { time: new Date(use).toISOString() };
-      if (anchor === null) anchors.push(use);
-    }
-    grouped[use][rec.task_id] = rec.value < 0 ? null : rec.value;
-    grouped[use][`__lost:${rec.task_id}`] = rec.value < 0 ? 1 : 0;
+    row[rec.task_id] = rec.value < 0 ? null : rec.value;
+    row[`__lost:${rec.task_id}`] = rec.value < 0 ? 1 : 0;
   }
 
-  const merged = Object.values(grouped).sort(
-    (a: ChartDataRow, b: ChartDataRow) => new Date(a.time as string).getTime() - new Date(b.time as string).getTime(),
-  );
-
-  // Clip to the last `hours` window with one extra leading point
-  if (merged.length === 0) return [];
-  const lastTs = new Date(merged[merged.length - 1].time).getTime();
-  const fromTs = lastTs - hours * 3600_000;
-  let startIdx = 0;
-  for (let i = 0; i < merged.length; i++) {
-    if (new Date(merged[i].time).getTime() >= fromTs) {
-      startIdx = Math.max(0, i - 1);
-      break;
-    }
-  }
-  return merged.slice(startIdx);
+  // Clip to the last `hours` window with one extra leading point.
+  if (!merged.length) return [];
+  const fromTs = merged[merged.length - 1].time - hours * 3600_000;
+  const first = merged.findIndex(row => row.time >= fromTs);
+  const rows = merged.slice(Math.max(0, first - 1));
+  const intervalMs = fallbackIntervalSec * 1000;
+  const limit = Math.max(historyGapLimit(rows, intervalMs), 3 * intervalMs);
+  return breakGaps(rows, limit, time => ({ time, __gap: 1 }));
 }
 
 /**
@@ -274,7 +273,7 @@ export function interpolatePingNulls(
   const { maxGapMultiplier = 6, minCapMs = 120_000, maxCapMs = 1_800_000 } = opts;
 
   // Compute median sample interval
-  const timestamps = data.map(d => new Date(d.time).getTime());
+  const timestamps = data.map(d => d.time);
   const gaps: number[] = [];
   for (let i = 1; i < timestamps.length; i++) gaps.push(timestamps[i] - timestamps[i - 1]);
   gaps.sort((a, b) => a - b);
@@ -286,7 +285,7 @@ export function interpolatePingNulls(
   for (const key of taskKeys) {
     let lastValidIdx: number | null = null;
     for (let i = 0; i < result.length; i++) {
-      if (result[i][`__lost:${key}`]) {
+      if (result[i].__gap || result[i][`__lost:${key}`]) {
         lastValidIdx = null;
         continue;
       }

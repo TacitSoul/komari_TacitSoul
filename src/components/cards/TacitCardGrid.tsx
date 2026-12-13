@@ -31,7 +31,7 @@ export default function TacitCardGrid({
 }: {
   nodes: NodeWithStatus[];
   allNodes: NodeWithStatus[];
-  onOpenChart?: (uuid: string, name: string) => void;
+  onOpenChart?: (uuid: string, name: string, hasPing: boolean) => void;
 }) {
   useLatencyFeed(allNodes);
   const settings = useThemeSettings();

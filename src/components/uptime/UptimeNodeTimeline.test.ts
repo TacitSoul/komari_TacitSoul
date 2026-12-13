@@ -23,6 +23,8 @@ it('offers one named input with a truthful reading when the latest bucket is unk
   expect(html).toContain('Insufficient records');
   expect(html).not.toContain('Partially offline');
   expect(html).not.toContain('role="img"');
+  expect(html).toContain('<time dateTime="1970-01-01T00:00:00.000Z">');
+  expect(html).toContain('<time dateTime="1970-01-01T02:00:00.000Z">');
 });
 
 it('does not render a focusable range for empty history', async () => {
@@ -31,7 +33,7 @@ it('does not render a focusable range for empty history', async () => {
 
 it('describes a green period as reporting evidence, not as service uptime', async () => {
   const html = await render([{ start: 0, end: 3600000, status: 'online', onlineMs: 3600000, offlineMs: 0 }]);
-  expect(html).toMatch(/aria-valuetext="[^"]*Reported"/);
+  expect(html).toMatch(/aria-valuetext="[^"]*Reports complete"/);
   expect(html).not.toContain('Full reporting coverage');
   expect(html).not.toContain(en.uptime.slotOk);
 });

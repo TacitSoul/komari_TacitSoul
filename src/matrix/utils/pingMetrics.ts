@@ -209,7 +209,7 @@ export function pingTasksFromMetricStats(stats: PingTaskStats[]): PingTask[] {
       name: stat.name || tsText("任务 #{0}", stat.taskId),
       loss: stat.loss,
       clients: stat.client ? [stat.client] : [],
-      type: stat.type || "icmp",
+      type: stat.type,
       target: "",
       weight: stat.taskId,
     });

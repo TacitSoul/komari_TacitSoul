@@ -36,7 +36,7 @@ export function FleetStatusCounts({
             </span>
           )}
           {unknown > 0 && <span className="fleet-status-count">
-            <span aria-hidden>—</span><span className="sr-only">{t('telemetry.unknownCount', { count: unknown })}</span>
+            {t('telemetry.unknownCount', { count: unknown })}
           </span>}
         </>
       )}

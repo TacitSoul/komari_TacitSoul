@@ -173,9 +173,7 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
     apiService.getPingHistory(nodeUuid, pingTimeRange, { throwOnError: true })
       .then((history) => {
         if (!isCurrent()) return;
-        const records = history?.records ?? [];
-        records.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
-        setPingHistory({ ...request, status: 'ready', records, tasks: history?.tasks ?? [] });
+        setPingHistory({ ...request, status: 'ready', records: history?.records ?? [], tasks: history?.tasks ?? [] });
       })
       .catch(() => {
         if (!isCurrent()) return;
@@ -192,13 +190,7 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
     apiService.getLoadHistory(nodeUuid, loadTimeRange, { throwOnError: true })
       .then((loadHistory) => {
         if (!isCurrent()) return;
-        if (loadHistory?.records) {
-          const records = (loadHistory.records || []) as LoadRecord[];
-          records.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
-          setHistoricalLoadData(records);
-        } else {
-          setHistoricalLoadData([]);
-        }
+        setHistoricalLoadData(loadHistory?.records ?? []);
         setHistoricalLoadLoading(false);
       })
       .catch(() => {
@@ -340,9 +332,9 @@ export function NodeNetwork({ nodeUuid: propUuid, nodeName: propName, node: prop
         )}
       </div>
 
-      {propNode && signalState === 'waiting' && (
-        <p data-node-signal="waiting" role="status" className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground">
-          {t('chart.nodeRatesWaiting')}
+      {propNode && signalState !== 'fresh' && (
+        <p data-node-signal={signalState} role="status" className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground">
+          {signalState === 'stale' ? t('telemetry.outdated') : t('chart.nodeRatesWaiting')}
         </p>
       )}
       {propNode && statusKnown && !isOnline && (

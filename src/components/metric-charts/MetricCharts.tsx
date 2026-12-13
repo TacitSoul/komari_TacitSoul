@@ -32,7 +32,6 @@ export type { MetricChartLayoutMode };
 interface BaseProps {
   chartData: ChartDataPoint[];
   mode: MetricChartLayoutMode;
-  /** Responsive detail layout; ignored when mode is `modal`. */
   isMobile?: boolean;
   containerClassName: string;
   emptyContent?: ReactNode;
@@ -70,7 +69,7 @@ export function CpuUsageLineChart({
   emptyContent,
 }: BaseProps & { showReferenceLine?: boolean }) {
   const { t } = useTranslation();
-  const { margin, xAxisProps, yPctProps, labelFormatter } = useMetricChartAxes(mode, chartData.length, isMobile);
+  const { margin, xAxisProps, yPctProps, labelFormatter } = useMetricChartAxes(mode, chartData, isMobile);
   const showLegend = mode === 'detail';
   const cfg = { cpu: { label: t('label.cpu'), color: chartColors[0] } };
 
@@ -115,7 +114,7 @@ export function SystemLoadLineChart({
   emptyContent,
 }: BaseProps) {
   const { t } = useTranslation();
-  const { margin, xAxisProps, yPlainProps, labelFormatter } = useMetricChartAxes(mode, chartData.length, isMobile);
+  const { margin, xAxisProps, yPlainProps, labelFormatter } = useMetricChartAxes(mode, chartData, isMobile);
   const showLegend = mode === 'detail';
   const cfg = { load: { label: t('label.load'), color: chartColors[1] } };
 
@@ -159,7 +158,7 @@ export function MemoryLineChart({
 }: BaseProps & { showReferenceLine?: boolean }) {
   const { t } = useTranslation();
   const [hidden, onLegendClick] = useSeriesLegendToggle();
-  const { margin, xAxisProps, yPctProps, labelFormatter } = useMetricChartAxes(mode, chartData.length, isMobile);
+  const { margin, xAxisProps, yPctProps, labelFormatter } = useMetricChartAxes(mode, chartData, isMobile);
   const cfg = {
     ram: { label: t('label.ram'), color: chartColors[2] },
     swap: { label: t('label.swap'), color: chartColors[8] },
@@ -222,7 +221,7 @@ export function DiskUsageLineChart({
   emptyContent,
 }: BaseProps & { showReferenceLine?: boolean }) {
   const { t } = useTranslation();
-  const { margin, xAxisProps, yPctProps, labelFormatter } = useMetricChartAxes(mode, chartData.length, isMobile);
+  const { margin, xAxisProps, yPctProps, labelFormatter } = useMetricChartAxes(mode, chartData, isMobile);
   const showLegend = mode === 'detail';
   const cfg = { disk: { label: t('label.disk'), color: chartColors[3] } };
 
@@ -260,7 +259,7 @@ export function ConnectionsLineChart({
 }: BaseProps) {
   const { t } = useTranslation();
   const [hidden, onLegendClick] = useSeriesLegendToggle();
-  const { margin, xAxisProps, yPlainProps, labelFormatter } = useMetricChartAxes(mode, chartData.length, isMobile);
+  const { margin, xAxisProps, yPlainProps, labelFormatter } = useMetricChartAxes(mode, chartData, isMobile);
   const cfg = {
     connections: { label: t('label.tcp'), color: chartColors[4] },
     connections_udp: { label: t('label.udp'), color: chartColors[5] },
@@ -314,7 +313,7 @@ export function ProcessLineChart({
   emptyContent,
 }: BaseProps) {
   const { t } = useTranslation();
-  const { margin, xAxisProps, yPlainProps, labelFormatter } = useMetricChartAxes(mode, chartData.length, isMobile);
+  const { margin, xAxisProps, yPlainProps, labelFormatter } = useMetricChartAxes(mode, chartData, isMobile);
   const showLegend = mode === 'detail';
   const cfg = { process: { label: t('chart.process'), color: chartColors[8] } };
 
@@ -357,30 +356,19 @@ export function NetworkTrafficAreaChart({
 }: BaseProps) {
   const { t } = useTranslation();
   const [hidden, onLegendClick] = useSeriesLegendToggle();
-  const { margin, xAxisProps, yAxisConfig, labelFormatter } = useMetricChartAxes(mode, chartData.length, isMobile);
+  const { margin, xAxisProps, yAxisConfig, labelFormatter } = useMetricChartAxes(mode, chartData, isMobile);
   const cfg = {
     network_in: { label: t('label.in'), color: chartColors[6] },
     network_out: { label: t('label.out'), color: chartColors[7] },
   };
 
-  const trafficYAxis =
-    mode === 'modal'
-      ? {
-          tickLine: false,
-          axisLine: false,
-          unit: 'KB' as const,
-          tick: { fontSize: 10 },
-          width: 42,
-        }
-      : {
-          tickLine: false,
-          axisLine: false,
-          unit: 'KB/s' as const,
-          orientation: 'left' as const,
-          type: 'number' as const,
-          tick: { ...yAxisConfig.tick, dx: -5 },
-          width: isMobile ? 50 : 60,
-        };
+  const trafficYAxis = {
+    tickLine: false,
+    axisLine: false,
+    unit: 'KB/s',
+    tick: { fontSize: mode === 'modal' ? 10 : yAxisConfig.tick.fontSize },
+    width: isMobile ? 65 : 74,
+  };
 
   const fillOpacity = mode === 'modal' ? 0.12 : 0.15;
 
@@ -396,11 +384,7 @@ export function NetworkTrafficAreaChart({
         <YAxis {...trafficYAxis} />
         <ChartTooltip
           cursor={false}
-          formatter={(v: number | string) =>
-            mode === 'modal'
-              ? `${Number(v).toFixed(1)} KB/s`
-              : `${typeof v === 'number' ? v.toFixed(1) : v} KB/s`
-          }
+          formatter={(v: number | string) => `${typeof v === 'number' ? v.toFixed(1) : v} KB/s`}
           content={<ChartTooltipContent labelFormatter={labelFormatter} indicator="dot" />}
         />
         <ChartLegend
@@ -459,7 +443,7 @@ export function PingLatencyLineChart({
   emptyContent?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const { margin, xAxisProps, yAxisConfig, labelFormatter } = useMetricChartAxes(mode, pingChartData.length, isMobile);
+  const { margin, xAxisProps, yAxisConfig, labelFormatter } = useMetricChartAxes(mode, pingChartData, isMobile);
 
   const pingConfig = Object.fromEntries(tasks.map((task, index) => [
     String(task.id), { label: task.name, ...pingSeriesStyle(index) },

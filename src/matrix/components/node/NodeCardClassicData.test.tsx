@@ -26,11 +26,35 @@ function render(overrides: Partial<NodeWithStatus> = {}, showCosts = true) {
   syncMatrixNodes([{ ...fixture, ...overrides }]);
   return renderToStaticMarkup(<MemoryRouter><NodeCard uuid={fixture.uuid} showTodayTraffic={false} showCosts={showCosts} /></MemoryRouter>);
 }
+
+function renderGridCard(overrides: Partial<NodeWithStatus> = {}) {
+  return renderToStaticMarkup(<MemoryRouter><TooltipProvider>
+    <TacitNodeCard node={{ ...fixture, status: 'online', stats: reading, ...overrides }} options={{
+      showPrice: false, showGroup: true, singleColumn: false, splitTrafficColor: false, isLoggedIn: false,
+    }} onOpenChart={() => undefined} />
+  </TooltipProvider></MemoryRouter>);
+}
 const text = (s: string) => s.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 const rates = (html: string) => [...html.matchAll(/<span class="traffic-stat-value tabular"[^>]*>([\s\S]*?)<\/span>\s*<\/span>/g)].map(m => text(m[1]));
 const history = () => getNodeTrafficTrendSnapshot(fixture.uuid);
 
 afterEach(resetMatrixNodeStore);
+
+it('keeps direction totals without a quota bar or empty metadata in the grid card', () => {
+  const html = renderGridCard();
+  expect(html.match(/class="mcard-bar"/g)).toHaveLength(3);
+  expect(html).toContain('↑ 4.00 KB');
+  expect(html).toContain('↓ 8.00 KB');
+  expect(html).toContain('aria-label="Monitoring charts"');
+  expect(html).not.toMatch(/mcard-tags|data-ping-metric/);
+  expect(renderGridCard({ traffic_limit: 65536 }).match(/class="mcard-bar"/g)).toHaveLength(4);
+});
+
+it('shows a configured expiry independently of a hidden or unset price on both card views', () => {
+  const expired_at = '2020-01-01T00:00:00Z';
+  expect(renderGridCard({ expired_at })).toContain('Expired');
+  expect(render({ expired_at })).toContain('Expired');
+});
 
 it('keeps the default leading flag and node link in both Island card headers', ({ onTestFinished }) => {
   syncMatrixNodes([fixture]);
@@ -57,10 +81,11 @@ it('keeps the default leading flag and node link in both Island card headers', (
   expect(island[1]).toMatch(/class="mcard-identity"><img src="\/assets\/flags\/JP\.svg"[^>]*height="22"[^>]*><h2 /);
 });
 
-it('reserves the same metadata row even when there is no label, IP or price', () => {
+it('omits the metadata row when there is no label, IP or price', () => {
   const empty = render();
   const paid = render({ price: 10, currency: '$', billing_cycle: 30 });
-  for (const html of [empty, paid]) expect(html).toContain('class="server-card-subtitle-row"');
+  expect(empty).not.toContain('class="server-card-subtitle-row"');
+  expect(paid).toContain('class="server-card-subtitle-row"');
   expect(empty).not.toContain('dstatus-price-chip');
   expect(paid).toContain('class="dstatus-price-chip');
 });

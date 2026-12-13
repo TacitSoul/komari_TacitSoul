@@ -1,5 +1,44 @@
 import { describe, it, expect } from 'vitest';
-import { formatBytes } from './utils';
+import { changeLanguage } from '@/i18n';
+import { formatBytes, formatExpiryRelative, formatUptime, getExpiryStatus, getExpiryTimestamp } from './utils';
+
+describe('elapsed time and expiry labels', () => {
+  const now = Date.parse('2026-01-01T00:00:00Z');
+  const day = 86_400_000;
+
+  it('keeps whole elapsed days across month and year boundaries', async () => {
+    await changeLanguage('en');
+    expect(formatUptime(30 * 86400, 'minute')).toBe('30 days');
+    expect(formatUptime(365 * 86400 + 7200)).toBe('365 days 2 hr');
+    expect(formatUptime(3900)).toBe('1 hr 5 min');
+    expect(formatUptime(59)).toBe('<1 min');
+    expect(formatUptime(NaN)).toBe('—');
+    expect(formatUptime(-1)).toBe('—');
+  });
+
+  it('uses complete 24-hour periods and the exact expiration boundary', async () => {
+    await changeLanguage('en');
+    expect(formatExpiryRelative(now, now)).toBe('Expired');
+    expect(getExpiryStatus(now, now)).toBe('expired');
+    expect(formatExpiryRelative(now + day - 1, now)).toBe('Less than 1 day left');
+    expect(formatExpiryRelative(now + day, now)).toBe('1 day left');
+    expect(formatExpiryRelative(now + 2 * day + 1, now)).toBe('2 days left');
+    for (const empty of ['0001-01-01T00:00:00Z', '-1', '0', '', null, 'invalid']) {
+      expect(getExpiryTimestamp(empty)).toBeNull();
+      expect(formatExpiryRelative(empty, now)).toBe('');
+    }
+  });
+
+  it('switches duration units and countdowns with the UI locale', async () => {
+    await changeLanguage('zh-Hans');
+    expect(formatUptime(30 * 86400 + 7200)).toBe('30天 2小时');
+    expect(formatExpiryRelative(now + 1, now)).toBe('不足 1 天');
+    await changeLanguage('zh-Hant');
+    expect(formatUptime(3900)).toMatch(/1\s*小時 5\s*分鐘/);
+    expect(formatExpiryRelative(now + day, now)).toBe('剩餘 1 天');
+    await changeLanguage('en');
+  });
+});
 
 describe('formatBytes', () => {
   it('formats real Komari capacity values using a binary (1024) base', () => {

@@ -220,7 +220,7 @@ function TaskBindings({
             <div className="ts-task-head">
               <div className="ts-task-title">
                 <strong>{task.name || t('settings.latency.taskFallback', { id: task.id })}</strong>
-                <span className="ts-chip">{task.type || 'icmp'}</span>
+                <span className="ts-chip">{task.type || '—'}</span>
                 <span className="ts-chip">{task.interval}s</span>
                 <span className="ts-chip">ID {task.id}</span>
               </div>
@@ -502,7 +502,6 @@ function ThemeSettingsEditor({ owner }: { owner: string }) {
       <Section id="overview" title={t('settings.sections.overview')} description={t('settings.overviewDesc')}>
         <Toggle field="enable_cluster_panel" draft={draft} onChange={patchBool} title={t('settings.clusterPanel')} desc={t('settings.clusterPanelDesc')} />
         <Toggle field="showGroupTabs" draft={draft} onChange={patchBool} title={t('settings.groupTabs')} />
-        <Toggle field="showRegionBar" draft={draft} onChange={patchBool} title={t('settings.regionBar')} desc={t('settings.regionBarDesc')} />
         <Toggle field="enable_asset_stats" draft={draft} onChange={patchBool} title={t('settings.assetStats')} desc={t('settings.assetStatsDesc')} />
       </Section>
 

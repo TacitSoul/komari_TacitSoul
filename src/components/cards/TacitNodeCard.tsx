@@ -6,7 +6,7 @@ import dayjs from 'dayjs';
 import type { NodeWithStatus } from '@/services/api';
 import { FlagIcon } from '@/components/FlagIcon';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { cn, formatUptime, getRegionDisplayName } from '@/lib/utils';
+import { cn, formatExpiryRelative, formatUptime, getExpiryTimestamp, getRegionDisplayName } from '@/lib/utils';
 import { formatBytes } from '@/matrix/utils/format';
 import { parseTagList, type TagColor } from '@/lib/parseTags';
 import { OsLogo, resolveOsInfo } from '@/matrix/components/ui/OsLogo';
@@ -14,7 +14,6 @@ import { useMinuteClock } from '@/matrix/hooks/useClock';
 import { useNodeLatency } from '@/matrix/hooks/useNodeLatency';
 import { formatPriceLabel } from './billing';
 import {
-  daysUntil,
   expireStatus,
   expireTone,
   normalizeLimitType,
@@ -112,7 +111,7 @@ export const TacitNodeCard = memo(function TacitNodeCard({
 }: {
   node: NodeWithStatus;
   options: TacitCardOptions;
-  onOpenChart?: (uuid: string, name: string) => void;
+  onOpenChart?: (uuid: string, name: string, hasPing: boolean) => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -140,17 +139,12 @@ export const TacitNodeCard = memo(function TacitNodeCard({
       text: tag.label,
       color: tag.color ? TAG_TONE[tag.color] : undefined,
     }));
-    if (options.showGroup && node.group) list.push({ key: 'group', text: node.group, icon: 'group' });
+    if (options.showGroup && node.group?.trim()) list.push({ key: 'group', text: node.group.trim(), icon: 'group' });
     const status = expireStatus(node.expired_at, now);
-    if (status !== 'none' && (node.price !== 0 || options.isLoggedIn)) {
+    if (status !== 'none') {
       const color = EXPIRE_TONE[expireTone(status)];
-      const text =
-        status === 'expired'
-          ? t('mcard.expired')
-          : status === 'long_term'
-            ? t('mcard.longTerm')
-            : t('mcard.daysLeft', { count: daysUntil(node.expired_at, now) });
-      list.push({ key: 'expiry', text, color, title: dayjs(node.expired_at).format('YYYY-MM-DD') });
+      const text = formatExpiryRelative(node.expired_at, now, t);
+      list.push({ key: 'expiry', text, color, title: dayjs(getExpiryTimestamp(node.expired_at)).format('YYYY-MM-DD HH:mm') });
     }
     if (options.showPrice) {
       const price = formatPriceLabel(node.price, node.currency, node.billing_cycle, t);
@@ -172,9 +166,9 @@ export const TacitNodeCard = memo(function TacitNodeCard({
   const openChart = useCallback(
     (event: MouseEvent) => {
       event.stopPropagation();
-      onOpenChart?.(node.uuid, node.name);
+      onOpenChart?.(node.uuid, node.name, latency.configured);
     },
-    [node.name, node.uuid, onOpenChart],
+    [node.name, node.uuid, latency.configured, onOpenChart],
   );
 
   const lastOnline = node.lastSeenAt ?? node.lastStats?.updated_at;
@@ -279,7 +273,7 @@ export const TacitNodeCard = memo(function TacitNodeCard({
                 <span className="mcard-label">{t('mcard.traffic')}</span>
                 <span className="mcard-num">{hasLimit ? bar ? `${bar.totalPct.toFixed(1)}%` : '—' : '∞'}</span>
               </div>
-              <div className="mcard-bar" role="presentation">
+              {hasLimit && <div className="mcard-bar" role="presentation">
                 {bar && (bar.dual ? (
                   <>
                     <div className={`mcard-bar-fill is-up${bar.upPct > 0 ? ' is-min' : ''}`} style={{ width: `${bar.upPct}%` }} />
@@ -294,7 +288,7 @@ export const TacitNodeCard = memo(function TacitNodeCard({
                     style={{ width: `${bar.totalPct}%` }}
                   />
                 ))}
-              </div>
+              </div>}
               <span className="mcard-hint mcard-num">
                 {hasLimit ? (
                   `${bytes(used)} / ${formatBytes(limit)}`

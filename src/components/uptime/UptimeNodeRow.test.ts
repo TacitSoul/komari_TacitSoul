@@ -36,13 +36,15 @@ it('keeps fully covered history without showing a 100% badge', async () => {
   expect(html).toContain('data-status="online"');
   expect(html).toContain('role="slider"');
   expect(html).not.toMatch(/100\.00%|uptime-row-pct|uptime-row-incidents|data-live-state|Live: Offline|Full reporting coverage/i);
-  expect(html).toContain('data-status="unknown"'); // pre-registration buckets do not count
+  expect(html.match(/data-status="unregistered"/g)).toHaveLength(23);
+  expect(html).not.toContain('data-status="unknown"');
+  expect(html).toContain('Counted from');
   expect(html).not.toContain('data-status="offline"');
 });
 
-it('preserves gray buckets without a summary badge or a misleading percentage', async () => {
+it('distinguishes insufficient reports from periods before registration without a misleading percentage', async () => {
   expect(incomplete).toMatchObject({ observedMs: 10 * minute, unknownMs: 50 * minute });
-  expect(incomplete.slots.every(slot => slot.status === 'unknown')).toBe(true);
+  expect(incomplete.slots.filter(slot => slot.status === 'unknown')).toHaveLength(1);
   const html = await render({ uptime: incomplete });
   expect(html).toContain('data-history-coverage="partial"');
   expect(html).toContain('data-status="unknown"');
@@ -54,10 +56,13 @@ it('distinguishes an empty response, pending history, and a first-load failure',
   const html = await render({ node: { ...node, liveState: 'stale' }, uptime: noReports });
   expect(html).toContain('data-history-coverage="none"');
   expect(html).toContain('role="slider"');
-  expect(html).not.toMatch(/data-live-state|uptime-row-history|No reports|<button/);
+  expect(html).toContain(en.uptime.noReports);
+  expect(html).not.toMatch(/data-live-state|uptime-row-history|<button/);
+  expect(await render({ uptime: computeUptime([], 24, now, now) })).not.toContain(en.uptime.noReports);
   expect(await render()).not.toContain('data-history-coverage');
   const pending = await render({ loading: true });
   expect(pending).toContain('aria-busy="true"');
+  expect(pending).toContain(en.uptime.loading);
   expect(pending).not.toMatch(/No reports|failed to load/);
   const failed = await render({ failed: true });
   expect(failed).toContain(en.uptime.loadFailed);

@@ -265,7 +265,7 @@ html[data-theme="island"]:not([data-monitor-short-stage]) main .globe-monitor-la
 }
 @media (width < 40rem) {
   html[data-theme="island"] .app-header .view-tabs { justify-content: space-between; }
-  html[data-theme="island"] .app-header .view-tab { padding-inline: 8px; }
+  html[data-theme="island"] .app-header [data-mobile-toolbar] .view-tabs .view-tab { padding-inline: 1px; }
 }
 @media (width <= 24.5rem) {
   html[data-theme="island"] .app-header .view-tabs .view-tab > svg { display: none; }

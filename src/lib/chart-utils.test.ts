@@ -131,6 +131,35 @@ describe('ping loss and smoothing', () => {
   });
 });
 
+describe('historical chart time series', () => {
+  it('sorts by epoch time and keeps the latest value at a duplicate time', () => {
+    const samples = [record(3), record(0), record(1), record(3, { cpu: 45 }), record(4, { time: 'invalid' })];
+    const rows = transformLoadRecords(samples);
+    expect(rows.map(row => row.time)).toEqual([0, 1, 3].map(minute => Date.parse(record(minute).time)));
+    expect(rows.at(-1)?.cpu).toBe(45);
+    expect(samples[0].time).toBe(record(3).time);
+  });
+
+  it('cuts a long gap across all series without zeroing missing metrics', () => {
+    const rows = transformLoadRecords([record(0), record(1), record(21), record(22)]);
+    expect(rows.map(row => row.cpu)).toEqual([1, 1, null, 1, 1]);
+    expect(rows[2]).toMatchObject({ time: Date.parse(record(11).time), connections: null, network_in: null });
+  });
+
+  it('adapts the gap threshold to coarse samples in a long historical range', () => {
+    const rows = transformLoadRecords([record(0), record(30), record(60), record(120)]);
+    expect(rows.map(row => row.cpu)).toEqual([1, 1, 1, 1]);
+  });
+
+  it('preserves the interruption in both raw and smoothed Ping charts', () => {
+    const rows = processPingRecords([ping(5, 90), ping(0, 10), ping(1, 10), { ...ping(3, 10), time: 'bad' }], tasks, 1);
+    expect(rows.map(r => r['1'])).toEqual([10, 10, undefined, 90]);
+    expect(rows[2].__gap).toBe(1);
+    expect(ewmaSmooth(interpolatePingNulls(rows, ['1']), ['1']).map(r => r['1']))
+      .toEqual([10, 10, undefined, 90]);
+  });
+});
+
 describe('historical and live connections', () => {
   it('splits historical wire totals into TCP and UDP', () => {
     expect(transformLoadRecords([record(0)])[0]).toMatchObject({ connections: 10, connections_udp: 3 });

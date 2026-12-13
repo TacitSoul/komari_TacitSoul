@@ -93,20 +93,6 @@ html[data-theme="island"] .island-badge.is-unknown {
   background: var(--is-inner);
 }
 
-html[data-theme="island"] button.island-badge {
-  min-height: 32px;
-  cursor: pointer;
-}
-
-html[data-theme="island"] button.island-badge:is(:hover, [aria-pressed="true"]) {
-  box-shadow: inset 0 0 0 1.5px currentColor;
-}
-
-html[data-theme="island"] :is(button.island-badge, .island-empty button):focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
 html[data-theme="island"] .island-readings {
   grid-area: metrics;
   display: grid;
@@ -173,20 +159,21 @@ html[data-theme="island"] .cluster-range button { border-radius: 100px; }
 
 @container island-summary (width < 42rem) {
   html[data-theme="island"] .cluster-head {
-    grid-template-areas: "heading" "metrics" "actions";
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    grid-template-areas: "heading actions art" "metrics metrics metrics";
+    grid-template-columns: max-content auto minmax(0, 1fr);
+    gap: 6px;
+    min-height: 0;
     padding: 9px clamp(10px, 4cqi, 20px);
   }
   html[data-theme="island"] .island-heading {
-    min-height: 68px;
-    max-width: 42%;
+    min-height: 55px;
+    max-width: 31cqi;
     align-content: center;
     gap: 4px 8px;
   }
   html[data-theme="island"] .island-bay {
-    width: min(65%, 284px);
-    height: 83px;
+    width: min(45%, 235px);
+    height: 69px;
   }
   html[data-theme="island"] .island-bay::after {
     background: linear-gradient(90deg, var(--is-paper) 11%, transparent 37%),
@@ -200,7 +187,9 @@ html[data-theme="island"] .cluster-range button { border-radius: 100px; }
   }
   html[data-theme="island"] .island-readings strong { font-size: clamp(1.125rem, 5.7cqi, 1.5rem); }
   html[data-theme="island"] .island-readings small { font-size: var(--monitor-type-meta); }
-  html[data-theme="island"] .cluster-head-actions { justify-self: start; flex-wrap: wrap; }
+  html[data-theme="island"] .cluster-head-actions { justify-self: start; flex-wrap: wrap; max-width: 37cqi; }
+  html[data-theme="island"] .cluster-trends-toggle { padding-inline: 8px; }
+  html[data-theme="island"] .cluster-head:has(.cluster-action-btn) .island-bay { width: 33%; }
   html[data-theme="island"] .cluster-head-actions button { max-width: 100%; white-space: normal; }
 }
 
@@ -209,9 +198,9 @@ html[data-theme="island"] .cluster-range button { border-radius: 100px; }
   html[data-theme="island"] .island-readings small { font-size: .6875rem; }
 }
 
-/* Keep group reordering, regional counts and keyboard focus within the scrollable strips. */
+/* Optional groups are local to the open view. */
 html[data-theme="island"] .fleet-filter-bars {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   column-gap: 12px;
 }
@@ -222,14 +211,7 @@ html[data-theme="island"] .fleet-filter-bars .home-group-tabs {
   box-shadow: none;
   border: 0;
 }
-html[data-theme="island"] .fleet-filter-bars .home-region-bar {
-  grid-column: 1 / -1;
-  padding: 6px;
-  border: 1px solid var(--is-rim);
-  box-shadow: 0 3px var(--is-shadow);
-  background: var(--is-paper);
-}
-html[data-theme="island"] .fleet-filter-bars :is(.home-group-tabs button, .home-region-chip) {
+html[data-theme="island"] .fleet-filter-bars .home-group-tabs button {
   border-radius: 99px;
   color: var(--is-ink);
   font-weight: 650;
@@ -245,7 +227,7 @@ html[data-theme="island"] .island-group-count {
 html[data-theme="island"] .fleet-filter-bars .home-group-tabs button:hover {
   background: var(--is-paper);
 }
-html[data-theme="island"] .fleet-filter-bars :is(.home-group-tabs button, .home-region-chip)[data-active="true"] {
+html[data-theme="island"] .fleet-filter-bars .home-group-tabs button[data-active="true"] {
   background: var(--is-solid);
   border-color: transparent;
   color: #fffdf0;
@@ -254,79 +236,9 @@ html[data-theme="island"] .fleet-filter-bars :is(.home-group-tabs button, .home-
 html[data-theme="island"] .fleet-filter-bars .home-group-tabs button[data-active="true"] {
   box-shadow: 0 3px var(--is-bottom);
 }
-html[data-theme="island"] .fleet-filter-bars .home-region-chip[data-active="true"] .home-region-chip-count {
-  background: var(--is-paper);
-  color: var(--is-ink);
-}
-html[data-theme="island"] .fleet-filter-bars :is(.home-group-tabs button, .home-region-chip)[data-active="true"]:focus-visible {
+html[data-theme="island"] .fleet-filter-bars .home-group-tabs button[data-active="true"]:focus-visible {
   outline: 2px solid #fffdf0;
   outline-offset: -4px;
-}
-
-html[data-theme="island"] .island-tools {
-  display: flex;
-  align-items: center;
-  grid-column: 2;
-  gap: 12px;
-  min-width: 0;
-  max-width: 100%;
-}
-html[data-theme="island"] .island-search {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 14px;
-  border: 1px solid var(--is-rim);
-  border-radius: 99px;
-  background: var(--is-paper);
-  box-shadow: 0 3px var(--is-shadow);
-  color: var(--is-dim);
-  min-width: 0;
-  height: 38px;
-  font-size: var(--monitor-type-label);
-}
-html[data-theme="island"] .island-search input {
-  border: 0;
-  outline: none;
-  min-width: 0;
-  width: 15rem;
-  background: transparent;
-  color: var(--foreground);
-}
-html[data-theme="island"] .island-search input::placeholder { color: var(--is-dim); }
-html[data-theme="island"] .island-search:focus-within { outline: 2px solid var(--ring); }
-html[data-theme="island"] .island-empty {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  background: var(--is-paper);
-  border-radius: 20px;
-  min-height: 96px;
-}
-html[data-theme="island"] .island-empty button {
-  color: var(--is-green);
-  text-decoration: underline;
-  cursor: pointer;
-}
-@media (width < 48rem) {
-  html[data-theme="island"] .fleet-filter-bars {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 11px;
-  }
-  html[data-theme="island"] .island-tools { grid-column: 1; width: 100%; flex-wrap: wrap; }
-  html[data-theme="island"] .island-search { flex: 1 1 12rem; height: 44px; }
-  html[data-theme="island"] .island-search input { flex: 1; }
-  html[data-theme="island"] button.island-badge { min-height: 40px; }
-  html[data-theme="island"] .fleet-filter-bars .home-region-chips {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-  html[data-theme="island"] .fleet-filter-bars .home-group-tabs button {
-    padding-inline: 8px;
-  }
 }
 
 /* Share the default card geometry, including flag slots and narrow-screen spacing. */

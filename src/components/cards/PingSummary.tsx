@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import type { NodeLatencySummary } from '@/matrix/hooks/useNodeLatency';
 import type { PingOverviewBucket } from '@/matrix/types/komari';
+import { isIcmpTask } from '@/matrix/utils/pingTasks';
 import { formatLatency, formatLoss, latencyHeatColor, lossHeatColor } from '@/matrix/utils/latencyScale';
 import { formatCompactRate } from './cardFormat';
 
@@ -84,13 +85,10 @@ export const PingSummary = memo(function PingSummary({
 }) {
   const { t } = useTranslation();
 
-  const placeholder = !latency.configured
-    ? t('mcard.notConfigured')
-    : latency.loading
-      ? t('mcard.loading')
-      : latency.error
-        ? t('mcard.loadFailed')
-        : '—';
+  const showPing = latency.enabled && latency.configured;
+  const placeholder = t(latency.loading ? 'mcard.loading' : latency.error ? 'mcard.loadFailed' : 'mcard.noSamples');
+  const icmp = isIcmpTask(latency.taskType);
+  const lossLabel = t(icmp ? 'chart.icmpLoss' : 'chart.probeFailure');
 
   const hasLatency = latency.avgLatency != null;
   const hasLoss = latency.loss != null;
@@ -98,14 +96,14 @@ export const PingSummary = memo(function PingSummary({
   const lossText = hasLoss ? formatLoss(latency.loss) : placeholder;
   const prefix = latency.taskName ? `${latency.taskName} · ` : '';
   const latencyTitle = `${prefix}${hasLatency ? t('mcard.avgLatency', { value: latencyText }) : latencyText}`;
-  const lossTitle = `${prefix}${hasLoss ? t('mcard.avgLoss', { value: lossText }) : lossText}`;
+  const lossTitle = `${prefix}${lossLabel} ${lossText}`;
   const upText = up === null ? '—' : formatCompactRate(up);
   const downText = down === null ? '—' : formatCompactRate(down);
   const speedTitle = t('mcard.speedTitle', { up: upText, down: downText });
 
   return (
-    <div className={`mcard-ping${latency.enabled ? '' : ' is-speed-only'}`}>
-      {latency.enabled && (
+    <div className={`mcard-ping${showPing ? '' : ' is-speed-only'}`}>
+      {showPing && (
         <>
           <section
             className={`mcard-ping-panel${hasLatency ? '' : ' is-empty'}`}
@@ -128,8 +126,8 @@ export const PingSummary = memo(function PingSummary({
           >
             <div className="mcard-ping-head" data-ping-metric="failure">
               <span className="mcard-ping-label">
-                <span className="sr-only">{t('chart.probeFailure')}</span>
-                <span aria-hidden>{t('mcard.probeFailureLabel')}</span>
+                <span className="sr-only">{lossLabel}</span>
+                <span aria-hidden>{t(icmp ? 'mcard.packetLossLabel' : 'mcard.probeFailureLabel')}</span>
               </span>
               <strong className="mcard-ping-value">{lossText}</strong>
             </div>

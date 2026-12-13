@@ -7,9 +7,6 @@ import { useAppConfig } from '@/hooks/useAppConfig';
 import { AssetStatsPanel } from './AssetStatsPanel';
 import { ClusterStatusPanel } from './fleet/ClusterStatusPanel';
 import { FleetFilterBars } from './fleet/FleetFilterBars';
-import { filterByGroupAndRegion } from '@/lib/fleetFilterNodes';
-import { useFleetFilter } from '@/lib/fleetFilter';
-import { filterIslandNodes, useIslandQuery } from '@/island/fleetSearch';
 import { useThemeSettings } from '@/matrix/hooks/useThemeSettings';
 
 const MatrixGrid = lazy(() => import('@/matrix/MatrixGrid'));
@@ -21,8 +18,8 @@ interface NodeListProps {
   fleetNodes?: NodeWithStatus[];
   loading?: boolean;
   defaultView?: 'grid' | 'matrix' | 'table';
-  /** Opens the chart modal on the latency tab (card view's chart button). */
-  onOpenChart?: (uuid: string, name: string) => void;
+  /** Opens the card's quick charts. */
+  onOpenChart?: (uuid: string, name: string, hasPing: boolean) => void;
 }
 
 export function NodeList({ nodes = [], fleetNodes = nodes, loading = false, defaultView = 'grid', onOpenChart }: NodeListProps) {
@@ -31,15 +28,10 @@ export function NodeList({ nodes = [], fleetNodes = nodes, loading = false, defa
   const showAssetStats = themeConfig.enable_asset_stats && isLoggedIn;
   const [assetStatsOpen, setAssetStatsOpen] = useState(false);
   const filterSettings = useThemeSettings();
-  const fleetFilter = useFleetFilter(nodes, filterSettings);
-  const { query, update } = useIslandQuery();
-
-  // Group tabs + region bar only filter the canonical backend-ordered list.
-  // Do not introduce a second tie-break after the API has restored admin order.
-  const sortedNodes = useMemo(
-    () => filterIslandNodes(filterByGroupAndRegion(nodes, fleetFilter.group, fleetFilter.region), query),
-    [nodes, fleetFilter.group, fleetFilter.region, query],
-  );
+  const [activeGroup, setActiveGroup] = useState<string | null>(null);
+  const group = filterSettings.isReady && filterSettings.showGroupTabs && activeGroup !== null &&
+    nodes.some(n => n.group?.trim() === activeGroup) ? activeGroup : null;
+  const sortedNodes = useMemo(() => group === null ? nodes : nodes.filter(n => n.group?.trim() === group), [nodes, group]);
   const matrixUuids = useMemo(() => sortedNodes.map(node => node.uuid), [sortedNodes]);
   const skeletonCardWidths = [58, 74, 66, 82, 62, 70];
 
@@ -115,21 +107,15 @@ export function NodeList({ nodes = [], fleetNodes = nodes, loading = false, defa
           </button>
         </div>
       )}
-      <FleetFilterBars nodes={nodes} selection={fleetFilter} settings={filterSettings} />
+      <FleetFilterBars nodes={nodes} group={group} onChange={setActiveGroup} settings={filterSettings} />
 
       {/* Node list content */}
       {nodes.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-64 rounded-lg border border-dashed border-border/50 bg-card/80 backdrop-blur-xl px-4 text-center">
           <div className="flex flex-col items-center gap-2 max-w-sm">
-            <span className="text-sm font-display font-bold text-muted-foreground uppercase tracking-widest no-signal-pulse">{t('hud.noSignal')}</span>
-            <div className="text-xs text-muted-foreground">{t('node.noNodesAvailable')}</div>
-            <div className="text-xs text-muted-foreground">{t('node.addFromAdmin')}</div>
+            <div role="status" className="text-sm font-semibold">{t('node.noNodesAvailable')}</div>
+            {isLoggedIn && <div className="text-xs text-muted-foreground">{t('node.addFromAdmin')}</div>}
           </div>
-        </div>
-      ) : sortedNodes.length === 0 && (query.text || query.offline) ? (
-        <div className="island-empty">
-          <span role="status">{t('filter.noMatchingNodes')}</span>
-          <button type="button" onClick={() => update({ text: '', offline: false })}>{t('action.clear')}</button>
         </div>
       ) : (
         <Suspense fallback={<div className="h-64" aria-busy />}>

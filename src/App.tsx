@@ -32,13 +32,13 @@ import { RequireVisibleNode, RouteNotice } from '@/pages/RouteNotice';
 
 const ThemeSettingsPage = lazy(() => import('@/pages/settings/ThemeSettingsPage'));
 
-function PublicNodeRoute({ network = false }: { network?: boolean }) {
+function PublicNodeRoute({ network = false, onBack }: { network?: boolean; onBack?: () => void }) {
   const { uuid } = useParams<{ uuid: string }>();
-  return <RequireVisibleNode uuid={uuid}>{network ? <NodeNetworkPage /> : <NodeDetailPage />}</RequireVisibleNode>;
+  return <RequireVisibleNode uuid={uuid}>{network ? <NodeNetworkPage /> : <NodeDetailPage onBack={onBack} />}</RequireVisibleNode>;
 }
 
 function App() {
-  const { mainRef, onFocusCapture } = useNodeRouteFocus();
+  const { mainRef, rememberOrigin, returnToDashboard } = useNodeRouteFocus();
   const isDashboard = Boolean(useMatch('/'));
   const [preferredView, setPreferredView] = useState(readPreferredViewMode);
 
@@ -64,7 +64,7 @@ function App() {
   useIslandScene(themeConfig);
   const viewMode = resolveDashboardView(preferredView, themeConfig);
   // Keep the page logo in sync with Komari's administrator-uploaded favicon.
-  const logoSrc = '/favicon.ico?v=1.0.7-rc.18';
+  const logoSrc = '/favicon.ico?v=1.0.7-rc.19';
 
   useEffect(() => {
     if (!appConfig.loaded) return;
@@ -122,10 +122,10 @@ function App() {
               hasCriticalNode={telemetry === 'fresh' && hasCriticalNode}
             />
 
-            <main ref={mainRef} onFocusCapture={onFocusCapture} className="flex-1 container mx-auto px-3 sm:px-4 py-5 sm:py-7">
+            <main ref={mainRef} onFocusCapture={rememberOrigin} onClickCapture={rememberOrigin} className="flex-1 container mx-auto px-3 sm:px-4 py-5 sm:py-7">
               <Routes>
                 <Route path="/" element={appConfig.loaded ? <><h1 className="sr-only">{siteName}</h1><Dashboard /></> : <ViewLoadingFallback />} />
-                <Route path="/node/:uuid" element={<PublicNodeRoute />} />
+                <Route path="/node/:uuid" element={<PublicNodeRoute onBack={returnToDashboard} />} />
                 <Route path="/node/:uuid/network" element={<PublicNodeRoute network />} />
                 <Route
                   path="/theme-settings"

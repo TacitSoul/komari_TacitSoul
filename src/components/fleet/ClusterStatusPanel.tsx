@@ -15,10 +15,10 @@ import '@/matrix/styles/cluster.css';
 
 type TrendMode = 'day' | 'live';
 
-function ClusterTrends({ up, down, onlineRate, nodes, mode, setMode, day }: {
+function ClusterTrends({ up, down, onlineCount, nodes, mode, setMode, day }: {
   up: number | null;
   down: number | null;
-  onlineRate: number | null;
+  onlineCount: number | null;
   nodes: NodeWithStatus[];
   mode: TrendMode;
   setMode: (mode: TrendMode) => void;
@@ -37,7 +37,7 @@ function ClusterTrends({ up, down, onlineRate, nodes, mode, setMode, day }: {
     <>
       <div className="cluster-trend-toolbar">
         <div className="cluster-trend-meta">
-          <span>{t('cluster.onlineRate')} <strong>{onlineRate === null ? '—' : `${onlineRate.toFixed(0)}%`}</strong></span>
+          <span>{t('cluster.currentOnline')} <strong>{onlineCount === null ? '—' : onlineCount + '/' + nodes.length}</strong></span>
           <span>{t('cluster.liveBandwidth')} <strong>{up === null || down === null ? '—' : formatByteRateLabel(up + down)}</strong></span>
         </div>
         <div className="cluster-range" role="group" aria-label={t('cluster.trendRange')}>
@@ -124,7 +124,7 @@ export function ClusterStatusPanel({ nodes, onOpenAssetStats }: { nodes: NodeWit
             nodes={nodes}
             up={up}
             down={down}
-            onlineRate={unknown === 0 && nodes.length > 0 ? (online / nodes.length) * 100 : null}
+            onlineCount={unknown === 0 && nodes.length > 0 ? online : null}
           />
         )}
       </div>

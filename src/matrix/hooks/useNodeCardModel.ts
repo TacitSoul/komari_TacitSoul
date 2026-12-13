@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { formatReading, measuredTrafficUsed } from "@/lib/liveTelemetry";
-import { useHourlyClock, useMinuteClock } from "@/matrix/hooks/useClock";
+import { useMinuteClock } from "@/matrix/hooks/useClock";
+import { useTranslation } from "react-i18next";
 import { useNodeCardSnapshots } from "@/matrix/hooks/useNode";
 import {
   buildPingBuckets,
@@ -40,13 +41,6 @@ interface NodeCardModelOptions {
   includeMultiPing?: boolean;
 }
 
-export function shouldRenderHomepagePingBars(
-  hasRealHomepagePingBinding: boolean,
-  pingIsAssigned: boolean,
-) {
-  return hasRealHomepagePingBinding || pingIsAssigned;
-}
-
 export function useNodeCardModel(
   uuid: string,
   {
@@ -55,6 +49,7 @@ export function useNodeCardModel(
   }: NodeCardModelOptions = {},
 ) {
   const { meta, metrics, trafficTrend } = useNodeCardSnapshots(uuid);
+  const { t } = useTranslation();
   const {
     showCardGroup,
     trafficResetDays,
@@ -76,32 +71,27 @@ export function useNodeCardModel(
     includeMultiPing &&
     enableHomepageMultiPing &&
     effectiveMultiPingTaskIds.length === HOMEPAGE_MULTI_PING_TASK_COUNT;
-  const realPing = useNodePingOverview(uuid, !multiPingActive);
-  const realPingLines = useNodePingOverviewLines(uuid, multiPingActive);
   const hasRealHomepagePingBinding = useMemo(
     () =>
       multiPingActive || hasHomepagePingTaskBinding(uuid, homepagePingBindings),
     [homepagePingBindings, multiPingActive, uuid],
   );
-  const now = useHourlyClock();
-  const ping = realPing;
+  const singlePingActive = hasRealHomepagePingBinding && !multiPingActive;
+  const ping = useNodePingOverview(uuid, singlePingActive);
+  const realPingLines = useNodePingOverviewLines(uuid, multiPingActive);
+  const now = useMinuteClock();
   // 状态跟随每条任务数据进入 Store,不再订阅全局 isRefreshing。这样后台轮询开始/结束
   // 时不会让所有节点卡片仅因一个布尔值变化而重渲染。
   const pingLoading =
     hasRealHomepagePingBinding && (ping.loadState ?? "pending") === "pending";
   const pingError =
     hasRealHomepagePingBinding && ping.loadState === "error";
-  const shouldRenderPingBars = shouldRenderHomepagePingBars(
-    hasRealHomepagePingBinding,
-    ping.isAssigned,
-  );
   const pingBuckets = usePingBuckets(
     ping,
     pingBucketCount,
-    !multiPingActive,
+    singlePingActive,
   );
   // 与 usePingBuckets 同理:窗口按分钟前移,不依赖数据刷新才滑动。
-  const bucketNow = useMinuteClock(multiPingActive);
   const homepagePingLines = useMemo<HomepagePingDisplayLine[]>(() => {
     if (
       !multiPingActive
@@ -124,11 +114,11 @@ export function useNodeCardModel(
         };
       return {
         ...sourceLine,
-        buckets: buildPingBuckets(sourceLine, pingBucketCount, bucketNow),
+        buckets: buildPingBuckets(sourceLine, pingBucketCount, now),
       };
     });
   }, [
-    bucketNow,
+    now,
     effectiveMultiPingTaskIds,
     multiPingActive,
     pingBucketCount,
@@ -158,14 +148,14 @@ export function useNodeCardModel(
       footerTags: fallbackFooterTags,
       compactFooterTags,
       subtitle: joinDisplayParts(subtitleParts),
-      expire: formatExpireDays(meta.expired_at, now),
+      expire: formatExpireDays(meta.expired_at, now, t),
       expireColor: getExpireTextColor(meta.expired_at, now),
       trafficReset: getTrafficResetDisplay(meta.expired_at, now, trafficResetDays[uuid]),
       renewalPrice: formatRenewalPrice(meta),
       osName: resolveOsInfo(meta.os).name,
       loadBaseline: meta.cpu_cores > 0 ? meta.cpu_cores : 4,
     };
-  }, [meta, now, showCardGroup, trafficResetDays, uuid]);
+  }, [meta, now, showCardGroup, t, trafficResetDays, uuid]);
 
   // ping 派生的颜色只在 ping item 变化时才变。
   const pingModel = useMemo(
@@ -175,7 +165,6 @@ export function useNodeCardModel(
       hasRealHomepagePingBinding,
       // 保留旧字段供外部模型消费者兼容；它表示真实配置状态。
       hasHomepagePingBinding: hasRealHomepagePingBinding,
-      shouldRenderPingBars,
       pingLoading,
       pingError,
     }),
@@ -184,7 +173,6 @@ export function useNodeCardModel(
       ping,
       pingError,
       pingLoading,
-      shouldRenderPingBars,
     ],
   );
 

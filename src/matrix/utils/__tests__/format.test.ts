@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { changeLanguage } from "@/i18n";
 import {
   formatBytes,
   formatByteRate,
@@ -95,7 +96,8 @@ describe("finite formatting", () => {
 });
 
 describe("getExpireDaysRemaining / formatExpireDays", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await changeLanguage("zh-Hans");
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-06-13T12:00:00.000Z"));
   });
@@ -111,7 +113,7 @@ describe("getExpireDaysRemaining / formatExpireDays", () => {
   it("returns null for missing / unparseable input", () => {
     expect(getExpireDaysRemaining(null)).toBeNull();
     expect(getExpireDaysRemaining("not-a-date")).toBeNull();
-    expect(formatExpireDays(null)).toEqual({ value: "—", unit: "", tone: "none" });
+    expect(formatExpireDays(null)).toEqual({ value: "", unit: "", tone: "none" });
   });
 
   it("treats Komari 'no expiry' sentinels as no-expiry, not as 已过期", () => {
@@ -119,7 +121,7 @@ describe("getExpireDaysRemaining / formatExpireDays", () => {
     // 把永不过期的节点显示成"已过期"
     for (const sentinel of ["0001-01-01T00:00:00Z", "0", "-1", ""]) {
       expect(getExpireDaysRemaining(sentinel)).toBeNull();
-      expect(formatExpireDays(sentinel)).toEqual({ value: "—", unit: "", tone: "none" });
+      expect(formatExpireDays(sentinel)).toEqual({ value: "", unit: "", tone: "none" });
     }
   });
 
@@ -135,9 +137,9 @@ describe("getExpireDaysRemaining / formatExpireDays", () => {
   });
 
   it("maps day buckets to tones", () => {
-    expect(formatExpireDays(inDays(60))).toEqual({ value: "60", unit: "天", tone: "ok" });
-    expect(formatExpireDays(inDays(15))).toEqual({ value: "15", unit: "天", tone: "warn" });
-    expect(formatExpireDays(inDays(3))).toEqual({ value: "3", unit: "天", tone: "critical" });
+    expect(formatExpireDays(inDays(60))).toEqual({ value: "剩余 60 天", unit: "", tone: "ok" });
+    expect(formatExpireDays(inDays(15))).toEqual({ value: "剩余 15 天", unit: "", tone: "warn" });
+    expect(formatExpireDays(inDays(3))).toEqual({ value: "剩余 3 天", unit: "", tone: "critical" });
   });
 
   it("treats >100y as a long-term purchase", () => {
@@ -146,7 +148,8 @@ describe("getExpireDaysRemaining / formatExpireDays", () => {
 
   it("handles the today / expired boundary", () => {
     // 未来约 1 小时会向下取整成剩余 0 天
-    expect(formatExpireDays(inDays(0, 1))).toEqual({ value: "今日", unit: "", tone: "critical" });
+    expect(formatExpireDays(inDays(0, 1))).toEqual({ value: "不足 1 天", unit: "", tone: "critical" });
+    expect(formatExpireDays(inDays(0))).toEqual({ value: "已过期", unit: "", tone: "critical" });
     // 已是过去时间
     expect(formatExpireDays(inDays(-2))).toEqual({ value: "已过期", unit: "", tone: "critical" });
   });

@@ -140,6 +140,7 @@ function equalPingItem(a: PingOverviewItem | undefined, b: PingOverviewItem | un
   if (!a || !b) return false;
   return (
     a.client === b.client &&
+    a.taskType === b.taskType &&
     a.isAssigned === b.isAssigned &&
     a.loadState === b.loadState &&
     a.lastValue === b.lastValue &&
@@ -413,6 +414,7 @@ export async function buildPingOverviewMap(
 
   const itemsByTask = new Map<number, Map<string, PingOverviewItem>>();
   const taskNames = new Map<number, string>();
+  const taskTypes = new Map<number, string>();
   const assignedClientsByTask = new Map<number, Set<string>>();
   const successfulTaskIds = new Set<number>();
   const failedTaskIds = new Set<number>();
@@ -490,6 +492,7 @@ export async function buildPingOverviewMap(
     const next = successfulTaskIds.has(taskId)
       ? {
           ...resolveLoadedItem(uuid, taskId),
+          taskType: taskTypes.get(taskId),
           loadState: "ready" as const,
         }
       : { ...current, loadState: displayState };
@@ -514,6 +517,7 @@ export async function buildPingOverviewMap(
           taskId,
           taskName: taskNames.get(taskId) ?? current.taskName ?? tsText("任务 #{0}", taskId),
           ...resolveLoadedItem(uuid, taskId),
+          taskType: taskTypes.get(taskId),
           loadState: "ready" as const,
         }
       : { ...current, loadState: displayState };
@@ -577,10 +581,11 @@ export async function buildPingOverviewMap(
       batchedStats,
     );
     const task = tasks.find((item) => item.id === taskId);
-    const taskName =
-      task?.name ||
-      effectiveStats.find((stat) => stat.taskId === taskId)?.name;
+    const taskStats = effectiveStats.find((stat) => stat.taskId === taskId);
+    const taskName = task?.name || taskStats?.name;
     if (taskName) taskNames.set(taskId, taskName);
+    const taskType = task?.type?.trim() || taskStats?.type?.trim();
+    if (taskType) taskTypes.set(taskId, taskType.toLowerCase());
     if (taskAssignmentsKnown || task?.clients.length) {
       assignedClientsByTask.set(taskId, new Set(task?.clients ?? []));
     }
@@ -589,9 +594,7 @@ export async function buildPingOverviewMap(
       buildPingOverviewItems(taskId, records, effectiveStats, intervalSeconds),
     );
 
-    const taskInterval =
-      task?.interval ??
-      effectiveStats.find((stat) => stat.taskId === taskId)?.interval;
+    const taskInterval = task?.interval ?? taskStats?.interval;
     refreshIntervals.set(taskId, normalizeRefreshInterval(taskInterval));
     updateTaskOutputs(taskId);
   };
@@ -756,6 +759,7 @@ function parseCachedPingItem(value: unknown): PingOverviewItem | null {
 
   return {
     client: value.client,
+    taskType: typeof value.taskType === "string" ? value.taskType : undefined,
     isAssigned: value.isAssigned,
     loadState: "ready",
     lastValue,

@@ -25,6 +25,7 @@ interface ThemeContextType {
   /** Local hour for scheduled Island artwork, otherwise null. */
   islandHour: number | null;
   setTone: (tone: Tone) => void;
+  restoreDefaults: () => void;
   setTheme: (theme: Theme) => void;
   setDefaultTheme: (theme: Theme, tone: Tone) => void;
 }
@@ -68,6 +69,7 @@ interface VisitorPreferences {
 export function readVisitorPreferences(): VisitorPreferences {
   const skin = normalized(safeStorage.get(SKIN_KEY));
   const tone = parseTone(safeStorage.get(TONE_KEY));
+  if (skin === 'site') return { theme: null, tone };
   const islandTone = parseTone(safeStorage.get('tacitsoul:island-tone'));
   if (skin === 'island') return { theme: 'island', tone: tone ?? islandTone };
   if (skin === 'default') return { theme: 'default', tone };
@@ -78,6 +80,14 @@ export function readVisitorPreferences(): VisitorPreferences {
   if (shared === 'system' || shared === 'auto') return { theme: null, tone: null };
   // A visitor using the site-provided Island theme may have selected only a tone.
   return { theme: null, tone: islandTone };
+}
+
+// An explicit reset must also override legacy preferences, without altering the admin UI.
+export function resetVisitorPreferences(): VisitorPreferences {
+  safeStorage.set(SKIN_KEY, 'site');
+  safeStorage.remove(TONE_KEY);
+  safeStorage.remove('tacitsoul:island-tone');
+  return { theme: null, tone: null };
 }
 
 export function storeVisitorPreferences({ theme, tone }: VisitorPreferences) {
@@ -180,6 +190,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setVisitor(prev => ({ ...prev, tone: next }));
   }, []);
 
+  const restoreDefaults = useCallback(() => setVisitor(resetVisitorPreferences()), []);
+
   const setDefaultTheme = useCallback((next: Theme, nextTone: Tone) => {
     setDefaults({ default_theme: next, default_tone: nextTone });
     safeStorage.set(DEFAULT_CACHE_KEY, next);
@@ -229,8 +241,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ theme, resolvedTheme, appearance, tone, islandHour, setTone, setTheme, setDefaultTheme }),
-    [theme, resolvedTheme, appearance, tone, islandHour, setTone, setTheme, setDefaultTheme],
+    () => ({ theme, resolvedTheme, appearance, tone, islandHour, setTone, setTheme, restoreDefaults, setDefaultTheme }),
+    [theme, resolvedTheme, appearance, tone, islandHour, setTone, setTheme, restoreDefaults, setDefaultTheme],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

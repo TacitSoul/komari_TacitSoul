@@ -19,7 +19,7 @@ import { buildLoadChartTimeRanges } from '@/lib/chart-time-ranges';
 import { cn } from '@/lib/utils';
 import './node-detail.css';
 
-export function NodeDetailPage() {
+export function NodeDetailPage({ onBack }: { onBack?: () => void }) {
   const { t, i18n } = useTranslation();
   const { uuid } = useParams<{ uuid: string }>();
   const navigate = useNavigate();
@@ -93,7 +93,7 @@ export function NodeDetailPage() {
           type="button"
           variant="ghost"
           size="sm"
-          onClick={() => navigate('/')}
+          onClick={onBack ?? (() => navigate('/', { replace: true }))}
           className="node-detail-back px-2 text-xs hover:bg-primary/15 hover:text-primary"
         >
           <ArrowLeft className="h-3.5 w-3.5 mr-1" aria-hidden />
@@ -109,7 +109,7 @@ export function NodeDetailPage() {
               <TooltipContent side="bottom" className="text-xs font-mono select-all">UUID: {node.uuid}</TooltipContent>
             </Tooltip>
           ) : nodeTitle}
-          {node && liveState !== 'stale' && (
+          {node && (
             isOnline && lastReport ? (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -126,7 +126,7 @@ export function NodeDetailPage() {
                 'node-detail-status rounded px-1.5 py-0.5 text-xs font-semibold',
                 isOnline ? 'bg-success/15 text-success' : liveState === 'offline' ? 'bg-destructive/15 text-destructive' : 'bg-muted text-muted-foreground',
               )}>
-                {t(isOnline ? 'status.online' : liveState === 'offline' ? 'status.offline' : 'telemetry.awaiting')}
+                {t(isOnline ? 'status.online' : liveState === 'offline' ? 'status.offline' : liveState === 'stale' ? 'telemetry.outdated' : 'telemetry.awaiting')}
               </span>
             )
           )}

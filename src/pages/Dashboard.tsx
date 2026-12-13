@@ -20,12 +20,12 @@ function DashboardPanels({ active, children }: { active: ViewMode; children: Rea
 
 export function Dashboard() {
   const { viewMode } = useViewMode();
-  const [chartModal, setChartModal] = useState<{ uuid: string; name: string; tab?: 'ping' } | null>(null);
+  const [chartModal, setChartModal] = useState<{ uuid: string; name: string; tab: 'cpu' | 'ping' } | null>(null);
   const { t } = useTranslation();
   const { nodes, loading, hubNodeUuid, rosterSource, refreshNodes } = useNodesContext();
 
-  const handleOpenLatencyChart = useCallback((uuid: string, name: string) => {
-    setChartModal({ uuid, name, tab: 'ping' });
+  const handleOpenChart = useCallback((uuid: string, name: string, hasPing: boolean) => {
+    setChartModal({ uuid, name, tab: hasPing ? 'ping' : 'cpu' });
   }, []);
 
   const rosterFailed = !loading && nodes.length === 0 && (rosterSource === 'error' || rosterSource === 'cache');
@@ -60,7 +60,7 @@ export function Dashboard() {
                 fleetNodes={nodes}
                 loading={loading}
                 defaultView={viewMode === 'grid' ? 'grid' : viewMode === 'matrix' ? 'matrix' : 'table'}
-                onOpenChart={handleOpenLatencyChart}
+                onOpenChart={handleOpenChart}
               />
             )}
           </LazyLoadBoundary>
@@ -71,6 +71,7 @@ export function Dashboard() {
         <LazyLoadBoundary onDismiss={() => setChartModal(null)}>
           <Suspense fallback={null}>
             <ChartModal
+              key={chartModal.uuid}
               nodeUuid={chartModal.uuid}
               nodeName={chartModal.name}
               initialTab={chartModal.tab}

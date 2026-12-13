@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import type { UptimeResult } from '@/lib/uptime-utils';
 import type { NodeWithStatus } from '@/services/api';
 import { RegionFlag } from '../RegionFlag';
@@ -18,7 +18,7 @@ interface UptimeNodeRowProps {
 export const UptimeNodeRow = memo(function UptimeNodeRow({ node, uptime, loading, failed, onRetry }: UptimeNodeRowProps) {
   const { t } = useTranslation();
   const coverage = !uptime ? null : uptime.observedMs === 0 ? 'none' : uptime.unknownMs > 0 ? 'partial' : 'complete';
-  const incidents = uptime?.offlineSlots ?? 0;
+  const noReports = coverage === 'none' && !!uptime?.unknownMs && !failed;
 
   return (
     <div data-node-uuid={node.uuid} data-history-coverage={coverage ?? undefined} className="uptime-row group relative flex flex-col gap-2">
@@ -28,12 +28,7 @@ export const UptimeNodeRow = memo(function UptimeNodeRow({ node, uptime, loading
           <span className="node-name min-w-0 text-sm group-hover:text-primary transition-colors">{node.name}</span>
           {node.group && <span className="uptime-row-group" title={node.group}>{node.group}</span>}
         </span>
-        {incidents > 0 && (
-          <span className="uptime-row-incidents">
-            <AlertTriangle className="h-3 w-3" aria-hidden />
-            {t('uptime.downSlots', { count: incidents })}
-          </span>
-        )}
+        {noReports && <span className="uptime-row-empty">{t('uptime.noReports')}</span>}
         <ChevronRight className="uptime-row-chevron" aria-hidden />
       </Link>
 
@@ -48,7 +43,11 @@ export const UptimeNodeRow = memo(function UptimeNodeRow({ node, uptime, loading
 
       {(uptime || !failed) && (
         <div className="relative pt-[3px]" aria-busy={!uptime && loading ? true : undefined}>
-          {uptime ? <UptimeNodeTimeline slots={uptime.slots} name={node.name} /> : <div className="uptime-cells is-loading" aria-hidden />}
+          {uptime ? <UptimeNodeTimeline slots={uptime.slots} name={node.name} /> : (
+            <div className="uptime-cells is-loading">
+              {loading && <span className="sr-only">{t('uptime.loading')}</span>}
+            </div>
+          )}
         </div>
       )}
     </div>

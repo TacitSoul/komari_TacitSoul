@@ -3,7 +3,7 @@ import { useRovingMenu } from '@/hooks/useRovingMenu';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useTheme, type Theme, type Tone } from '../hooks/useTheme';
-import { Sun, Moon, Palette, Check, ChevronDown, TreePine, Clock } from 'lucide-react';
+import { Sun, Moon, Palette, Check, ChevronDown, TreePine, Clock, RotateCcw } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip';
 import { cn } from '@/lib/utils';
 
@@ -61,7 +61,7 @@ function MenuGroup<T extends string>({ title, options, value, onSelect }: {
 /** Both themes share the same day, night and local time options. */
 export function ThemeSwitcher() {
   const { t } = useTranslation();
-  const { theme, tone, appearance, setTheme, setTone } = useTheme();
+  const { theme, tone, appearance, setTheme, setTone, restoreDefaults } = useTheme();
   const reduceMotion = useReducedMotion();
   const menuId = useId();
 
@@ -90,7 +90,7 @@ export function ThemeSwitcher() {
           <button
             type="button"
             onClick={() => setTone(nextTone)}
-            aria-label={t('theme.changeTone', { next: nextLabel })}
+            aria-label={t(tone === 'clock' ? 'theme.fixTone' : 'theme.changeTone', { next: nextLabel })}
             className={cn(
               'group relative h-9 w-9 sm:h-7 sm:w-7 inline-flex items-center justify-center',
               'rounded-l-md rounded-r-none',
@@ -114,12 +114,13 @@ export function ThemeSwitcher() {
                   <Icon className="h-3.5 w-3.5" aria-hidden />
                 </motion.span>
               </AnimatePresence>
+              {tone === 'clock' && <Clock aria-hidden className="absolute -bottom-1 -right-1.5 size-2.5 rounded-full bg-background ring-1 ring-background" />}
             </span>
           </button>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="text-xs font-mono">
           <div className="flex items-center gap-1.5">
-            <span className="text-muted-foreground">{label}</span>
+            <span className="text-muted-foreground">{tone === 'clock' ? t('theme.tone.clock') : label}</span>
             <span className="text-muted-foreground/50">→</span>
             <NextIcon className="h-3 w-3 text-primary" aria-hidden />
             <span className="font-bold">{nextLabel}</span>
@@ -191,6 +192,12 @@ export function ThemeSwitcher() {
               options={toneOrder.map(id => ({ id, label: t(`theme.tone.${id}`), icon: toneIcons[id] }))}
               onSelect={next => { setTone(next); menu.close(); }}
             />
+            <div className="border-t border-border/50 p-1">
+              <button type="button" role="menuitem" tabIndex={-1} className={cn(menuItemClass, "text-xs hover:bg-muted/50")}
+                onClick={() => { restoreDefaults(); menu.close(); }}>
+                <RotateCcw className="size-3.5" aria-hidden />{t('theme.restoreDefaults')}
+              </button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

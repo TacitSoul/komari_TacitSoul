@@ -125,6 +125,28 @@
   will-change: transform;
 }
 
+/* Transparent touch area. Real overlaps use the existing region chooser. */
+.dot-marker-target {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: max(100%, 26px);
+  height: max(100%, 26px);
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .dot-marker-target { width: 40px; height: 40px; }
+}
+.globe-keyboard-choose:focus {
+  position: absolute;
+  top: 12px;
+  z-index: 48;
+  background: var(--card);
+  color: var(--foreground);
+  padding: 8px 14px;
+  border-radius: 10px;
+}
+
 .dot-marker img {
   position: relative;
   z-index: 1;
@@ -385,9 +407,10 @@ html[data-appearance="light"] .dot-marker.status-unknown .dot-marker-count {
 .globe-region-choice:focus-visible,
 .globe-flat-notice button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 
+.earth-tooltip-head .globe-region-close { margin: -6px -10px -6px 0; cursor: pointer; }
 .earth-tooltip-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 8px;

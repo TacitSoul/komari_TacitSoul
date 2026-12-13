@@ -1,8 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { createMetricChartTimeFormatter } from './chart-axes';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createMetricChartTimeFormatter, metricTimeAxis } from './chart-axes';
 
 const midnight = new Date(2026, 0, 2, 0, 7, 9).toISOString();
 const afternoon = new Date(2026, 0, 2, 15, 23, 8).getTime();
+
+describe('metric chart time axis', () => {
+  it('always draws the first and last mobile ticks with local dates across midnight', () => {
+    const start = new Date(2026, 0, 1, 23, 50).getTime();
+    const end = new Date(2026, 0, 2, 0, 10).getTime();
+    const axis = metricTimeAxis(start, end, true, 'zh-Hans');
+    expect(axis).toMatchObject({ type: 'number', scale: 'linear', interval: 0, ticks: [start, end] });
+    const labels = axis.ticks.map(value => renderToStaticMarkup(axis.tick({ x: 30, y: 80, payload: { value } })));
+    expect(labels[0]).toMatch(/text-anchor="start".*23:50.*01\/01/);
+    expect(labels[1]).toMatch(/text-anchor="end".*00:10.*01\/02/);
+  });
+
+  it('uses elapsed time for the middle tick and only one label for one point', () => {
+    const start = afternoon;
+    const end = afternoon + 60_000;
+    const axis = metricTimeAxis(start, end, false, 'zh-Hans');
+    expect(axis.ticks).toEqual([start, start + 30_000, end]);
+    expect(renderToStaticMarkup(axis.tick({ x: 30, y: 80, payload: { value: start } }))).toContain('15:23:08');
+    expect(metricTimeAxis(start, start, true).ticks).toEqual([start]);
+  });
+});
 
 describe('metric chart clock', () => {
   it.each(['zh-Hans', 'zh-Hant', 'zh-CN', 'zh-TW'])('uses the local 00–23 clock for %s', (locale) => {

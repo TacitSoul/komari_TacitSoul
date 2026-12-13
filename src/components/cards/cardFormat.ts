@@ -2,8 +2,7 @@
  * Card formatting: usage thresholds, traffic bar maths and expiry classes. The table view
  * uses the same expiry rules so both views agree.
  */
-import dayjs from 'dayjs';
-import { formatSpeedParts } from '@/lib/utils';
+import { formatSpeedParts, getExpireDaysRemaining, getExpiryTimestamp, LONG_TERM_EXPIRE_DAYS } from '@/lib/utils';
 
 /* ─────────────── resource usage ─────────────── */
 
@@ -85,29 +84,17 @@ export type ExpireStatus = 'none' | 'expired' | 'critical' | 'warning' | 'normal
 
 const EXPIRE_CRITICAL_DAYS = 7;
 const EXPIRE_WARNING_DAYS = 15;
-const EXPIRE_LONG_TERM_DAYS = 36500;
-
-/** Komari stores "no expiry" as year 0001; treat that and invalid dates as unset. */
 export function hasExpiry(expiredAt: string | null | undefined): boolean {
-  if (!expiredAt) return false;
-  const date = dayjs(expiredAt);
-  return date.isValid() && date.year() > 1;
-}
-
-/** Whole days until expiry, rounded up while in the future. */
-export function daysUntil(expiredAt: string, now: number): number {
-  const diff = dayjs(expiredAt).diff(dayjs(now), 'day', true);
-  return diff >= 0 ? Math.ceil(diff) : Math.floor(diff);
+  return getExpiryTimestamp(expiredAt) !== null;
 }
 
 export function expireStatus(expiredAt: string | null | undefined, now: number): ExpireStatus {
-  if (!hasExpiry(expiredAt)) return 'none';
-  const date = dayjs(expiredAt!);
-  if (!date.isAfter(dayjs(now))) return 'expired';
-  const days = daysUntil(expiredAt!, now);
+  const days = getExpireDaysRemaining(expiredAt, now);
+  if (days === null) return 'none';
+  if (days < 0) return 'expired';
   if (days <= EXPIRE_CRITICAL_DAYS) return 'critical';
   if (days <= EXPIRE_WARNING_DAYS) return 'warning';
-  if (days > EXPIRE_LONG_TERM_DAYS) return 'long_term';
+  if (days > LONG_TERM_EXPIRE_DAYS) return 'long_term';
   return 'normal';
 }
 

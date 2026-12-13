@@ -72,6 +72,7 @@ export interface NodeLatencySummary {
   error: boolean;
   /** Task name in three-line mode. */
   taskName: string | null;
+  taskType?: string;
   /** Latest latency (ms). */
   latest: number | null;
   /** Last hour's latency, weighted by successful samples (ms). */
@@ -169,6 +170,7 @@ export function useNodeLatency(uuid: string, bucketCount = 24): NodeLatencySumma
       loading: loadState === "pending",
       error: loadState === "error",
       taskName: line?.taskName ?? null,
+      taskType: item?.taskType,
       latest: finiteOrNull(item?.lastValue),
       avgLatency: stats.avgLatency,
       loss: stats.loss,

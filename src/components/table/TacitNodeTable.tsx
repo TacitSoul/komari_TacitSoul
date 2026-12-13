@@ -20,13 +20,14 @@ import { FlagIcon } from '@/components/FlagIcon';
 
 import { useAppConfig } from '@/hooks/useAppConfig';
 import { useIsMobile } from '@/hooks/useIsMobile';
-import { formatUptime, getRegionDisplayName } from '@/lib/utils';
+import { formatExpiryRelative, formatUptime, getExpiryTimestamp, getRegionDisplayName } from '@/lib/utils';
 import { parseTagList, type TagColor } from '@/lib/parseTags';
 import { OsLogo } from '@/matrix/components/ui/OsLogo';
 import { useMinuteClock } from '@/matrix/hooks/useClock';
 import { usePingStoreVersion } from '@/matrix/hooks/usePingOverview';
 import {
   readNodeLatestLatency,
+  resolveLatencySource,
   resolveTableLatencyReading,
   useLatencyFeed,
   useNodeLatency,
@@ -34,9 +35,11 @@ import {
 } from '@/matrix/hooks/useNodeLatency';
 import { useThemeSettings } from '@/matrix/hooks/useThemeSettings';
 import { formatLatency, latencyHeatColor } from '@/matrix/utils/latencyScale';
+import { isIcmpTask } from '@/matrix/utils/pingTasks';
+import { formatBytes } from '@/matrix/utils/format';
 import { canViewCosts } from '@/matrix/utils/themeSettings';
 import { formatPriceLabel } from '@/components/cards/billing';
-import { daysUntil, expireStatus, formatCompactRate } from '@/components/cards/cardFormat';
+import { expireStatus, formatCompactRate, hasExpiry } from '@/components/cards/cardFormat';
 import {
   LATENCY_BLOCKS,
   SEGMENTS,
@@ -68,6 +71,7 @@ const TAG_TONE: Record<TagColor, string> = {
 
 interface RowOptions {
   showLatency: boolean;
+  showExpiry: boolean;
   showPrice: boolean;
   isLoggedIn: boolean;
   now: number;
@@ -96,14 +100,26 @@ function clock(ms: number | null) {
   return ms == null ? '' : dayjs(ms).format('HH:mm');
 }
 
-function LatencyCell({ uuid, online }: { uuid: string; online: boolean }) {
+function LatencyCell({ uuid, online, stacked = false }: { uuid: string; online: boolean; stacked?: boolean }) {
   const { t } = useTranslation();
-  const latency: NodeLatencySummary = useNodeLatency(uuid, LATENCY_BLOCKS);
-  if (!latency.configured) return <span className="ztable-dim">{t('mcard.notConfiguredShort')}</span>;
-  if (!online) return <span className="ztable-dim">—</span>;
-  if (latency.loading && latency.latest == null) return <span className="ztable-dim">{t('mcard.loading')}</span>;
+  const latency = useNodeLatency(uuid, LATENCY_BLOCKS);
+  if (!latency.configured || !online) return stacked ? null : <span className="ztable-dim">—</span>;
+  const reading = <LatencyReading latency={latency} />;
+  return stacked ? (
+    <span className="ztable-item-metric">
+      <span className="ztable-item-label">{t('ztable.latency')}</span>
+      {reading}
+    </span>
+  ) : reading;
+}
 
+function LatencyReading({ latency }: { latency: NodeLatencySummary }) {
+  const { t } = useTranslation();
   const reading = resolveTableLatencyReading(latency);
+  if (!reading) {
+    return <span className="ztable-dim">{t(latency.loading ? 'mcard.loading' : latency.error ? 'mcard.loadFailed' : 'mcard.noSamples')}</span>;
+  }
+  const lossLabel = t(isIcmpTask(latency.taskType) ? 'chart.icmpLoss' : 'chart.probeFailure');
   const value = reading?.value ?? null;
   const basis = reading?.source === 'average'
     ? t('mcard.latencyHourAverage', { defaultValue: '1 h avg' })
@@ -133,7 +149,7 @@ function LatencyCell({ uuid, online }: { uuid: string; online: boolean }) {
                 title={
                   has
                     ? `${clock(bucket.startAt)}–${clock(bucket.endAt)} · ${formatLatency(bucket.value)}${
-                        bucket.loss ? ` · ${t('chart.probeFailure')} ${bucket.loss.toFixed(1)}%` : ''
+                        bucket.loss != null ? ` · ${lossLabel} ${bucket.loss.toFixed(1)}%` : ''
                       }`
                     : undefined
                 }
@@ -253,36 +269,34 @@ function nodeTrafficCell(node: NodeWithStatus) {
 
 function TrafficValue({ node }: { node: NodeWithStatus }) {
   const cell = nodeTrafficCell(node);
+  if (!cell.badge) {
+    return (
+      <span className="ztable-bw">
+        <span>↓ {formatReading(readNodeTotal(node, 'down'), formatBytes)}</span>
+        <span>↑ {formatReading(readNodeTotal(node, 'up'), formatBytes)}</span>
+      </span>
+    );
+  }
   return (
     <span className="ztable-traffic">
       <span>{cell.text}</span>
-      {cell.badge ? (
-        <span className={`ztable-badge is-${cell.type}`}>{cell.badge}</span>
-      ) : (
-        <span className="ztable-badge is-unlimited">
-          <span className="ztable-badge-inf">∞</span>
-        </span>
-      )}
+      <span className={`ztable-badge is-${cell.type}`}>{cell.badge}</span>
     </span>
   );
 }
 
-function BillingCell({ node, options }: { node: NodeWithStatus; options: RowOptions }) {
+function BillingCell({ node, options, stacked = false }: { node: NodeWithStatus; options: RowOptions; stacked?: boolean }) {
   const { t } = useTranslation();
   const status = expireStatus(node.expired_at, options.now);
   const price = options.showPrice ? formatPriceLabel(node.price, node.currency, node.billing_cycle, t) : null;
-  if (status === 'none') return <span className={price ? undefined : 'ztable-dim'}>{price ?? '—'}</span>;
+  if (status === 'none' && !price) return stacked ? null : <span className="ztable-dim">—</span>;
 
   const urgent = status === 'expired' || status === 'critical';
-  const main =
-    status === 'expired'
-      ? t('ztable.days', { count: 0 })
-      : status === 'long_term'
-        ? t('mcard.longTerm')
-        : t('ztable.days', { count: daysUntil(node.expired_at, options.now) });
+  const main = formatExpiryRelative(node.expired_at, options.now, t);
+  const date = getExpiryTimestamp(node.expired_at);
   return (
-    <span className={`ztable-billing${urgent ? ' is-urgent' : ''}`} title={dayjs(node.expired_at).format('YYYY-MM-DD')}>
-      <span>{main}</span>
+    <span className={`ztable-billing${urgent ? ' is-urgent' : ''}`} title={date === null ? undefined : dayjs(date).format('YYYY-MM-DD HH:mm')}>
+      {main && <span>{main}</span>}
       {price && <span>{price}</span>}
     </span>
   );
@@ -301,9 +315,9 @@ function liveRateSortValue(node: NodeWithStatus): number | undefined {
   return up === null || down === null ? undefined : up + down;
 }
 
-function expirySortValue(node: NodeWithStatus): number | undefined {
-  const status = expireStatus(node.expired_at, Date.now());
-  return status === 'none' ? undefined : dayjs(node.expired_at).valueOf();
+function priceSortValue(node: NodeWithStatus): number | undefined {
+  if (node.price === -1) return 0;
+  return Number.isFinite(node.price) && node.price > 0 ? node.price : undefined;
 }
 
 function onRowKey(event: KeyboardEvent<HTMLElement>, open: () => void) {
@@ -361,9 +375,7 @@ const TableRow = memo(function TableRow({
         )}
       </td>
       <td><TrafficValue node={node} /></td>
-      <td>
-        <BillingCell node={node} options={options} />
-      </td>
+      {(options.showExpiry || options.showPrice) && <td><BillingCell node={node} options={options} /></td>}
     </tr>
   );
 });
@@ -391,7 +403,7 @@ const ListItem = memo(function ListItem({
     >
       <div className="ztable-item-head">
         <NameCell node={node} isLoggedIn={options.isLoggedIn} linked />
-        <BillingCell node={node} options={options} />
+        {(options.showExpiry || options.showPrice) && <BillingCell node={node} options={options} stacked />}
       </div>
       {online ? (
         <div className="ztable-item-metrics">
@@ -407,12 +419,7 @@ const ListItem = memo(function ListItem({
             <span className="ztable-item-label">{t('mcard.disk')}</span>
             {disk != null ? <MetricBar pct={disk} tier={capacityTier(disk)} /> : '—'}
           </span>
-          {options.showLatency && (
-            <span className="ztable-item-metric">
-              <span className="ztable-item-label">{t('ztable.latency')}</span>
-              <LatencyCell uuid={node.uuid} online={online} />
-            </span>
-          )}
+          {options.showLatency && <LatencyCell uuid={node.uuid} online={online} stacked />}
         </div>
       ) : null}
       <div className="ztable-item-foot">
@@ -515,17 +522,16 @@ export default function TacitNodeTable({ nodes, allNodes }: { nodes: NodeWithSta
   const stacked = useIsMobile(1366);
   const [sorting, setSorting] = useState<SortingState>([]);
 
+  // Check configuration for the current group, independently of the current telemetry sample.
+  const showLatency = settings.showLatency && nodes.some(node => resolveLatencySource(node.uuid, settings).configured);
+  const showExpiry = nodes.some(node => hasExpiry(node.expired_at));
+  const showPrice = canViewCosts(settings, isLoggedIn) && nodes.some(node => priceSortValue(node) != null);
   const options = useMemo<RowOptions>(
-    () => ({
-      showLatency: settings.showLatency,
-      showPrice: canViewCosts(settings, isLoggedIn),
-      isLoggedIn,
-      now,
-    }),
-    [settings, isLoggedIn, now],
+    () => ({ showLatency, showExpiry, showPrice, isLoggedIn, now }),
+    [showLatency, showExpiry, showPrice, isLoggedIn, now],
   );
 
-  const sortingByLatency = settings.showLatency && sorting.some(sort => sort.id === 'latency');
+  const sortingByLatency = showLatency && sorting.some(sort => sort.id === 'latency');
   const pingVersion = usePingStoreVersion(sortingByLatency);
   // TanStack caches accessor values on the row model, not the column definitions.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -542,7 +548,7 @@ export default function TacitNodeTable({ nodes, allNodes }: { nodes: NodeWithSta
       columnHelper.accessor((node) => usage(node, 'cpu'), { id: 'cpu', header: () => 'CPU', sortUndefined: 'last' }),
       columnHelper.accessor((node) => usage(node, 'ram'), { id: 'ram', header: () => t('mcard.memory'), sortUndefined: 'last' }),
       columnHelper.accessor((node) => usage(node, 'disk'), { id: 'disk', header: () => t('mcard.disk'), sortUndefined: 'last' }),
-      ...(settings.showLatency
+      ...(showLatency
         ? [
             columnHelper.accessor((node) => (node.status === 'online' ? readNodeLatestLatency(node.uuid, settings) : undefined), {
               id: 'latency',
@@ -556,9 +562,13 @@ export default function TacitNodeTable({ nodes, allNodes }: { nodes: NodeWithSta
         (node) => nodeTrafficCell(node).sortValue,
         { id: 'traffic', header: () => t('mcard.traffic'), sortUndefined: 'last' },
       ),
-      columnHelper.accessor((node) => expirySortValue(node), { id: 'expiry', header: () => t('ztable.expiry'), sortUndefined: 'last' }),
+      ...(showExpiry
+        ? [columnHelper.accessor(node => getExpiryTimestamp(node.expired_at) ?? undefined, { id: 'expiry', header: () => t('ztable.expiry'), sortUndefined: 'last' })]
+        : showPrice
+          ? [columnHelper.accessor(priceSortValue, { id: 'price', header: () => t('ztable.price'), sortUndefined: 'last' })]
+          : []),
     ],
-    [settings, t],
+    [settings, showLatency, showExpiry, showPrice, t],
   );
 
   const table = useReactTable({

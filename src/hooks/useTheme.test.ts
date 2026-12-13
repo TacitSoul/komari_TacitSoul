@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { parseThemeDefaults, readVisitorPreferences, resolvePalette, storeVisitorPreferences } from './useTheme';
+import { parseThemeDefaults, readVisitorPreferences, resetVisitorPreferences, resolvePalette, storeVisitorPreferences } from './useTheme';
 
 describe('theme preferences', () => {
   const saved = new Map<string, string>();
@@ -34,6 +34,17 @@ describe('theme preferences', () => {
     saved.set('appearance', 'dark');
     expect(readVisitorPreferences()).toEqual({ theme: null, tone: 'clock' });
     expect(saved.has('tacitsoul:skin')).toBe(false);
+  });
+
+  it('returns both preferences to site defaults even with legacy admin appearance', () => {
+    saved.set('appearance', 'dark');
+    saved.set('tacitsoul:island-tone', 'clock');
+    storeVisitorPreferences({ theme: 'default', tone: 'light' });
+    resetVisitorPreferences();
+    expect(readVisitorPreferences()).toEqual({ theme: null, tone: null });
+    expect(saved.get('appearance')).toBe('dark');
+    storeVisitorPreferences({ theme: null, tone: 'dark' });
+    expect(readVisitorPreferences()).toEqual({ theme: null, tone: 'dark' });
   });
 
   it('maps old light and dark preferences to a palette of Default', () => {

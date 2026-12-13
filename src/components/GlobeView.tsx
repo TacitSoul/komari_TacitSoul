@@ -1,9 +1,10 @@
-import { useState, useCallback, memo } from 'react';
+import { useState, useCallback, useEffect, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DotGlobe } from '@/components/globe/DotGlobe';
 import { HudSpinner } from './HudSpinner';
 import { GlobeStageNotices } from './GlobeStageNotices';
-import { nodeRegionCode } from './earth/earthRegions';
+import { useLocation } from 'react-router-dom';
+import { readGlobeReturn, forgetGlobeReturn } from '@/lib/globeRosterReturn';
 import { useTheme } from '@/hooks/useTheme';
 import type { VisualTheme } from '@/hooks/useTheme';
 import { useAppConfig } from '@/hooks/useAppConfig';
@@ -22,7 +23,9 @@ export function GlobeView({ nodes, loading = false, hubNodeUuid = null }: GlobeV
   const { t } = useTranslation();
   const { resolvedTheme, appearance } = useTheme();
   const { themeConfig, loaded: configLoaded } = useAppConfig();
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const { key } = useLocation();
+  const [selectedNodeId, setSelectedNodeId] = useState(() => readGlobeReturn(key));
+  useEffect(() => { forgetGlobeReturn(); }, []);
   const clearSelection = useCallback(() => setSelectedNodeId(null), []);
 
   // The page no longer has a visitor rotation switch. Follow the admin's live
@@ -43,11 +46,7 @@ export function GlobeView({ nodes, loading = false, hubNodeUuid = null }: GlobeV
           <div className="globe-stage-decor absolute inset-0 pointer-events-none" aria-hidden>
             <StageChrome theme={resolvedTheme} />
           </div>
-          {/* Island uses the pins as status indicators. Explain an empty map
-              only when no region can be displayed. */}
-          {(resolvedTheme !== 'island' || !nodes.some(nodeRegionCode)) && (
-            <GlobeStageNotices nodes={nodes} loading={loading || !configLoaded} />
-          )}
+          <GlobeStageNotices nodes={nodes} loading={loading || !configLoaded} />
 
           {/* The globe with flags, country outlines and arcs — mounted once
               the theme settings are in, so marker style and rotation are right from the first frame. */}

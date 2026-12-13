@@ -3,29 +3,23 @@ import { useTranslation } from 'react-i18next';
 import { AlertTriangle, WifiOff } from 'lucide-react';
 import type { NodeWithStatus } from '@/services/api';
 import { readCriticalResources } from '@/lib/globeFleetStats';
-import { countNodeStatuses } from '@/lib/liveTelemetry';
-import { countUnmappedNodes } from '@/components/earth/earthRegions';
+import { nodeRegionCode } from '@/components/earth/earthRegions';
 import { GlobeNodeEvents } from './GlobeTelemetryFeed';
 
-/** One useful reading per affected node instead of a badge + count + ticker. */
-export const GlobeCriticalNotices = memo(function GlobeCriticalNotices({ nodes }: { nodes: readonly NodeWithStatus[] }) {
+type CriticalNode = Pick<NodeWithStatus, 'uuid' | 'name'> & NonNullable<ReturnType<typeof readCriticalResources>>;
+
+function GlobeCriticalNotices({ critical }: { critical: CriticalNode[] }) {
   const { t } = useTranslation();
-  const critical = useMemo(() => nodes.flatMap(node => {
-    const readings = readCriticalResources(node);
-    return readings ? [{ uuid: node.uuid, name: node.name, ...readings }] : [];
-  }), [nodes]);
-  const named = critical.slice(0, 3);
-  const more = critical.length - named.length;
   const percent = (n: number) => `${Number(n.toFixed(1))}%`;
   return (
     <>
       {/* Announce membership changes, not each new CPU sample. */}
       <span className="sr-only" role="status" aria-atomic="true">
-        {named.length > 0 && `${t('hud.activeThreats')}: ${named.map(node => node.name).join(' · ')}`}
+        {critical.length > 0 && `${t('hud.activeThreats')}: ${critical.map(node => node.name).join(' · ')}`}
       </span>
-      {named.length > 0 && (
+      {critical.length > 0 && (
         <div className="globe-stage-critical-list" data-globe-load-notices>
-          {named.map(({ uuid, name, cpu, ram }) => (
+          {critical.map(({ uuid, name, cpu, ram }) => (
             <span className="globe-stage-notice is-critical" data-globe-load-notice key={uuid} title={name}>
               <AlertTriangle size={13} aria-hidden />
               <span className="globe-stage-notice-name">{name}</span>
@@ -36,12 +30,11 @@ export const GlobeCriticalNotices = memo(function GlobeCriticalNotices({ nodes }
               </strong>
             </span>
           ))}
-          {more > 0 && <span className="globe-stage-notice is-critical">{t('hud.moreHighLoad', { count: more })}</span>}
         </div>
       )}
     </>
   );
-});
+}
 
 /** Exception-only overlay. No extra chrome on a healthy globe. */
 export const GlobeStageNotices = memo(function GlobeStageNotices({
@@ -49,30 +42,50 @@ export const GlobeStageNotices = memo(function GlobeStageNotices({
   loading = false,
 }: { nodes: NodeWithStatus[]; loading?: boolean }) {
   const { t } = useTranslation();
-  const { offline } = countNodeStatuses(nodes);
-  const unmappedCount = useMemo(() => countUnmappedNodes(nodes), [nodes]);
+  const { unmapped, down, critical } = useMemo(() => ({
+    unmapped: nodes.filter(node => !nodeRegionCode(node)),
+    down: nodes.filter(node => node.status === 'offline'),
+    critical: nodes.flatMap(node => {
+      const readings = readCriticalResources(node);
+      return readings ? [{ uuid: node.uuid, name: node.name, ...readings }] : [];
+    }),
+  }), [nodes]);
+  const offline = down.length;
+  const hasExceptions = offline > 0 || unmapped.length > 0 || critical.length > 0;
   return (
     <div className="globe-stage-overlay">
       <div className="globe-stage-notices">
-        {unmappedCount > 0 && (
-          <span className="globe-stage-notice is-unmapped">
-            {t('hud.overviewUnmapped', { count: unmappedCount })}
-          </span>
-        )}
-        {offline > 0 && (
-          <span className="globe-stage-notice is-offline" role="status">
-            <WifiOff size={12} aria-hidden />
-            {t('hud.overviewOffline', { count: offline })}
-          </span>
+        {hasExceptions && (
+          <details className="globe-exceptions">
+            <summary>
+              <span role="status">
+                {offline > 0 && <span className="globe-stage-notice is-offline">
+                  <WifiOff size={12} aria-hidden />{t('hud.overviewOffline', { count: offline })}
+                </span>}
+                {critical.length > 0 && <span className="globe-stage-notice is-critical">
+                  <AlertTriangle size={13} aria-hidden />{t('hud.overviewCritical', { count: critical.length })}
+                </span>}
+                {unmapped.length > 0 && <span className="globe-stage-notice is-unmapped">
+                  {t('hud.overviewUnmapped', { count: unmapped.length })}
+                </span>}
+              </span>
+            </summary>
+            <div className="globe-exception-details">
+              {down.map(n => <span key={'offline-' + n.uuid} className="globe-stage-notice is-offline">
+                <WifiOff size={12} aria-hidden />{n.name} · {t('status.offline')}
+              </span>)}
+              <GlobeCriticalNotices critical={critical} />
+              {unmapped.map(n => <span key={n.uuid} className="globe-stage-notice is-unmapped">
+                {n.name} · {t('hud.unmapped')}
+              </span>)}
+            </div>
+          </details>
         )}
         {!loading && nodes.length === 0 && (
           <span className="globe-stage-notice is-empty" role="status">{t('hud.overviewEmpty')}</span>
         )}
       </div>
-      <div className="globe-stage-threats">
-        <GlobeCriticalNotices nodes={nodes} />
-        <GlobeNodeEvents nodes={nodes} />
-      </div>
+      <div className="globe-stage-threats"><GlobeNodeEvents nodes={nodes} /></div>
     </div>
   );
 });

@@ -3,16 +3,14 @@
 
 .uptime-view {
   --us-ok: #22a35a;
-  --us-warn: #d97706;
-  --us-bad: #dc2626;
-  --us-unobserved: color-mix(in oklch, var(--foreground) 16%, var(--card));
+  --us-warn: #d89328;
+  --us-unobserved: color-mix(in oklch, var(--foreground) 20%, var(--card));
   --us-hair: color-mix(in oklch, var(--border) 75%, transparent);
 }
 
 [data-theme="deepspace"] .uptime-view {
   --us-ok: #34d399;
   --us-warn: #fbbf24;
-  --us-bad: #f87171;
   --us-hair: color-mix(in oklch, var(--foreground) 16%, transparent);
 }
 
@@ -34,8 +32,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px 12px;
-  padding: 8px clamp(16px, 2.4vw, 26px);
+  gap: 10px 24px;
+  padding: 12px clamp(16px, 2.4vw, 26px);
   border-block-end: 1px solid var(--us-hair);
 }
 
@@ -49,6 +47,34 @@
   overflow-wrap: anywhere;
 }
 
+.uptime-list-title p,
+.uptime-reporting-legend,
+.uptime-node-bounds,
+.uptime-row-empty {
+  color: var(--muted-foreground);
+  font-size: var(--monitor-type-meta);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.uptime-list-title p { margin-top: 2px; }
+.uptime-reporting-legend {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+}
+.uptime-reporting-legend span {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.uptime-swatch {
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+}
+
 .uptime-list-controls,
 .uptime-range {
   display: flex;
@@ -58,12 +84,6 @@
   min-inline-size: 0;
   font-size: var(--monitor-type-meta);
   font-variant-numeric: tabular-nums;
-}
-
-.uptime-range-label {
-  color: var(--muted-foreground);
-  font-weight: 600;
-  padding-inline: 5px;
 }
 
 .uptime-range button,
@@ -87,6 +107,38 @@
   border-color: color-mix(in oklch, var(--primary) 60%, var(--border));
 }
 
+.uptime-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding-inline: 9px;
+}
+.uptime-sort-btn[aria-pressed="true"] { box-shadow: inset 0 -2px var(--primary); }
+
+@media (width < 62rem) {
+  .uptime-reporting-legend { order: 1; flex-basis: 100%; }
+}
+
+@media (width < 40rem) {
+  .uptime-list-controls { gap: 3px; margin-left: auto; }
+  .uptime-reporting-legend { gap: 6px 10px; }
+  .uptime-sort-btn { padding-inline: 6px; }
+  .uptime-sort-btn svg { display: none; }
+}
+@media (width < 30rem) {
+  .uptime-list-controls:has(.uptime-range) { width: 100%; }
+  .uptime-range { flex: 1 1 auto; gap: 3px; }
+  .uptime-range button { flex: 1; }
+  .uptime-sort-btn { margin-inline-start: auto; }
+}
+
+@media (width <= 22rem) {
+  .uptime-reporting-legend { column-gap: 7px; font-size: .6875rem; }
+  .uptime-reporting-legend span { gap: 3px; }
+  .uptime-swatch { width: 10px; }
+}
+
 .uptime-range button:hover,
 .uptime-icon-btn:hover {
   color: var(--foreground);
@@ -101,7 +153,8 @@
 }
 
 .uptime-list-empty {
-  padding: 14px clamp(16px, 2.4vw, 26px);
+  padding: 36px clamp(16px, 2.4vw, 26px);
+  text-align: center;
   color: var(--muted-foreground);
   font-size: var(--monitor-type-label);
 }
@@ -141,21 +194,7 @@
 .uptime-row-identity { flex: 1 1 12rem; flex-wrap: wrap; }
 .uptime-row-identity .node-name { flex: 1 1 6rem; overflow-wrap: anywhere; }
 .uptime-row-identity .uptime-row-group { flex-shrink: 1; min-inline-size: 0; }
-.uptime-row-incidents {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-inline-start: auto;
-  max-inline-size: 100%;
-  gap: 4px;
-  color: var(--destructive);
-  font-size: var(--monitor-type-meta);
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-@media (width < 640px) {
-  .uptime-row-incidents { display: none; }
-}
+.uptime-row-empty { overflow-wrap: anywhere; }
 
 .uptime-row-group {
   flex: 0 0 auto;
@@ -174,12 +213,19 @@
 /* Per-server history cells. */
 .uptime-cells {
   display: flex;
-  height: 22px;
-  gap: 2px;
+  height: 24px;
+  gap: clamp(1px, .25vw, 3px);
 }
 
 /* Individual-node timeline and its on-demand period inspector. */
 .uptime-node-plot { position: relative; }
+.uptime-node-bounds {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-start: 4px;
+}
+.uptime-node-bounds time:last-child { text-align: end; }
 .uptime-node-slider { block-size: 24px; cursor: pointer; touch-action: pan-y; }
 .uptime-node-slider:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 3px; }
 .uptime-view .uptime-node-slider .uptime-slot.is-selected {
@@ -242,23 +288,35 @@
 
 .uptime-cells.is-loading {
   border-radius: 4px;
+  margin-block-end: calc(4px + var(--monitor-type-meta) * 1.4);
   background: color-mix(in oklch, var(--foreground) 6%, transparent);
 }
 
 .uptime-cell {
   flex: 1 1 0;
-  min-width: 2px;
+  min-width: 0;
   border-radius: 3px;
   transition: opacity 120ms ease;
 }
 
-.uptime-cell.is-online { background: var(--us-ok); }
-.uptime-cell.is-partial { background: var(--us-warn); }
-.uptime-cell.is-offline { background: var(--us-bad); }
-.uptime-cell.is-unknown { background: var(--us-unobserved); }
+.uptime-view :is(.uptime-cell, .uptime-swatch).is-online { background: var(--us-ok); }
+.uptime-view :is(.uptime-cell, .uptime-swatch).is-unknown {
+  background: var(--us-warn);
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 18%);
+}
+.uptime-view :is(.uptime-cell, .uptime-swatch).is-unregistered {
+  background: repeating-linear-gradient(-45deg, var(--us-unobserved) 0 2px, transparent 2px 5px);
+  box-shadow: inset 0 0 0 1px var(--us-unobserved);
+}
 
-[data-theme="deepspace"] .uptime-cell.is-online {
+[data-theme="deepspace"] .uptime-view :is(.uptime-cell, .uptime-swatch).is-online {
   background: color-mix(in oklch, var(--us-ok) 82%, transparent);
+}
+
+@media (forced-colors: active) {
+  .uptime-view :is(.uptime-cell, .uptime-swatch).is-online { forced-color-adjust: none; background: Highlight; }
+  .uptime-view :is(.uptime-cell, .uptime-swatch).is-unknown { border: 2px solid CanvasText; }
+  .uptime-view :is(.uptime-cell, .uptime-swatch).is-unregistered { border: 1px dashed CanvasText; }
 }
 
 /* row header ends flush with the bar; the hover chevron sits outside the flow */

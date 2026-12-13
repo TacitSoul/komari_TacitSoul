@@ -1,11 +1,8 @@
 import { clsx, type ClassValue } from "clsx"
 import { extendTailwindMerge } from "tailwind-merge"
 import prettyBytes from "pretty-bytes"
-import dayjs from "dayjs"
-import duration from "dayjs/plugin/duration"
+import i18n, { type TFunction } from 'i18next'
 import { getRegionEnglishName } from '@/data/regionCoords'
-
-dayjs.extend(duration)
 
 const twMerge = extendTailwindMerge({
   extend: {
@@ -112,43 +109,35 @@ export function formatBytes(bytes: number): string {
   return prettyBytes(bytes, { binary: true }).replace(/([KMGTPEZY])iB$/, '$1B');
 }
 
-export type UptimePrecision = 'year' | 'month' | 'day' | 'hour' | 'minute';
+export type UptimePrecision = 'day' | 'hour' | 'minute';
 
-/**
- * Format uptime with configurable precision.
- * Shows all units from the largest non-zero unit down to the specified precision.
- * @param seconds - uptime in seconds
- * @param precision - smallest unit to display, default 'hour'
- */
-export function formatUptime(seconds: number, precision: UptimePrecision = 'hour', maxUnits: number = 2): string {
-  const d = dayjs.duration(seconds, 'seconds');
-  const years = Math.floor(d.asYears());
-  const months = Math.floor(d.asMonths()) % 12;
-  const days = Math.floor(d.asDays()) % 30;
-  const hours = d.hours();
-  const minutes = d.minutes();
+const uptimeUnits = new Map<string, Intl.NumberFormat>();
+function durationUnit(value: number, unit: UptimePrecision): string {
+  const locale = i18n.resolvedLanguage ?? i18n.language ?? 'en';
+  const key = `${locale}:${unit}`;
+  let formatter = uptimeUnits.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short' });
+    uptimeUnits.set(key, formatter);
+  }
+  return formatter.format(value);
+}
 
-  const units: { value: number; label: string; key: UptimePrecision }[] = [
-    { value: years, label: 'y', key: 'year' },
-    { value: months, label: 'mo', key: 'month' },
-    { value: days, label: 'd', key: 'day' },
-    { value: hours, label: 'h', key: 'hour' },
-    { value: minutes, label: 'min', key: 'minute' },
+/** Uptime is elapsed time. Calendar months and years have no fixed duration. */
+export function formatUptime(seconds: number, precision: UptimePrecision = 'minute', maxUnits = 2): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '—';
+  const minutes = Math.floor(seconds / 60);
+  const parts: [number, UptimePrecision][] = [
+    [Math.floor(minutes / 1440), 'day'],
+    [Math.floor(minutes / 60) % 24, 'hour'],
+    [minutes % 60, 'minute'],
   ];
-
-  const precisionIndex = units.findIndex(u => u.key === precision);
-  const visibleUnits = units.slice(0, precisionIndex + 1);
-
-  // Find first non-zero unit
-  const firstNonZero = visibleUnits.findIndex(u => u.value > 0);
-  if (firstNonZero === -1) return `0${visibleUnits[visibleUnits.length - 1].label}`;
-
-  return visibleUnits
-    .slice(firstNonZero)
-    .filter(u => u.value > 0 || (u.key === visibleUnits[visibleUnits.length - 1].key && firstNonZero === visibleUnits.length - 1)) // keep zero only if it's the only unit
-    .slice(0, maxUnits)
-    .map(u => `${u.value}${u.label}`)
-    .join(' ');
+  const visible: string[] = [];
+  for (const [value, unit] of parts) {
+    if (value > 0) visible.push(durationUnit(value, unit));
+    if (unit === precision || visible.length >= maxUnits) break;
+  }
+  return visible.length ? visible.join(' ') : `<${durationUnit(1, precision)}`;
 }
 
 /** Get resource usage status */
@@ -195,64 +184,47 @@ export function formatTrafficType(type: string): string {
   }
 }
 
-/**
- * Determine expiry status.
- * Returns null if no expiry date is set.
- */
-export function getExpiryStatus(
-  expiredAt: string | null | undefined
-): 'normal' | 'warning' | 'expired' | null {
-  if (!expiredAt) return null;
-  const d = dayjs(expiredAt);
-  if (!d.isValid() || d.year() <= 1) return null;
-  const now = dayjs();
-  if (d.isBefore(now)) return 'expired';
-  if (d.diff(now, 'day') <= 7) return 'warning';
-  return 'normal';
+export const LONG_TERM_EXPIRE_DAYS = 36500;
+type ExpiryInput = string | number | null | undefined;
+
+/** Komari sends ISO dates or Unix seconds/milliseconds. Zero, -1 and Go's zero time are unset. */
+export function getExpiryTimestamp(expiredAt: ExpiryInput): number | null {
+  const raw = String(expiredAt ?? '').trim();
+  if (!raw) return null;
+  const timestamp = /^-?\d+$/.test(raw)
+    ? Number(raw) * (Number(raw) < 1e12 ? 1000 : 1)
+    : Date.parse(raw);
+  return timestamp > 0 && timestamp <= 8.64e15 ? timestamp : null;
+}
+
+/** Whole 24-hour periods remaining. Zero is reserved for a future expiry under one day. */
+export function getExpireDaysRemaining(expiredAt: ExpiryInput, now = Date.now()): number | null {
+  const expiry = getExpiryTimestamp(expiredAt);
+  if (expiry === null || !Number.isFinite(now)) return null;
+  if (expiry === now) return -1;
+  return Math.floor((expiry - now) / 86_400_000);
+}
+
+export function getExpiryStatus(expiredAt: ExpiryInput, now = Date.now()): 'normal' | 'warning' | 'expired' | null {
+  const days = getExpireDaysRemaining(expiredAt, now);
+  if (days === null) return null;
+  if (days < 0) return 'expired';
+  return days <= 7 ? 'warning' : 'normal';
 }
 
 /** True when the node is expired or within the 7-day warning window. */
-export function isExpiredOrAlmostExpired(
-  expiredAt: string | null | undefined
-): boolean {
+export function isExpiredOrAlmostExpired(expiredAt: ExpiryInput): boolean {
   const status = getExpiryStatus(expiredAt);
   return status === 'expired' || status === 'warning';
 }
 
-/** Millisecond timestamp for sorting; null when no valid expiry is set. */
-export function getExpiryTimestamp(
-  expiredAt: string | null | undefined
-): number | null {
-  if (!expiredAt) return null;
-  const d = dayjs(expiredAt);
-  if (!d.isValid() || d.year() <= 1) return null;
-  return d.valueOf();
+export function formatExpiryRelative(expiredAt: ExpiryInput, now = Date.now(), t: TFunction = i18n.t): string {
+  const days = getExpireDaysRemaining(expiredAt, now);
+  if (days === null) return '';
+  if (days < 0) return t('mcard.expired');
+  if (days === 0) return t('mcard.lessThanDay');
+  if (days > LONG_TERM_EXPIRE_DAYS) return t('mcard.longTerm');
+  return t('mcard.daysLeft', { count: days });
 }
 
-/** Format expiry date as short text */
-export function formatExpiry(expiredAt: string): string {
-  const d = dayjs(expiredAt);
-  if (!d.isValid() || d.year() <= 1) return '';
-  const now = dayjs();
-  if (d.isBefore(now)) {
-    const days = now.diff(d, 'day');
-    return days === 0 ? 'Expired today' : `Expired ${days}d ago`;
-  }
-  const days = d.diff(now, 'day');
-  if (days === 0) return 'Expires today';
-  if (days <= 30) return `${days}d left`;
-  return d.format('YYYY-MM-DD');
-}
-
-/** Format expiry as relative time only (never falls back to an absolute date). */
-export function formatExpiryRelative(expiredAt: string): string {
-  const d = dayjs(expiredAt);
-  if (!d.isValid() || d.year() <= 1) return '';
-  const now = dayjs();
-  if (d.isBefore(now)) {
-    const days = now.diff(d, 'day');
-    return days === 0 ? 'Expired today' : `Expired ${days}d ago`;
-  }
-  const days = d.diff(now, 'day');
-  return days === 0 ? 'Expires today' : `${days}d left`;
-}
+export const formatExpiry = formatExpiryRelative;

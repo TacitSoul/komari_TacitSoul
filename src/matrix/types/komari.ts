@@ -124,7 +124,6 @@ export interface ThemeSettings {
   homeHeaderVisibleSeconds?: number;
   showHomeOverview?: boolean;
   showGroupTabs?: boolean;
-  showRegionBar?: boolean;
   showCardGroup?: boolean;
   homeGroupOrder?: string[];
   homeRegionOrder?: string[];
@@ -263,7 +262,7 @@ export const PingTaskSchema = z
     name: z.string().default(""),
     loss: z.number().default(0),
     clients: z.array(z.string()).default([]),
-    type: z.string().default("icmp"),
+    type: z.string().default(""),
     target: z.string().default(""),
     weight: z.number().default(0),
   })
@@ -314,6 +313,8 @@ export type PingOverviewTaskLoadState = "pending" | "ready" | "error";
 
 export interface PingOverviewItem {
   client: string;
+  /** Only a declared ICMP task can report packet loss. */
+  taskType?: string;
   isAssigned: boolean;
   /** 当前任务本轮请求状态；模拟 Ping 不设置此字段。 */
   loadState?: PingOverviewTaskLoadState;

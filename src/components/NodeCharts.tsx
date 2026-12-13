@@ -55,13 +55,7 @@ export function NodeCharts({ nodeUuid, timeRange, refreshKey = 0 }: NodeChartsPr
     apiService.getLoadHistory(nodeUuid, timeRange, { throwOnError: true })
       .then(loadHistory => {
         if (!isCurrent()) return;
-        if (loadHistory?.records) {
-          const records = (loadHistory.records || []) as LoadRecord[];
-          records.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
-          setHistoricalData(records);
-        } else {
-          setHistoricalData([]);
-        }
+        setHistoricalData(loadHistory?.records ?? []);
         setHistoricalLoading(false);
       })
       .catch(() => {

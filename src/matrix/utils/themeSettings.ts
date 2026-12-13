@@ -28,7 +28,6 @@ export interface ResolvedThemeSettings {
   /** Per-node override of the three tasks. */
   homepageMultiPingNodeTaskIds: HomepageMultiPingNodeTaskIds;
   showGroupTabs: boolean;
-  showRegionBar: boolean;
   homeGroupOrder: string[];
   homeRegionOrder: string[];
   /** Matrix card: group shown in the subtitle. */
@@ -50,7 +49,6 @@ export const DEFAULT_THEME_SETTINGS: ResolvedThemeSettings = {
   homepageMultiPingTaskIds: [],
   homepageMultiPingNodeTaskIds: {},
   showGroupTabs: true,
-  showRegionBar: true,
   homeGroupOrder: [],
   homeRegionOrder: [],
   showCardGroup: true,
@@ -78,7 +76,6 @@ export function normalizeThemeSettings(
       settings?.homepageMultiPingNodeTaskIds,
     ),
     showGroupTabs: enabledUnlessFalse(settings?.showGroupTabs),
-    showRegionBar: enabledUnlessFalse(settings?.showRegionBar),
     homeGroupOrder: normalizeHomeGroupOrder(settings?.homeGroupOrder),
     homeRegionOrder: normalizeHomeRegionOrder(settings?.homeRegionOrder),
     showCardGroup: enabledUnlessFalse(settings?.showCardGroup),

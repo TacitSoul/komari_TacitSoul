@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { ChartContainer, ChartLegendContent } from './chart';
+import { ChartContainer, ChartLegendContent, ChartTooltipContent } from './chart';
 
 // ResponsiveContainer needs layout measurements; the legend itself does not.
 vi.mock('recharts', async importOriginal => ({
@@ -21,6 +21,18 @@ function renderLegend(props: Partial<Parameters<typeof ChartLegendContent>[0]> =
     }),
   }));
 }
+
+it('passes the numeric X timestamp to the tooltip formatter', () => {
+  const time = Date.parse('2026-01-01T06:00:00Z');
+  const html = renderToStaticMarkup(createElement(ChartContainer, {
+    config: { cpu: { label: 'CPU' } },
+    children: createElement(ChartTooltipContent, {
+      active: true, label: time, labelFormatter: label => String(label),
+      payload: [{ dataKey: 'cpu', value: 20, color: 'red', payload: { time } }],
+    }),
+  }));
+  expect(html).toContain(String(time));
+});
 
 describe('ChartLegendContent keyboard access', () => {
   it('renders interactive entries as native buttons with pressed state and a focus ring', () => {

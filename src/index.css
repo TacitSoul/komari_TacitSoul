@@ -2378,6 +2378,22 @@
     font-weight: 500;
     overflow-wrap: anywhere;
   }
+  .globe-exceptions {
+    pointer-events: auto;
+    max-width: 100%;
+    max-height: min(45dvh, 320px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-radius: 9px;
+    color: var(--foreground);
+    background: var(--card);
+    padding: 4px 6px;
+  }
+  .globe-exceptions summary { cursor: pointer; font-size: 12px; }
+  .globe-exceptions summary > span { display: inline; }
+  .globe-exceptions .globe-stage-notice { margin: 2px; }
+  .globe-exception-details { display: grid; gap: 2px; padding-top: 5px; }
+  .globe-exceptions .globe-stage-critical-list { align-items: stretch; }
   .globe-stage-notice svg { flex-shrink: 0; }
   .globe-stage-notice.is-offline,
   .globe-stage-notice.is-critical {

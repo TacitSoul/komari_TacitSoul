@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveLatencySource, resolveTableLatencyReading, summarizeSamples } from "@/matrix/hooks/useNodeLatency";
-import { buildPingBuckets } from "@/matrix/hooks/usePingOverview";
+import { buildPingBuckets, buildPingOverviewMap } from "@/matrix/hooks/usePingOverview";
+import { PingTaskSchema } from "@/matrix/types/komari";
 import type { PingOverviewItem } from "@/matrix/types/komari";
 
 const base = {
@@ -24,6 +25,18 @@ describe("table latency readout", () => {
 });
 
 describe("shared latency source", () => {
+  it("preserves explicit protocols without assuming that missing metadata means ICMP", async () => {
+    const load = async (_hours?: number, id?: number) => ({
+      tasks: [PingTaskSchema.parse({ id, type: id === 1 ? "ICMP" : id === 2 ? "tcp" : undefined })],
+      records: [],
+    });
+    const single = await buildPingOverviewMap(1, ["a", "b"], { "1": ["a"], "3": ["b"] }, [], undefined, undefined, load);
+    expect(single.singleItems.get("a")?.taskType).toBe("icmp");
+    expect(single.singleItems.get("b")?.taskType).toBeUndefined();
+    const multi = await buildPingOverviewMap(1, ["a"], {}, [1, 2, 3], undefined, undefined, load);
+    expect(multi.multiLines.get("a")?.map(line => line.taskType)).toEqual(["icmp", "tcp", undefined]);
+  });
+
   it("is not configured without a binding, and never when latency is switched off", () => {
     expect(resolveLatencySource("a", base).configured).toBe(false);
     const bound = { ...base, homepagePingBindings: { "7": ["a"] } };

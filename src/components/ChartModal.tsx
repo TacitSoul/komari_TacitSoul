@@ -8,6 +8,7 @@ import { HudSpinner } from './HudSpinner';
 import { motion, useReducedMotion } from 'motion/react';
 import { apiService } from '@/services/api';
 import { useAppConfig } from '@/hooks/useAppConfig';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { buildModalHistoryRanges, resolveModalHistoryRange } from '@/lib/chart-time-ranges';
 import {
   CpuUsageLineChart,
@@ -33,23 +34,20 @@ import './chart-modal.css';
 interface ChartModalProps {
   nodeUuid: string;
   nodeName: string;
-  /** Tab to open on (default: load). */
-  initialTab?: 'ping';
+  initialTab?: 'cpu' | 'ping';
   onClose: () => void;
 }
 
-type ChartType = 'load' | 'cpu' | 'ram' | 'disk' | 'network' | 'connections' | 'traffic' | 'ping';
-
-const chartTabIds: ChartType[] = ['load', 'cpu', 'ram', 'disk', 'network', 'connections', 'traffic', 'ping'];
+const chartTabIds = ['cpu', 'load', 'ram', 'disk', 'connections', 'traffic', 'ping'] as const;
+type ChartType = typeof chartTabIds[number];
 
 const chartTabKeys: Record<ChartType, string> = {
   load: 'chart.load',
   cpu: 'chart.cpu',
   ram: 'chart.ram',
   disk: 'chart.disk',
-  network: 'chart.net',
-  connections: 'chart.conn',
-  traffic: 'chart.traffic',
+  connections: 'chart.connections',
+  traffic: 'chart.networkTraffic',
   ping: 'chart.ping',
 };
 
@@ -109,18 +107,26 @@ function revealChartControl(strip: HTMLElement, control: HTMLElement) {
   else if (target.right > box.right - 4) strip.scrollLeft += target.right - box.right + 4;
 }
 
-export function ChartModal({ nodeUuid, nodeName, initialTab, onClose }: ChartModalProps) {
+export function ChartModal({ nodeUuid, nodeName, initialTab = 'cpu', onClose }: ChartModalProps) {
   const reduceMotion = useReducedMotion();
   const { t } = useTranslation();
   const dialogFocusHandlers = useMemo(createDialogFocusHandlers, []);
   const config = useAppConfig();
-  const [activeChart, setActiveChart] = useState<ChartType>(initialTab ?? 'load');
+  const isMobile = useIsMobile();
+  const [selectedChart, setSelectedChart] = useState<ChartType>();
+  const activeChart = selectedChart ?? initialTab;
   const [manualRange, setManualRange] = useState<Partial<Record<HistorySide, number>>>({});
   const side: HistorySide = activeChart === 'ping' ? 'ping' : 'load';
   const retention = side === 'ping' ? config.pingRecordPreserveTime : config.recordPreserveTime;
   const choices = useMemo(() => buildModalHistoryRanges(retention), [retention]);
   const timeRange = resolveModalHistoryRange(choices, manualRange[side]);
   const rangeRef = useRef<HTMLDivElement>(null);
+  const tabRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const strip = tabRef.current;
+    const selected = strip?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+    if (strip && selected) revealChartControl(strip, selected);
+  }, [activeChart, isMobile]);
   useEffect(() => {
     const strip = rangeRef.current;
     const selected = strip?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
@@ -133,7 +139,12 @@ export function ChartModal({ nodeUuid, nodeName, initialTab, onClose }: ChartMod
     return () => observer.disconnect();
   }, [choices, timeRange]);
   const { state, fetchData } = useModalHistory(nodeUuid, side, timeRange);
-  const loading = !state || state.status === 'pending';
+  // An obsolete binding can outlive its Ping task. Never redirect an explicit selection.
+  const missingInitialTask = !selectedChart && state?.status === 'ready' && state.kind === 'ping' && !state.tasks.length;
+  useEffect(() => {
+    if (missingInitialTask) setSelectedChart('cpu');
+  }, [missingInitialTask]);
+  const loading = missingInitialTask || !state || state.status === 'pending';
   const error = state?.status === 'error';
   const loadData = state?.status === 'ready' && state.kind === 'load' ? state.load : undefined;
   const pingData = state?.status === 'ready' && state.kind === 'ping' ? state.ping : undefined;
@@ -196,7 +207,7 @@ export function ChartModal({ nodeUuid, nodeName, initialTab, onClose }: ChartMod
           pingChartData={pingChartData}
           tasks={tasks}
           mode="modal"
-          isMobile={false}
+          isMobile={isMobile}
           containerClassName={modalChartClass}
           smooth={smooth}
           hiddenLines={hiddenLines}
@@ -213,20 +224,20 @@ export function ChartModal({ nodeUuid, nodeName, initialTab, onClose }: ChartMod
       );
     }
 
+    const chartProps = { chartData, mode: 'modal' as const, isMobile, containerClassName: modalChartClass };
     switch (activeChart) {
       case 'load':
-        return <SystemLoadLineChart chartData={chartData} mode="modal" containerClassName={modalChartClass} />;
+        return <SystemLoadLineChart {...chartProps} />;
       case 'cpu':
-        return <CpuUsageLineChart chartData={chartData} mode="modal" containerClassName={modalChartClass} />;
+        return <CpuUsageLineChart {...chartProps} />;
       case 'ram':
-        return <MemoryLineChart chartData={chartData} mode="modal" containerClassName={modalChartClass} />;
+        return <MemoryLineChart {...chartProps} />;
       case 'disk':
-        return <DiskUsageLineChart chartData={chartData} mode="modal" containerClassName={modalChartClass} />;
-      case 'network':
+        return <DiskUsageLineChart {...chartProps} />;
       case 'connections':
-        return <ConnectionsLineChart chartData={chartData} mode="modal" containerClassName={modalChartClass} />;
+        return <ConnectionsLineChart {...chartProps} />;
       case 'traffic':
-        return <NetworkTrafficAreaChart chartData={chartData} mode="modal" containerClassName={modalChartClass} />;
+        return <NetworkTrafficAreaChart {...chartProps} />;
       default:
         return null;
     }
@@ -292,7 +303,10 @@ export function ChartModal({ nodeUuid, nodeName, initialTab, onClose }: ChartMod
                   key={h}
                   type="button"
                   aria-pressed={timeRange === h}
-                  onClick={() => setManualRange(prev => ({ ...prev, [side]: h }))}
+                  onClick={() => {
+                    setSelectedChart(activeChart);
+                    setManualRange(prev => ({ ...prev, [side]: h }));
+                  }}
                   className={`shrink-0 whitespace-nowrap rounded h-9 min-w-9 px-2 font-mono text-xs transition-colors cursor-pointer sm:h-7 sm:min-w-0 ${
                     timeRange === h
                       ? 'bg-primary text-primary-foreground'
@@ -316,14 +330,14 @@ export function ChartModal({ nodeUuid, nodeName, initialTab, onClose }: ChartMod
         <div role="region" aria-label={t('chart.nodeMonitor')} tabIndex={0}
           className="quick-chart-body focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2">
           <div className="relative shrink-0">
-            <div data-chart-scroll className="scrollbar-none flex items-center justify-between gap-0.5 overflow-x-auto border-b border-border/30 px-4 py-2 bg-[color-mix(in_oklch,var(--telemetry-surface)_72%,transparent)]">
+            <div ref={tabRef} data-chart-scroll className="scrollbar-none flex items-center justify-between gap-0.5 overflow-x-auto border-b border-border/30 px-4 py-2 bg-[color-mix(in_oklch,var(--telemetry-surface)_72%,transparent)]">
               <div className="flex shrink-0 items-center gap-0.5">
                 {chartTabIds.map(id => (
                   <button
                     key={id}
                     type="button"
                     aria-pressed={activeChart === id}
-                    onClick={() => setActiveChart(id)}
+                    onClick={() => setSelectedChart(id)}
                     className={`whitespace-nowrap rounded px-3 h-9 sm:h-7 font-mono text-xs font-bold transition-colors cursor-pointer ${
                       activeChart === id
                         ? 'border border-primary/30 bg-primary/15 text-primary'
