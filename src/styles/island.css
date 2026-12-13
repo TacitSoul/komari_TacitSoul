@@ -19,7 +19,7 @@ html[data-theme="island"] {
   --is-pink: #ffe1d7;
   --is-gold: #946015;
   --is-up: #2667a0;
-  --is-down: #157863;
+  --is-down: #a7400f;
   --is-chip: #fcf1cb;
   --is-air: #99e4e4;
   --is-horizon: #ffefc1;
@@ -55,7 +55,7 @@ html[data-theme="island"][data-appearance="dark"] {
   --is-pink: #643f3a;
   --is-gold: #ffd989;
   --is-up: #98ceff;
-  --is-down: #8cddbd;
+  --is-down: #ffba76;
   --is-chip: #5b4d30;
   --is-air: #172c53;
   --is-horizon: #71759b;
@@ -129,8 +129,8 @@ html:root[data-theme="island"] {
   --ts-progress-disk: #da933b;
   --ts-progress-network: #3b9c91;
   --ts-progress-load: #c06a76;
-  --ts-traffic-up: #307bb0;
-  --ts-traffic-down: #238767;
+  --ts-traffic-up: #136ab8;
+  --ts-traffic-down: #bc4a15;
   --ts-readable-success: var(--is-on);
   --ts-readable-warning: var(--is-gold);
   --ts-readable-error: var(--is-danger);
@@ -166,8 +166,8 @@ html:root[data-theme="island"][data-appearance="dark"] {
   --ts-progress-disk: #edb959;
   --ts-progress-network: #72d2b9;
   --ts-progress-load: #f4a2a5;
-  --ts-traffic-up: #88c7ed;
-  --ts-traffic-down: #79dab6;
+  --ts-traffic-up: #76caff;
+  --ts-traffic-down: #ffb25c;
   --ts-latency-excellent: #60d6a5;
   --ts-latency-good: #9edb83;
   --ts-latency-moderate: #dfce65;

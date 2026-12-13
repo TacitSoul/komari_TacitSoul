@@ -693,4 +693,4 @@
 }
 
 html[data-appearance="light"] .mcard-hint .is-up { color: var(--ts-readable-up, #174d92); }
-html[data-appearance="light"] .mcard-hint .is-down { color: var(--ts-readable-down, #155b3d); }
+html[data-appearance="light"] .mcard-hint .is-down { color: var(--ts-readable-down, #a54105); }

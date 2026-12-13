@@ -1,26 +1,27 @@
 import { useCallback, useMemo } from 'react';
 import { useIsIsland } from '@/hooks/useTheme';
+import { setFleetGroup, toggleFleetRegion, type useFleetFilter } from '@/lib/fleetFilter';
 import type { NodeWithStatus } from '@/services/api';
-import { useHomeFilterOrder } from '@/matrix/hooks/useHomeFilterOrder';
+import type { useHomeFilterOrder } from '@/matrix/hooks/useHomeFilterOrder';
 import { useMediaQuery } from '@/matrix/hooks/useMediaQuery';
 import type { ThemeSettingsState } from '@/matrix/hooks/useThemeSettings';
 import {
   dedupeGroupLabels,
   getHomeGroupLabel,
+  getHomeRegionOptions,
+  HOME_ALL_GROUP,
   sortHomeGroupOptions,
 } from '@/matrix/utils/homeNodes';
 import { MOBILE_VIEWPORT_QUERY } from '@/matrix/utils/mediaQuery';
-import { GroupTabs, FLEET_ALL } from './FilterTabs';
+import { GroupTabs, RegionTabs } from './FilterTabs';
 import '@/matrix/styles/filters.css';
 
-/** Only configured node groups have tabs. No search or regional preferences. */
-export function FleetFilterBars({ nodes, group, onChange, settings }: {
-  nodes: NodeWithStatus[];
-  group: string | null;
-  onChange: (group: string | null) => void;
+export function FleetFilterBars({ nodes, filter: { group, region, regions }, order, settings }: {
+  nodes: Pick<NodeWithStatus, 'group' | 'region'>[];
+  filter: ReturnType<typeof useFleetFilter>;
+  order: ReturnType<typeof useHomeFilterOrder>;
   settings: ThemeSettingsState;
 }) {
-  const order = useHomeFilterOrder();
   const island = useIsIsland();
   const isMobile = useMediaQuery(MOBILE_VIEWPORT_QUERY, true);
   const canReorder = order.canReorder && !isMobile;
@@ -38,7 +39,7 @@ export function FleetFilterBars({ nodes, group, onChange, settings }: {
       const key = getHomeGroupLabel(node.group ?? '');
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
-    counts.set(FLEET_ALL, nodes.length);
+    counts.set(HOME_ALL_GROUP, nodes.length);
     return counts;
   }, [island, nodes, settings.showGroupTabs]);
   const { reorder } = order;
@@ -46,7 +47,16 @@ export function FleetFilterBars({ nodes, group, onChange, settings }: {
     (visibleOrder: string[]) => reorder({ field: 'homeGroupOrder', visibleOrder, availableOrder: groupOptions }),
     [reorder, groupOptions],
   );
-  if (!settings.isReady || !settings.showGroupTabs || !groupOptions.length) return null;
+  const reorderRegions = useCallback(
+    (visibleOrder: string[]) => reorder({
+      field: 'homeRegionOrder',
+      visibleOrder,
+      availableOrder: getHomeRegionOptions(nodes).map(({ code }) => code),
+    }),
+    [reorder, nodes],
+  );
+  const showGroups = settings.isReady && settings.showGroupTabs && groupOptions.length > 0;
+  if (!showGroups && !regions.length) return null;
 
   return (
     <div className="fleet-filter-bars">
@@ -54,14 +64,25 @@ export function FleetFilterBars({ nodes, group, onChange, settings }: {
       {order.errorMessage && (
         <div className="home-filter-order-error" role="alert">{order.errorMessage}</div>
       )}
-      <GroupTabs
-        groups={groupOptions}
-        counts={groupCounts}
-        selectedGroup={group ?? FLEET_ALL}
-        onSelectGroup={value => onChange(value === FLEET_ALL ? null : value)}
-        canReorder={canReorder}
-        onReorder={reorderGroups}
-      />
+      {showGroups && (
+        <GroupTabs
+          groups={groupOptions}
+          counts={groupCounts}
+          selectedGroup={group}
+          onSelectGroup={setFleetGroup}
+          canReorder={canReorder}
+          onReorder={reorderGroups}
+        />
+      )}
+      {regions.length > 0 && (
+        <RegionTabs
+          regions={regions}
+          selectedRegion={region}
+          onSelectRegion={code => toggleFleetRegion(group, code)}
+          canReorder={canReorder}
+          onReorder={reorderRegions}
+        />
+      )}
     </div>
   );
 }

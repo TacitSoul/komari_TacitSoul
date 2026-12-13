@@ -502,6 +502,7 @@ function ThemeSettingsEditor({ owner }: { owner: string }) {
       <Section id="overview" title={t('settings.sections.overview')} description={t('settings.overviewDesc')}>
         <Toggle field="enable_cluster_panel" draft={draft} onChange={patchBool} title={t('settings.clusterPanel')} desc={t('settings.clusterPanelDesc')} />
         <Toggle field="showGroupTabs" draft={draft} onChange={patchBool} title={t('settings.groupTabs')} />
+        <Toggle field="showRegionBar" draft={draft} onChange={patchBool} title={t('settings.regionBar')} />
         <Toggle field="enable_asset_stats" draft={draft} onChange={patchBool} title={t('settings.assetStats')} desc={t('settings.assetStatsDesc')} />
       </Section>
 

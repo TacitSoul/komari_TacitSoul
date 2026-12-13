@@ -1,16 +1,14 @@
-import { ArrowDown10, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 interface UptimeListControlsProps {
   ranges: ReadonlyArray<{ label: string }>;
   rangeIdx: number;
   onRangeChange: (idx: number) => void;
-  sortByMissing: boolean;
-  onToggleSort: () => void;
   onRefresh: () => void;
 }
 
-export function UptimeListControls({ ranges, rangeIdx, onRangeChange, sortByMissing, onToggleSort, onRefresh }: UptimeListControlsProps) {
+export function UptimeListControls({ ranges, rangeIdx, onRangeChange, onRefresh }: UptimeListControlsProps) {
   const { t } = useTranslation();
   const rangeLabel = t('uptime.historyRange');
 
@@ -41,16 +39,6 @@ export function UptimeListControls({ ranges, rangeIdx, onRangeChange, sortByMiss
           ))}
         </div>
       )}
-      <button
-        type="button"
-        className="uptime-icon-btn uptime-sort-btn"
-        aria-pressed={sortByMissing}
-        title={sortByMissing ? t('uptime.sortByWeight') : t('uptime.sortByMissingRatio')}
-        onClick={onToggleSort}
-      >
-        <ArrowDown10 size={16} aria-hidden />
-        {t('uptime.sortByMissing')}
-      </button>
       <button type="button" className="uptime-icon-btn" aria-label={t('action.refresh')} title={t('action.refresh')} onClick={onRefresh}>
         <RefreshCw size={15} aria-hidden />
       </button>

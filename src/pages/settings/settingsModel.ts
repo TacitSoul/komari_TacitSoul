@@ -35,6 +35,7 @@ export interface SettingsDraft extends IslandSettings {
   // overview
   enable_cluster_panel: boolean;
   showGroupTabs: boolean;
+  showRegionBar: boolean;
   enable_asset_stats: boolean;
   // globe
   globe_hub_node: string;
@@ -93,6 +94,7 @@ export function draftFromSettings(raw: Record<string, unknown>, fallback?: Theme
     ...parseIslandSettings(raw),
     enable_cluster_panel: bool(raw.enable_cluster_panel, true),
     showGroupTabs: bool(raw.showGroupTabs, true),
+    showRegionBar: bool(raw.showRegionBar, true),
     enable_asset_stats: bool(raw.enable_asset_stats, false),
     globe_hub_node: typeof raw.globe_hub_node === 'string' ? raw.globe_hub_node.trim() : '',
     globe_mode: oneOf(raw.globe_mode, ['dynamic', 'static'] as const, 'dynamic'),

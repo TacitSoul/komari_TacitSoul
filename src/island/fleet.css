@@ -198,11 +198,9 @@ html[data-theme="island"] .cluster-range button { border-radius: 100px; }
   html[data-theme="island"] .island-readings small { font-size: .6875rem; }
 }
 
-/* Optional groups are local to the open view. */
+/* Group and region controls share the same active state. */
 html[data-theme="island"] .fleet-filter-bars {
-  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  column-gap: 12px;
 }
 html[data-theme="island"] .fleet-filter-bars .home-group-tabs {
   grid-column: 1;
@@ -211,7 +209,13 @@ html[data-theme="island"] .fleet-filter-bars .home-group-tabs {
   box-shadow: none;
   border: 0;
 }
-html[data-theme="island"] .fleet-filter-bars .home-group-tabs button {
+html[data-theme="island"] .fleet-filter-bars .home-region-bar {
+  padding: 6px;
+  border: 1px solid var(--is-rim);
+  box-shadow: 0 3px var(--is-shadow);
+  background: var(--is-paper);
+}
+html[data-theme="island"] .fleet-filter-bars :is(.home-group-tabs button, .home-region-chip) {
   border-radius: 99px;
   color: var(--is-ink);
   font-weight: 650;
@@ -227,7 +231,7 @@ html[data-theme="island"] .island-group-count {
 html[data-theme="island"] .fleet-filter-bars .home-group-tabs button:hover {
   background: var(--is-paper);
 }
-html[data-theme="island"] .fleet-filter-bars .home-group-tabs button[data-active="true"] {
+html[data-theme="island"] .fleet-filter-bars :is(.home-group-tabs button, .home-region-chip)[data-active="true"] {
   background: var(--is-solid);
   border-color: transparent;
   color: #fffdf0;
@@ -236,7 +240,11 @@ html[data-theme="island"] .fleet-filter-bars .home-group-tabs button[data-active
 html[data-theme="island"] .fleet-filter-bars .home-group-tabs button[data-active="true"] {
   box-shadow: 0 3px var(--is-bottom);
 }
-html[data-theme="island"] .fleet-filter-bars .home-group-tabs button[data-active="true"]:focus-visible {
+html[data-theme="island"] .fleet-filter-bars .home-region-chip[data-active="true"] .home-region-chip-count {
+  background: var(--is-paper);
+  color: var(--is-ink);
+}
+html[data-theme="island"] .fleet-filter-bars :is(.home-group-tabs button, .home-region-chip)[data-active="true"]:focus-visible {
   outline: 2px solid #fffdf0;
   outline-offset: -4px;
 }

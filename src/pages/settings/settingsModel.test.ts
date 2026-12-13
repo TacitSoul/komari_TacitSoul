@@ -41,6 +41,8 @@ describe('settings model', () => {
     expect(draft.default_view).toBe('globe');
     expect(draft.enable_matrix).toBe(true);
     expect(draft.showLatency).toBe(true);
+    expect(draft.showRegionBar).toBe(true);
+    expect(draftFromSettings({ showRegionBar: false }).showRegionBar).toBe(false);
     expect(draft.enableHomepageMultiPing).toBe(false);
     expect(draft.homepagePingBindings).toEqual({});
     expect(draft.default_theme).toBe('default');

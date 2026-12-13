@@ -11,12 +11,9 @@ import {
   computeNodeUptime,
   needsUptimeRefresh,
   isCurrentUptimeRequest,
-  hydrateUptimeMeasurements,
   sortUptimeNodes,
-  sortByMissingReports,
   buildUptimeRanges,
   type UptimeResult,
-  type UptimeMeasurement,
   type LoadRecord,
 } from '@/lib/uptime-utils';
 
@@ -86,7 +83,6 @@ function useLazyVisible() {
    Module-level history cache
    ────────────────────────────────────────────────────────────── */
 interface NodeCache {
-  records: LoadRecord[];
   result: UptimeResult;
   fetchedAt: number;
   failed: boolean;
@@ -135,9 +131,7 @@ interface LazyNodeRowProps {
   retentionHours: number;
   cache: IncrementalCache;
   now: number;
-  onResult: (uuid: string, result: UptimeMeasurement) => void;
   forceKey: number;
-  eager: boolean;
   /** Index used for tiny initial-fetch stagger */
   indexHint: number;
 }
@@ -148,35 +142,25 @@ const LazyNodeRow = memo(function LazyNodeRow({
   retentionHours,
   cache,
   now,
-  onResult,
   forceKey,
-  eager,
   indexHint,
 }: LazyNodeRowProps) {
   const { ref, isVisible } = useLazyVisible();
-  // Sorting needs evidence from below the fold too. Keep the same request limit.
-  const shouldLoad = isVisible || eager;
-  const [history, setHistory] = useState<NodeCache | null>(() => cache.nodes.get(node.uuid) ?? null);
-  const [failed, setFailed] = useState(() => history?.failed ?? false);
+  const [uptime, setUptime] = useState(() => cache.nodes.get(node.uuid)?.result ?? null);
+  const [failed, setFailed] = useState(() => cache.nodes.get(node.uuid)?.failed ?? false);
   const [loading, setLoading] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const lastForceKey = useRef(forceKey);
   const lastRetryKey = useRef(retryKey);
   const fetchDelay = useRef(Math.min(indexHint * FETCH_STAGGER_MS, 500));
-  // Keep the accepted measurement window until another history request actually finishes.
-  const uptime = history?.result ?? null;
-
-  // Cache hydration is a measurement too; no parent mount effect may clear it afterwards.
-  useEffect(() => {
-    if (uptime || failed) onResult(node.uuid, { result: uptime, failed });
-  }, [node.uuid, uptime, failed, onResult]);
 
   useEffect(() => {
+    // Defer even a manual refresh until this row has approached the viewport.
+    if (!isVisible) return;
     const isForceRefresh = forceKey !== lastForceKey.current || retryKey !== lastRetryKey.current;
     lastForceKey.current = forceKey;
     lastRetryKey.current = retryKey;
 
-    if (!shouldLoad && !isForceRefresh) return;
     const cached = cache.nodes.get(node.uuid);
     if (!isForceRefresh && !needsUptimeRefresh(cached?.fetchedAt, cached?.failed ?? false, now, NODE_REFRESH_INTERVAL)) return;
 
@@ -199,13 +183,12 @@ const LazyNodeRow = memo(function LazyNodeRow({
         if (!data) throw new Error('Missing load history response');
         const records = data.records as unknown as LoadRecord[];
         const entry: NodeCache = {
-          records,
           result: computeNodeUptime(records, rangeHours, node.created_at, retentionHours, now),
           fetchedAt: now,
           failed: false,
         };
         cache.nodes.set(node.uuid, entry);
-        setHistory(entry);
+        setUptime(entry.result);
         setFailed(false);
       } catch {
         if (!isCurrent()) return;
@@ -229,7 +212,7 @@ const LazyNodeRow = memo(function LazyNodeRow({
       cancelled = true;
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [shouldLoad, forceKey, retryKey, node.uuid, node.created_at, retentionHours, rangeHours, cache, now]);
+  }, [isVisible, forceKey, retryKey, node.uuid, node.created_at, retentionHours, rangeHours, cache, now]);
 
   return (
     <div ref={ref}>
@@ -245,8 +228,6 @@ interface UptimeViewProps {
   nodes: NodeWithStatus[];
 }
 
-type SortMode = 'weight' | 'missing';
-
 export function UptimeView({ nodes }: UptimeViewProps) {
   const { recordPreserveTime } = useAppConfig();
 
@@ -256,7 +237,6 @@ export function UptimeView({ nodes }: UptimeViewProps) {
   );
 
   const [rangeIdx, setRangeIdx] = useState(0);
-  const [sortMode, setSortMode] = useState<SortMode>('weight');
   const currentIdx = Math.min(rangeIdx, uptimeRanges.length - 1);
   const range = uptimeRanges[currentIdx];
   const rootRef = useRef<HTMLDivElement>(null);
@@ -282,8 +262,6 @@ export function UptimeView({ nodes }: UptimeViewProps) {
         uptimeRanges={uptimeRanges}
         rangeIdx={currentIdx}
         onRangeChange={chooseRange}
-        sortMode={sortMode}
-        onToggleSort={() => setSortMode(mode => mode === 'weight' ? 'missing' : 'weight')}
       />
     </div>
   );
@@ -295,11 +273,9 @@ interface UptimeRangeViewProps extends UptimeViewProps {
   uptimeRanges: Array<{ hours: number; label: string }>;
   rangeIdx: number;
   onRangeChange: (idx: number) => void;
-  sortMode: SortMode;
-  onToggleSort: () => void;
 }
 
-function UptimeRangeView({ nodes, rangeHours, retentionHours, uptimeRanges, rangeIdx, onRangeChange, sortMode, onToggleSort }: UptimeRangeViewProps) {
+function UptimeRangeView({ nodes, rangeHours, retentionHours, uptimeRanges, rangeIdx, onRangeChange }: UptimeRangeViewProps) {
   const { t } = useTranslation();
   const [now, setNow] = useState(Date.now);
   const [cache, setCache] = useState<IncrementalCache>(() => {
@@ -315,47 +291,7 @@ function UptimeRangeView({ nodes, rangeHours, retentionHours, uptimeRanges, rang
     return () => clearInterval(timer);
   }, []);
 
-  /* ─── Batched result map ──────────────────────────────────────
-     LazyNodeRow children call onResult; we accumulate in a ref and
-     flush once per animation frame to avoid N state-updates → N
-     parent re-renders during initial load. */
-  const [resultMap, setResultMap] = useState(() => hydrateUptimeMeasurements(nodes, cache.nodes, rangeHours, retentionHours, now));
-  const pendingResultsRef = useRef<Map<string, UptimeMeasurement>>(new Map());
-  const frameRef = useRef<number | null>(null);
-
-  const handleResult = useCallback((uuid: string, result: UptimeMeasurement) => {
-    pendingResultsRef.current.set(uuid, result);
-    if (frameRef.current !== null) return;
-    frameRef.current = requestAnimationFrame(() => {
-      frameRef.current = null;
-      const pending = pendingResultsRef.current;
-      if (pending.size === 0) return;
-      pendingResultsRef.current = new Map();
-      setResultMap((prev) => {
-        const next = new Map(prev);
-        pending.forEach((v, k) => next.set(k, v));
-        return next;
-      });
-    });
-  }, []);
-
-  // The keyed range view resets only when the range changes, never after child hydration.
-  useEffect(() => {
-    return () => {
-      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
-      frameRef.current = null;
-    };
-  }, []);
-
-  const baseSortedNodes = useMemo(
-    () => sortUptimeNodes(nodes),
-    [nodes],
-  );
-
-  const visibleList = useMemo(
-    () => sortMode === 'missing' ? sortByMissingReports(baseSortedNodes, resultMap) : baseSortedNodes,
-    [baseSortedNodes, resultMap, sortMode],
-  );
+  const visibleList = useMemo(() => sortUptimeNodes(nodes), [nodes]);
 
   const handleRefresh = useCallback(() => {
     // A new object invalidates every queued/in-flight request, while retaining stale data.
@@ -375,8 +311,6 @@ function UptimeRangeView({ nodes, rangeHours, retentionHours, uptimeRanges, rang
             ranges={uptimeRanges}
             rangeIdx={rangeIdx}
             onRangeChange={onRangeChange}
-            sortByMissing={sortMode === 'missing'}
-            onToggleSort={onToggleSort}
             onRefresh={handleRefresh}
           />
         )}
@@ -391,9 +325,7 @@ function UptimeRangeView({ nodes, rangeHours, retentionHours, uptimeRanges, rang
               retentionHours={retentionHours}
               cache={cache}
               now={now}
-              onResult={handleResult}
               forceKey={forceKey}
-              eager={sortMode === 'missing'}
               indexHint={index}
             />
           ))}

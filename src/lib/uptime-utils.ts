@@ -132,19 +132,6 @@ export function computeNodeUptime(records: LoadRecord[], rangeHours: number, cre
   return computeUptime(records, rangeHours, observableStart(createdAt, retentionHours, now), now, Date.parse(createdAt ?? ''));
 }
 
-/** A successful empty history is missing throughout its eligible period. Unread rows have no ratio. */
-export function missingReportRatio(measurement?: UptimeMeasurement): number | null {
-  if (measurement?.failed || !measurement?.result) return null;
-  const { observedMs, unknownMs } = measurement.result;
-  const eligible = observedMs + unknownMs;
-  return eligible > 0 ? unknownMs / eligible : null;
-}
-
-export function sortByMissingReports<T extends { uuid: string }>(nodes: T[], measurements: ReadonlyMap<string, UptimeMeasurement>): T[] {
-  const score = (node: T) => missingReportRatio(measurements.get(node.uuid)) ?? -1;
-  return [...nodes].sort((a, b) => score(b) - score(a));
-}
-
 /** Ignore failed/deleted/unobservable nodes, and merge cells by timestamp rather than index. */
 export function summarizeUptime(
   uuids: string[],

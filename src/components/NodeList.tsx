@@ -7,6 +7,8 @@ import { useAppConfig } from '@/hooks/useAppConfig';
 import { AssetStatsPanel } from './AssetStatsPanel';
 import { ClusterStatusPanel } from './fleet/ClusterStatusPanel';
 import { FleetFilterBars } from './fleet/FleetFilterBars';
+import { useFleetFilter } from '@/lib/fleetFilter';
+import { useHomeFilterOrder } from '@/matrix/hooks/useHomeFilterOrder';
 import { useThemeSettings } from '@/matrix/hooks/useThemeSettings';
 
 const MatrixGrid = lazy(() => import('@/matrix/MatrixGrid'));
@@ -28,11 +30,10 @@ export function NodeList({ nodes = [], fleetNodes = nodes, loading = false, defa
   const showAssetStats = themeConfig.enable_asset_stats && isLoggedIn;
   const [assetStatsOpen, setAssetStatsOpen] = useState(false);
   const filterSettings = useThemeSettings();
-  const [activeGroup, setActiveGroup] = useState<string | null>(null);
-  const group = filterSettings.isReady && filterSettings.showGroupTabs && activeGroup !== null &&
-    nodes.some(n => n.group?.trim() === activeGroup) ? activeGroup : null;
-  const sortedNodes = useMemo(() => group === null ? nodes : nodes.filter(n => n.group?.trim() === group), [nodes, group]);
-  const matrixUuids = useMemo(() => sortedNodes.map(node => node.uuid), [sortedNodes]);
+  const order = useHomeFilterOrder();
+  const filter = useFleetFilter(nodes, filterSettings, order.optimistic.homeRegionOrder ?? filterSettings.homeRegionOrder);
+  const { filteredNodes } = filter;
+  const matrixUuids = useMemo(() => filteredNodes.map(node => node.uuid), [filteredNodes]);
   const skeletonCardWidths = [58, 74, 66, 82, 62, 70];
 
   if (loading) {
@@ -107,7 +108,7 @@ export function NodeList({ nodes = [], fleetNodes = nodes, loading = false, defa
           </button>
         </div>
       )}
-      <FleetFilterBars nodes={nodes} group={group} onChange={setActiveGroup} settings={filterSettings} />
+      <FleetFilterBars nodes={nodes} filter={filter} order={order} settings={filterSettings} />
 
       {/* Node list content */}
       {nodes.length === 0 ? (
@@ -120,11 +121,11 @@ export function NodeList({ nodes = [], fleetNodes = nodes, loading = false, defa
       ) : (
         <Suspense fallback={<div className="h-64" aria-busy />}>
           {defaultView === 'grid' ? (
-            <TacitCardGrid nodes={sortedNodes} allNodes={nodes} onOpenChart={onOpenChart} />
+            <TacitCardGrid nodes={filteredNodes} allNodes={nodes} onOpenChart={onOpenChart} />
           ) : defaultView === 'matrix' ? (
             <MatrixGrid nodes={nodes} uuids={matrixUuids} />
           ) : (
-            <TacitNodeTable nodes={sortedNodes} allNodes={nodes} />
+            <TacitNodeTable nodes={filteredNodes} allNodes={nodes} />
           )}
         </Suspense>
       )}

@@ -31,19 +31,18 @@ async function heading(island: boolean, { lng, resource } = languages[0], hours 
 it.each(languages)('shows the skin title and consistent reporting legend for $lng', async language => {
   for (const island of [false, true]) {
     const html = await heading(island, language);
-    expect(html).toContain(`<h2 id="uptime-list-heading">${island ? language.island : language.title}</h2>`);
-    expect(html).toContain(`<p>${language.subtitle}</p>`);
-    expect(html).toContain(language.step);
+    const title = island ? language.island : language.title;
+    expect(html).toContain(`aria-description="${language.subtitle} · ${language.step}">${title}</h2>`);
     const { slotUnregistered, slotReported, slotInsufficientEvidence } = language.resource.uptime;
-    for (const label of [slotUnregistered, slotReported, slotInsufficientEvidence]) expect(html).toContain(label);
+    expect(html.replace(/<[^>]+>/g, '')).toBe(title + slotUnregistered + slotReported + slotInsufficientEvidence);
   }
 });
 
 it.each([[168, 7, '每格6小时'], [720, 30, '每格1天'], [1440, 60, '每格1天']] as const)(
-  'updates both the subtitle and the cell duration for %i hours', async (hours, days, duration) => {
+  'keeps the period and cell duration in the accessible description only for %i hours', async (hours, days, duration) => {
     const html = await heading(false, languages[0], hours);
-    expect(html).toContain(`<p>近${days}天</p>`);
-    expect(html).toContain(duration);
+    expect(html).toContain(`aria-description="近${days}天 · ${duration}"`);
+    expect(html.replace(/<[^>]+>/g, '')).not.toMatch(/近|每格/);
     expect(html).not.toContain('近24小时');
   },
 );

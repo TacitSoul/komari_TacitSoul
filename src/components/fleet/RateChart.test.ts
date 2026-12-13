@@ -28,3 +28,14 @@ it('shows no coverage key when the visible direction has full coverage or in liv
   expect(await render(['down'])).not.toContain('data-partial-history');
   expect(await render(['up', 'down'], false)).not.toContain('data-partial-history');
 });
+
+it('distinguishes upload and download by line pattern in both ranges', async () => {
+  for (const history of [true, false]) {
+    const html = await render(['up', 'down'], history);
+    const [up, down] = html.match(/<svg[^>]+class="cluster-line-mark .*?<\/svg>/g) ?? [];
+    expect(up).toContain('is-up');
+    expect(up).not.toContain('stroke-dasharray');
+    expect(down).toContain('is-down');
+    expect(down).toContain('stroke-dasharray="6 4"');
+  }
+});

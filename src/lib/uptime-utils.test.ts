@@ -9,8 +9,6 @@ import {
   isCurrentUptimeRequest,
   needsUptimeRefresh,
   observableStart,
-  missingReportRatio,
-  sortByMissingReports,
   sortUptimeNodes,
   summarizeUptime,
   type LoadRecord,
@@ -187,30 +185,6 @@ describe('computeUptime', () => {
   });
 });
 
-describe('missing reports first', () => {
-  it('sorts by the fraction of eligible time, preserving weight order on ties and putting unavailable results last', () => {
-    const measurements = new Map<string, UptimeMeasurement>([
-      ['full', success(computeUptime(recordsBetween(NOW - HOUR, NOW), 24, NOW - HOUR, NOW))],
-      ['large-gap', success(computeUptime(recordsBetween(NOW - DAY + 2 * HOUR, NOW), 24, -Infinity, NOW))],
-      ['new', success(computeUptime(recordsBetween(NOW - 5 * MINUTE, NOW), 24, NOW - 10 * MINUTE, NOW))],
-      ['empty', success(computeUptime([], 24, NOW - HOUR, NOW))],
-      ['stale', { failed: true, result: computeUptime([], 24, -Infinity, NOW) }],
-      ['failed', { failed: true, result: null }],
-      ['not-yet', success(computeUptime([], 24, NOW, NOW))],
-      ['full2', success(computeUptime(recordsBetween(NOW - DAY, NOW), 24, -Infinity, NOW))],
-    ]);
-    const ids = ['pending', ...measurements.keys()];
-    const nodes = ids.map(uuid => ({ uuid }));
-    expect(missingReportRatio(measurements.get('new'))).toBe(0.5);
-    expect(missingReportRatio(measurements.get('empty'))).toBe(1);
-    for (const id of ['pending', 'stale', 'failed', 'not-yet']) expect(missingReportRatio(measurements.get(id))).toBeNull();
-    expect(sortByMissingReports(nodes, measurements).map(n => n.uuid)).toEqual([
-      'empty', 'new', 'large-gap', 'full', 'full2', 'pending', 'stale', 'failed', 'not-yet',
-    ]);
-    expect(nodes.map(n => n.uuid)).toEqual(ids);
-  });
-});
-
 describe('summarizeUptime', () => {
   it('U1 excludes unknown measurements from the average and nodes-at-target denominator', () => {
     const data = new Map([
@@ -304,7 +278,7 @@ describe('uptime cache lifecycle', () => {
     expect(sorted.map(n => n.uuid)).toEqual(['b', 'a']);
     expect(sorted[0]).toBe(current[0]);
     expect(sorted[0]).toMatchObject({ status: 'online', name: 'new', group: 'new' });
-    expect(sortUptimeNodes([{ ...current[0], weight: 0 }, current[1]]).map(n => n.uuid)).toEqual(['b', 'a']);
+    expect(sortUptimeNodes([{ ...current[0], weight: 2 }, current[1]]).map(n => n.uuid)).toEqual(['a', 'b']);
     expect(current[0].uuid).toBe('b');
   });
 });
@@ -351,10 +325,10 @@ describe('uptime history requests', () => {
   });
 });
 
-it('displays an empty status without a legend, sort controls, loading skeletons or fake records', () => {
+it('displays an empty status without a legend, period, controls, loading skeletons or fake records', () => {
   const html = renderToStaticMarkup(createElement(UptimeView, { nodes: [] }));
   expect(html).toContain('role="status">uptime.noVisibleServers');
-  expect(html).not.toMatch(/uptime-reporting-legend|<button|uptime-cells|data-node-uuid/);
+  expect(html).not.toMatch(/uptime-reporting-legend|aria-description|<button|uptime-cells|data-node-uuid/);
 });
 
 it('U10 renders a real keyboard-focusable node detail link with a visible focus style', () => {
@@ -364,7 +338,10 @@ it('U10 renders a real keyboard-focusable node detail link with a visible focus 
     price: 0, billing_cycle: 30, currency: '', expired_at: '', group: '', tags: '', created_at: '',
     updated_at: '', status: 'online',
   };
-  const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(UptimeView, { nodes: [node] })));
+  const nodes = [{ ...node, uuid: 'later', weight: 1 }, node, { ...node, uuid: 'a' }];
+  const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(UptimeView, { nodes })));
+  expect([...html.matchAll(/data-node-uuid="([^"]+)"/g)].map(match => match[1])).toEqual(['node-link', 'a', 'later']);
+  expect(html).not.toContain('aria-pressed');
   expect(html).toContain('href="/node/node-link"');
   expect(html).toMatch(/<a[^>]*focus-visible:outline-ring[^>]*>.*Keyboard node.*<\/a>/);
   expect(html).toContain('aria-labelledby="uptime-list-heading"');

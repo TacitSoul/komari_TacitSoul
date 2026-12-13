@@ -1,11 +1,11 @@
 # Tacit Soul — architecture notes
 
-## Island (v1.0.7-rc.19)
+## Island (v1.0.7-rc.20)
 
 - The visitor chooses a skin (default or island) and a tone (light, dark or clock) independently. The Default skin renders clean by day and deepspace by night. Island uses the same tone and its own scene. The clock uses the local day interval from 06:00 until 18:00.
 - Matrix strips and fleet trends subscribe to the post-layout palette key so even a change between two light skins invalidates cached colours. Scene settings affect decorative artwork only.
 - The globe uses the existing orthographic projection, region picking and route overlays. All skins share the same lifted great circles. The guide and pulse meet the globe silhouette at the interpolated occlusion boundary. Island renders land and water with a separate Canvas 2D basemap. Both skins use the same starting camera, rectangular flags and spin from the first active frame in dynamic mode. The hub affects routes independently of the camera. View changes and sample updates do not open a roster.
-- The lighthouse and weather are local artwork. Cards and matrix tiles share their flag and name layouts across both skins. Only explicitly configured group tabs remain. Their selection is local to the active view. The reporting timeline uses equal intervals over the requested window and excludes time before registration from the denominator. Missing telemetry is inconclusive.
+- The lighthouse and weather are local artwork. Cards and matrix tiles share their flag and name layouts across both skins. Cards, matrix and table share group and country selections in memory. Only visible options can filter rows. The summary and rate chart always cover the full fleet. The reporting timeline uses equal intervals over the requested window and excludes time before registration from the denominator. Missing telemetry is inconclusive.
 
 Target servers verified for v1.0.2: Komari 1.6.1 and 1.6.2.
 

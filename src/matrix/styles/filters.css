@@ -4,6 +4,7 @@
 
 .fleet-filter-bars {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   justify-items: start;
 }
@@ -14,10 +15,18 @@
 
 .fleet-filter-bars .home-region-bar {
   justify-self: stretch;
+  min-width: 0;
+  margin-bottom: 0;
 }
 
-.fleet-filter-bars .home-region-bar {
-  margin-bottom: 0;
+/* Keep whole flags, codes and counts together. Desktop drag sorting uses a single row. */
+.fleet-filter-bars .home-region-chips:not([data-reorderable="true"]) {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.fleet-filter-bars .home-region-chip {
+  flex: 0 0 auto;
 }
 
 .home-group-tabs button,

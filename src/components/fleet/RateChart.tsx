@@ -9,8 +9,8 @@ const MIN_PAD_LEFT = 52;
 const PAD_RIGHT = 16;
 const TICK_GAP = 8;
 const meta = {
-  up: { label: 'fleet.upload', fallback: '#2563eb', dash: [] },
-  down: { label: 'fleet.download', fallback: '#15803d', dash: [6, 4] },
+  up: { label: 'fleet.upload', fallback: '#195cd1', dash: [] },
+  down: { label: 'fleet.download', fallback: '#bd5007', dash: [6, 4] },
 } as const;
 
 function clockTime(ms: number) {
@@ -21,7 +21,7 @@ function clockTime(ms: number) {
 function RateMark({ direction }: { direction: RateDirection }) {
   return (
     <svg className={`cluster-line-mark is-${direction}`} width="20" height="12" viewBox="0 0 20 12" aria-hidden="true">
-      <path d="M1 6h18" stroke="currentColor" strokeWidth="2" strokeDasharray={direction === 'down' ? '4 3' : undefined} />
+      <path d="M1 6h18" stroke="currentColor" strokeWidth="2.25" strokeDasharray={meta[direction].dash.join(' ') || undefined} />
     </svg>
   );
 }
@@ -157,7 +157,8 @@ export function RateChart({ points, visible, onToggle, appearance, range, totalN
       const color = style.getPropertyValue(`--ts-traffic-${dir}`).trim() || meta[dir].fallback;
       ctx.strokeStyle = color;
       ctx.fillStyle = color;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.25;
+      ctx.lineJoin = 'round';
       ctx.setLineDash([...meta[dir].dash]);
       ctx.beginPath();
       for (const run of runs) {

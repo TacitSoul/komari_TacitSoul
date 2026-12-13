@@ -488,6 +488,26 @@ pre, code, kbd, samp {
   }
 }
 
+/* Stack each flag above its code and count so seven regions fit on a phone.
+   Wide counts and larger fleets can wrap to the next row. */
+@media (width < 32rem) {
+  [data-theme] .fleet-filter-bars .home-region-chips {
+    gap: 2px;
+  }
+  [data-theme] .fleet-filter-bars .home-region-chip {
+    display: inline-grid;
+    grid-template-columns: auto auto;
+    align-content: center;
+    min-width: clamp(36px, calc((100% - 13px) / 7), 62px);
+    padding-inline: 1px;
+  }
+  [data-theme] .fleet-filter-bars .home-region-chip > :first-child {
+    grid-column: 1 / -1;
+    justify-self: center;
+    max-inline-size: 20px;
+  }
+}
+
 /* Large browser fonts can make the connection group wider than a phone. Keep its readings, not a cropped single line. */
 @media (width < 22rem) {
   [data-theme] .app-footer :is([data-footer-bar], .footer-status, [data-sample-state]) {

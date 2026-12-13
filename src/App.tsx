@@ -64,7 +64,7 @@ function App() {
   useIslandScene(themeConfig);
   const viewMode = resolveDashboardView(preferredView, themeConfig);
   // Keep the page logo in sync with Komari's administrator-uploaded favicon.
-  const logoSrc = '/favicon.ico?v=1.0.7-rc.19';
+  const logoSrc = '/favicon.ico?v=1.0.7-rc.20';
 
   useEffect(() => {
     if (!appConfig.loaded) return;

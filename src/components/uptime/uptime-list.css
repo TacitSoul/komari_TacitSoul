@@ -47,7 +47,6 @@
   overflow-wrap: anywhere;
 }
 
-.uptime-list-title p,
 .uptime-reporting-legend,
 .uptime-node-bounds,
 .uptime-row-empty {
@@ -56,7 +55,6 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
 }
-.uptime-list-title p { margin-top: 2px; }
 .uptime-reporting-legend {
   display: flex;
   flex: 1 1 auto;
@@ -100,37 +98,24 @@
   cursor: pointer;
 }
 
-.uptime-range button[aria-checked="true"],
-.uptime-icon-btn[aria-pressed="true"] {
+.uptime-range button[aria-checked="true"] {
   background: color-mix(in oklch, var(--primary) 12%, var(--card));
   color: var(--foreground);
   border-color: color-mix(in oklch, var(--primary) 60%, var(--border));
 }
 
-.uptime-sort-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding-inline: 9px;
-}
-.uptime-sort-btn[aria-pressed="true"] { box-shadow: inset 0 -2px var(--primary); }
-
-@media (width < 62rem) {
+@media (width < 52rem) {
   .uptime-reporting-legend { order: 1; flex-basis: 100%; }
 }
 
 @media (width < 40rem) {
   .uptime-list-controls { gap: 3px; margin-left: auto; }
   .uptime-reporting-legend { gap: 6px 10px; }
-  .uptime-sort-btn { padding-inline: 6px; }
-  .uptime-sort-btn svg { display: none; }
 }
 @media (width < 30rem) {
   .uptime-list-controls:has(.uptime-range) { width: 100%; }
   .uptime-range { flex: 1 1 auto; gap: 3px; }
   .uptime-range button { flex: 1; }
-  .uptime-sort-btn { margin-inline-start: auto; }
 }
 
 @media (width <= 22rem) {

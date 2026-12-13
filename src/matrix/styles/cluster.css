@@ -386,6 +386,9 @@
   text-align: end;
 }
 
+.cluster-chart-tooltip-series[data-direction="up"] .cluster-chart-tooltip-val { color: var(--ts-readable-up); }
+.cluster-chart-tooltip-series[data-direction="down"] .cluster-chart-tooltip-val { color: var(--ts-readable-down); }
+
 .cluster-chart-tooltip-val {
   font-weight: 750;
 }

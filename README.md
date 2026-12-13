@@ -2,7 +2,7 @@
 
 Tacit Soul 是 [Komari](https://github.com/komari-monitor/komari) 的第三方监控主题，提供节点资源监控、网络流量展示和节点上报历史，支持桌面与移动端访问。
 
-当前构建 v1.0.7-rc.19 · [MIT 许可证](LICENSE) · [版本说明](RELEASE-NOTES.md)
+当前构建 v1.0.7-rc.20 · [MIT 许可证](LICENSE) · [版本说明](RELEASE-NOTES.md)
 
 [在线演示](https://agent.tacitsoul.com/) · [下载主题](https://github.com/TacitSoul/komari_TacitSoul/releases/latest) · [界面预览](#效果展示)
 
@@ -26,7 +26,7 @@ Tacit Soul 是 [Komari](https://github.com/komari-monitor/komari) 的第三方�
 
 森屿与默认主题使用相同的初始视角和矩形国旗。动态模式下地球打开即自转，航线中心只决定航线的汇聚点。地球页没有常驻列表或概览。可拖拽旋转，点选地区查看该处节点，按 Esc 关闭。两种主题使用相同的立体航线。正对中心节点时，部分航线看起来接近直线，转动地球即可从侧面看到弧度。航线仅表示地理位置关系，不代表实测网络路径。
 
-卡片、矩阵与表格不再提供搜索、地区或离线筛选。概览中的离线数量是只读状态。使用「恢复站点设置」可清除个人对主题和明暗的覆盖。
+矩阵、卡片和表格共用国旗筛选栏。点击国旗只看该地区的节点，再点一次恢复当前分组的全部节点。概览始终汇总全站数据，流量趋势用蓝色实线表示上行，橙色虚线表示下行。使用「恢复站点设置」可清除个人对主题和明暗的覆盖。
 
 管理员可在 `/theme-settings` 选择默认主题、默认明暗、季节、装饰天气和场景动效。天气使用本地绘制的视觉效果，不访问定位或气象服务。自动季节按北半球月份切换。
 
@@ -36,7 +36,7 @@ Tacit Soul 是 [Komari](https://github.com/komari-monitor/komari) 的第三方�
 
 ## 效果展示
 
-以下为 v1.0.7-rc.19 构建的实际浏览器截图，使用固定的合成节点数据，仅供界面展示，不代表真实服务器状态。实时界面可访问[演示站点](https://agent.tacitsoul.com/)。
+以下为 v1.0.7-rc.20 构建的实际浏览器截图，使用固定的合成节点数据，仅供界面展示，不代表真实服务器状态。实时界面可访问[演示站点](https://agent.tacitsoul.com/)。
 
 ### 默认主题 · 夜间
 
@@ -62,7 +62,7 @@ Tacit Soul 是 [Komari](https://github.com/komari-monitor/komari) 的第三方�
 
 ## 安装
 
-1. 使用构建生成的 `TacitSoul-v1.0.7-rc.19.zip`。若有校验文件，可先核对 SHA-256。
+1. 使用构建生成的 `TacitSoul-v1.0.7-rc.20.zip`。若有校验文件，可先核对 SHA-256。
 2. 进入 Komari 后台的主题管理页面，上传安装包并启用。
 3. 通过后台菜单中的 **Tacit Soul 主题设置** 调整视图、配色及显示选项。
 

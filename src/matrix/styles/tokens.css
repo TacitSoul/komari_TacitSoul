@@ -67,14 +67,14 @@
   --ts-speed-low: #d9992b;
   --ts-speed-high: #e07a35;
   --ts-speed-max: #d6463d;
-  --ts-traffic-up: #3b82f6;
-  --ts-traffic-down: #2f9e65;
+  --ts-traffic-up: #195cd1;
+  --ts-traffic-down: #bd5007;
   /* Text tokens, not the fills used by graphs, gauges or sparklines. */
   --ts-readable-success: #17613f;
   --ts-readable-warning: #8a400b;
   --ts-readable-error: #a21d27;
   --ts-readable-up: #1d4ed8;
-  --ts-readable-down: #166534;
+  --ts-readable-down: #a54105;
   --ts-tag-red-bg: #fee2e2;
   --ts-tag-red-fg: #b91c1c;
   --ts-tag-gray-bg: #e5e5e5;
@@ -104,13 +104,13 @@
   --ts-speed-low: #daaa3f;
   --ts-speed-high: #e0823d;
   --ts-speed-max: #f47067;
-  --ts-traffic-up: #539bf5;
-  --ts-traffic-down: #57ab5a;
+  --ts-traffic-up: #62baff;
+  --ts-traffic-down: #ffaf52;
   --ts-readable-success: #83d8aa;
   --ts-readable-warning: #f5c46b;
   --ts-readable-error: #ff9a94;
   --ts-readable-up: #86baff;
-  --ts-readable-down: #88d9ab;
+  --ts-readable-down: #ffb76b;
   --ts-tag-red-bg: rgba(244, 112, 103, 0.16);
   --ts-tag-red-fg: #ffb8b0;
   --ts-tag-gray-bg: rgba(145, 152, 161, 0.18);

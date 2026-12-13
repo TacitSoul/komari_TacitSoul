@@ -124,6 +124,7 @@ export interface ThemeSettings {
   homeHeaderVisibleSeconds?: number;
   showHomeOverview?: boolean;
   showGroupTabs?: boolean;
+  showRegionBar?: boolean;
   showCardGroup?: boolean;
   homeGroupOrder?: string[];
   homeRegionOrder?: string[];
