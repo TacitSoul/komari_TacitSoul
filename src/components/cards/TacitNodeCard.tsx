@@ -273,7 +273,7 @@ export const TacitNodeCard = memo(function TacitNodeCard({
                 <span className="mcard-label">{t('mcard.traffic')}</span>
                 <span className="mcard-num">{hasLimit ? bar ? `${bar.totalPct.toFixed(1)}%` : '—' : '∞'}</span>
               </div>
-              {hasLimit && <div className="mcard-bar" role="presentation">
+              <div className="mcard-bar" role="presentation">
                 {bar && (bar.dual ? (
                   <>
                     <div className={`mcard-bar-fill is-up${bar.upPct > 0 ? ' is-min' : ''}`} style={{ width: `${bar.upPct}%` }} />
@@ -288,7 +288,7 @@ export const TacitNodeCard = memo(function TacitNodeCard({
                     style={{ width: `${bar.totalPct}%` }}
                   />
                 ))}
-              </div>}
+              </div>
               <span className="mcard-hint mcard-num">
                 {hasLimit ? (
                   `${bytes(used)} / ${formatBytes(limit)}`

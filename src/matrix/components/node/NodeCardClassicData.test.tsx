@@ -54,20 +54,31 @@ it('keeps real zero load readings and omits unreported and offline averages', ()
   expect(render({ status: 'offline', lastStats: stats })).not.toContain('title="1 min');
 });
 
-it('keeps direction totals without a quota bar or empty metadata in the grid card', () => {
+it('keeps an empty traffic track and direction totals for an unlimited grid card', () => {
   const html = renderGridCard();
-  expect(html.match(/class="mcard-bar"/g)).toHaveLength(3);
+  expect(html.match(/class="mcard-bar"/g)).toHaveLength(4);
+  expect(html).toContain('<span class="mcard-num">∞</span></div><div class="mcard-bar" role="presentation"></div>');
   expect(html).toContain('↑ 4.00 KB');
   expect(html).toContain('↓ 8.00 KB');
   expect(html).toContain('aria-label="Monitoring charts"');
   expect(html).not.toMatch(/mcard-tags|data-ping-metric/);
-  expect(renderGridCard({ traffic_limit: 65536 }).match(/class="mcard-bar"/g)).toHaveLength(4);
+  const capped = renderGridCard({ traffic_limit: 65536 });
+  expect(capped).toContain('<span class="mcard-num">12.5%</span></div><div class="mcard-bar" role="presentation"><div class="mcard-bar-fill is-end is-down is-min"');
 });
 
 it('shows a configured expiry independently of a hidden or unset price on both card views', () => {
   const expired_at = '2020-01-01T00:00:00Z';
   expect(renderGridCard({ expired_at })).toContain('Expired');
   expect(render({ expired_at })).toContain('Expired');
+});
+
+it.each([
+  [30 * 60, '&lt;1 hr', '30 min'],
+  [18 * 3600 + 37 * 60, '18 hr', '18 hr 37 min'],
+  [27 * 3600, '1 day', '1 day 3 hr'],
+])('shows one uptime unit for %s seconds and retains the detailed tooltip', (uptime, short, detail) => {
+  const html = render({ status: 'online', stats: { ...reading, uptime } });
+  expect(html).toContain(`title="${detail}">${short}</span>`);
 });
 
 it('keeps the default leading flag and node link in both Island card headers', ({ onTestFinished }) => {

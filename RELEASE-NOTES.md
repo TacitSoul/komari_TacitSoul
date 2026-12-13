@@ -1,29 +1,12 @@
-# Tacit Soul v1.0.7
+# Tacit Soul v1.0.8
 
-本版新增「动森」主题。矩阵支持为每台服务器展示三条监测线路，卡片和表格可以共用另一个目标，方便比较不同服务器到同一地点的延迟。
-
-## 主题与地球
-
-- 「默认」和「动森」都可以选择日间、夜间或按本地时间切换。原「简洁」与「深空」分别对应默认主题的日间和夜间。
-- 动森提供灯塔场景、季节和天气选项。地球视图保留全幅地图、矩形国旗和立体航线，点击地区标记即可查看节点。
-- 两套主题使用相同的地球初始视角和旋转动作。管理员可以指定航线中心。
-
-## 矩阵、卡片与表格
-
-- 矩阵第一行并排显示 CPU 和负载，第二行显示内存和磁盘。悬停负载可查看近 1、5、15 分钟的读数。
-- 在「主题设置」中启用「多线路监测」，可为矩阵选择三条默认线路，并按服务器调整目标与顺序。卡片与表格未指定独立目标时，沿用矩阵第一条线路。
-- 卡片与表格显示目标简称、最新有效延迟和近一小时的丢包率或探测失败率。表格按延迟或失败率排序时，优先比较使用同一主要目标的节点。
-- 三种视图共用国旗筛选。点击国旗可查看该地区的节点，再次点击即可取消筛选。
-
-## 流量与上报
-
-- 流量趋势用蓝色实线表示上行，橙色虚线表示下行。切换明暗后，曲线、图例和坐标刻度同步更新。
-- 可用性页按后台顺序展示节点上报历史，区分尚未接入、上报完整和记录不足的时段。
+- 矩阵卡片的「运行」和「到期」与上方延迟、丢包共用两列。窄屏仍保持横排，临近到期时用颜色提醒。
+- 「运行」只显示整小时或整天，不足一小时显示「<1 小时」。悬停可查看详细时长。
+- 不限流量的节点恢复流量条，额度以 `∞` 表示。有额度的节点继续显示使用进度。
+- 矩阵和卡片统一使用「丢包」标签。详细提示仍区分 ICMP 丢包和 TCP 等探测失败。
 
 ## 安装与升级
 
-1. 下载 [TacitSoul-v1.0.7.zip](https://github.com/TacitSoul/komari_TacitSoul/releases/download/v1.0.7/TacitSoul-v1.0.7.zip)，可用 [SHA256SUMS.txt](https://github.com/TacitSoul/komari_TacitSoul/releases/download/v1.0.7/SHA256SUMS.txt) 校验文件。
-2. 在 Komari 后台的主题管理页面上传安装包并启用。主题标识仍为 `TacitSoul`，可以直接升级。GitHub 自动生成的 Source code 压缩包仅供开发使用。
-3. 如需配置多线路监测，先在 Komari 后台为 Ping 任务指定执行节点，再到主题设置中选择对应任务。主题设置对访客公开可读，请勿写入密钥或私密地址。
+在 Komari 后台的主题管理页上传安装包，即可升级现有的 `TacitSoul` 主题。下载后可先核对文件的 SHA-256 校验值。[主题安装包](https://github.com/TacitSoul/komari_TacitSoul/releases/download/v1.0.8/TacitSoul-v1.0.8.zip) · [SHA-256 校验文件](https://github.com/TacitSoul/komari_TacitSoul/releases/download/v1.0.8/SHA256SUMS.txt)
 
-[查看界面截图与使用说明](https://github.com/TacitSoul/komari_TacitSoul/blob/v1.0.7/README.md) · [对比 v1.0.6 至 v1.0.7 的变更](https://github.com/TacitSoul/komari_TacitSoul/compare/v1.0.6...v1.0.7)
+[查看 v1.0.7 到 v1.0.8 的全部改动](https://github.com/TacitSoul/komari_TacitSoul/compare/v1.0.7...v1.0.8)

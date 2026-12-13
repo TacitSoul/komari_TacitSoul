@@ -4,7 +4,8 @@ import { I18nextProvider } from 'react-i18next';
 import { expect, it } from 'vitest';
 import type { NodeLatencySummary } from '@/matrix/hooks/useNodeLatency';
 import en from '@/locales/en.json';
-import zh from '@/locales/zh-Hans.json';
+import zhHans from '@/locales/zh-Hans.json';
+import zhHant from '@/locales/zh-Hant.json';
 import { PingSummary } from './PingSummary';
 
 const latency: NodeLatencySummary = {
@@ -14,7 +15,10 @@ const latency: NodeLatencySummary = {
 
 async function render(overrides: Partial<NodeLatencySummary> = {}, lng = 'en') {
   const i18n = createInstance();
-  await i18n.init({ lng, resources: { en: { translation: en }, 'zh-Hans': { translation: zh } } });
+  await i18n.init({
+    lng,
+    resources: { en: { translation: en }, 'zh-Hans': { translation: zhHans }, 'zh-Hant': { translation: zhHant } },
+  });
   return renderToStaticMarkup(
     <I18nextProvider i18n={i18n}><PingSummary latency={{ ...latency, ...overrides }} up={null} down={null} /></I18nextProvider>,
   );
@@ -54,6 +58,15 @@ it('shows only speeds for a node without a configured homepage task', async () =
   expect(html).not.toMatch(/data-ping-metric|mcard-spark|Not configured/);
 });
 
-it.each([[undefined, '失败率'], ['tcp', '失败率'], ['ICMP', '丢包率']])('uses the reported protocol for %s', async (taskType, label) => {
-  expect(await render({ taskType }, 'zh-Hans')).toContain(`aria-hidden="true">${label}</span>`);
+it.each([
+  ['en', 'tcp', 'Packet loss', 'Probe failure rate'],
+  ['zh-Hant', 'ICMP', '丟包', 'ICMP 丟包率'],
+  ['zh-Hans', undefined, '丢包', '探测失败率'],
+  ['zh-Hans', 'tcp', '丢包', '探测失败率'],
+  ['zh-Hans', 'ICMP', '丢包', 'ICMP 丢包率'],
+])('shows a uniform visible label in %s and retains the description for %s', async (lng, taskType, label, description) => {
+  const html = await render({ taskType }, lng);
+  expect(html).toContain(`aria-hidden="true">${label}</span>`);
+  expect(html).toContain(`<span class="sr-only">${description}</span>`);
+  expect(html).toContain(`title="Relay · ${description} 0.0%`);
 });

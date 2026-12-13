@@ -47,6 +47,7 @@ import { clsx } from "clsx";
 import type { NodeInfo, NodeMetrics, PingOverviewBucket, PingOverviewItem, TrafficTrendSample } from "@/matrix/types/komari";
 import type { ByteRateDisplay } from "@/matrix/utils/format";
 import { formatReading } from "@/lib/liveTelemetry";
+import { formatUptime } from "@/lib/utils";
 import { tsText } from "@/matrix/i18n/tsText";
 
 type NodeCardNode = NodeInfo & NodeMetrics;
@@ -91,7 +92,6 @@ export const NodeCard = memo(function NodeCard({
     subtitle,
     expire,
     expireColor,
-    uptime,
     renewalPrice,
     latencyColor,
     lossColor,
@@ -139,15 +139,13 @@ export const NodeCard = memo(function NodeCard({
             redrawKey={redrawKey}
           />
 
-          {limited && (
-            <NodeTrafficQuota
-              litCount={trafficQuotaLitCount(traffic.fraction)}
-              remainingLabel={traffic.remainingLabel}
-              detail={traffic.detail}
-              typeLabel={traffic.typeLabel}
-              reset={trafficReset}
-            />
-          )}
+          <NodeTrafficQuota
+            litCount={limited ? trafficQuotaLitCount(traffic.fraction) : 0}
+            remainingLabel={traffic.remainingLabel}
+            detail={traffic.detail}
+            typeLabel={traffic.typeLabel}
+            reset={limited ? trafficReset : null}
+          />
 
           {showConnections && (
             <div className="card-metric-section server-card-meta-grid">
@@ -188,7 +186,7 @@ export const NodeCard = memo(function NodeCard({
         <NodeCardFooter
           expire={expire}
           expireColor={expireColor}
-          uptime={uptime}
+          uptime={node.uptime}
         />
       </div>
     </article>
@@ -513,7 +511,7 @@ const NodeHealthSection = memo(function NodeHealthSection({
             <Unplug size={13} strokeWidth={2} />
             <span>
               <span className="sr-only">{t(icmp ? "chart.icmpLoss" : "chart.probeFailure")}</span>
-              <span aria-hidden>{t(icmp ? "mcard.packetLossLabel" : "mcard.probeFailureLabel")}</span>
+              <span aria-hidden>{t("mcard.lossLabel")}</span>
             </span>
           </div>
           <span
@@ -561,7 +559,7 @@ function NodeCardFooter({
 }: {
   expire: DisplayStat;
   expireColor: string;
-  uptime: DisplayStat;
+  uptime: number | null;
 }) {
   const { t } = useTranslation();
   return (
@@ -570,9 +568,8 @@ function NodeCardFooter({
         <FooterStat
           icon={<RefreshCw size={13} strokeWidth={2} />}
           label={t("label.uptimeShort")}
-          value={uptime.value}
-          unit={uptime.unit}
-          color="var(--ts-progress-cpu)"
+          value={formatReading(uptime, (seconds) => formatUptime(seconds, "hour", 1))}
+          title={formatReading(uptime, formatUptime)}
         />
         {expire.value && (
           <FooterStat
@@ -757,11 +754,13 @@ function FooterStat({
   value,
   unit,
   color,
+  title,
 }: {
   label: string;
   value: string;
   unit?: string;
-  color: string;
+  color?: string;
+  title?: string;
   icon: ReactNode;
 }) {
   return (
@@ -770,7 +769,11 @@ function FooterStat({
         {icon}
         <span>{label}</span>
       </div>
-      <span className="server-card-meta-value tabular" style={{ color: `color-mix(in srgb, ${color} var(--ts-signal-ink, 100%), var(--foreground))` }}>
+      <span
+        className="server-card-meta-value tabular"
+        title={title ?? (unit ? `${value} ${unit}` : value)}
+        style={color ? { color: `color-mix(in srgb, ${color} var(--ts-signal-ink, 100%), var(--foreground))` } : undefined}
+      >
         {value}
         {unit && <span className="server-card-meta-unit">{unit}</span>}
       </span>

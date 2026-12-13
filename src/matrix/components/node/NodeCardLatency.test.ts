@@ -28,6 +28,7 @@ vi.mock("@/matrix/hooks/useNodeCardModel", () => ({
       uuid: "a", name: "Node A", os: "Linux", region: "US", cpu_cores: 1,
       cpuPct: 0, ramPct: 0, diskPct: 0, load1: 0, ramUsed: 0, ramTotal: 0,
       diskUsed: 0, diskTotal: 0, trafficUp: 0, trafficDown: 0, netUp: 0, netDown: 0,
+      uptime: null,
     },
     traffic: { fraction: 0, remainingLabel: "∞", detail: "0 B / ∞", typeLabel: "total" },
     trafficReset: null,
@@ -43,7 +44,6 @@ vi.mock("@/matrix/hooks/useNodeCardModel", () => ({
     subtitle: "",
     expire: { value: "", unit: "" },
     expireColor: "gray",
-    uptime: { value: "0", unit: "d" },
     renewalPrice: null,
     latencyColor: "green",
     lossColor: "green",
@@ -73,15 +73,18 @@ function renderCard() {
 }
 
 describe("matrix card latency visibility", () => {
-  it("omits unconfigured health, expiry and quota while retaining both traffic totals", () => {
+  it("keeps both traffic totals and the unlimited quota track without unconfigured health or expiry", () => {
     const html = renderCard();
-    expect(html).not.toMatch(/server-health|multi-ping|traffic-quota|Expires/);
+    expect(html).not.toMatch(/server-health|multi-ping|Expires/);
+    expect(html).toContain('class="traffic-quota-track"');
+    expect(html).toContain("0 B / ∞");
     expect(html.match(/traffic-stat-foot/g)).toHaveLength(2);
   });
 
   it("keeps assigned probes visible without inventing a measurement or protocol", () => {
     state.single = { item: { isAssigned: true, loadState: "ready" }, buckets: [] };
-    expect(renderCard()).toMatch(/server-health-grid.*No samples.*Failure rate/);
+    expect(renderCard()).toMatch(/server-health-grid.*No samples.*aria-hidden="true">Packet loss/);
+    expect(renderCard()).toContain('class="sr-only">Probe failure rate');
     state.single.item.taskType = "ICMP";
     expect(renderCard()).toContain('aria-hidden="true">Packet loss');
   });
@@ -92,7 +95,7 @@ describe("matrix card latency visibility", () => {
     const html = renderCard();
     expect(html).not.toContain("server-health");
     expect(html).not.toContain("multi-ping");
-    expect(html.match(/class="card-metric-section/g)).toHaveLength(2);
+    expect(html.match(/class="card-metric-section/g)).toHaveLength(3);
     expect(html).toContain("server-card-footer");
   });
 
@@ -105,11 +108,11 @@ describe("matrix card latency visibility", () => {
     expect(html).not.toContain('class="probe-anomaly');
   });
 
-  it("only labels a shared column as packet loss for three ICMP probes", () => {
+  it("keeps a single visible loss heading and protocol-specific tooltips", () => {
     state.multi = true;
     state.probes = [{ taskType: "icmp" }, { taskType: "tcp" }, { taskType: "icmp" }];
     const mixed = renderCard();
-    expect(mixed).toContain("<span>Failure rate</span>");
+    expect(mixed).toContain("<span>Packet loss</span>");
     expect(mixed).toContain("Probe 1 · ICMP packet loss");
     expect(mixed).toContain("Probe 2 · Probe failure rate");
     state.probes[1].taskType = "ICMP";

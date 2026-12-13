@@ -18,7 +18,6 @@ import {
   formatBytes,
   formatByteRate,
   formatExpireDays,
-  formatUptimeDays,
   joinDisplayParts,
   parseTags,
 } from "@/matrix/utils/format";
@@ -212,7 +211,6 @@ export function useNodeCardModel(
       traffic,
       ...metaModel,
       ...pingModel,
-      uptime: metrics.uptime === null ? { value: "—", unit: "" } : formatUptimeDays(metrics.uptime),
       loadFraction: Math.max(0, Math.min(1, (metrics.load1 ?? 0) / loadBaseline)),
       upRate: formatByteRate(metrics.netUp),
       downRate: formatByteRate(metrics.netDown),

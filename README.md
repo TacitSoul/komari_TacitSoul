@@ -2,7 +2,7 @@
 
 Tacit Soul 是 [Komari](https://github.com/komari-monitor/komari) 的第三方监控主题，提供节点资源监控、网络流量展示和节点上报历史，支持桌面与移动端访问。
 
-当前正式版 [v1.0.7](https://github.com/TacitSoul/komari_TacitSoul/releases/tag/v1.0.7) · [MIT 许可证](LICENSE) · [版本说明](RELEASE-NOTES.md)
+当前正式版 [v1.0.8](https://github.com/TacitSoul/komari_TacitSoul/releases/tag/v1.0.8) · [MIT 许可证](LICENSE) · [版本说明](RELEASE-NOTES.md)
 
 [在线演示](https://agent.tacitsoul.com/) · [下载主题](https://github.com/TacitSoul/komari_TacitSoul/releases/latest) · [界面预览](#效果展示)
 
@@ -68,7 +68,7 @@ Tacit Soul 是 [Komari](https://github.com/komari-monitor/komari) 的第三方�
 
 ## 安装
 
-1. 下载 [TacitSoul-v1.0.7.zip](https://github.com/TacitSoul/komari_TacitSoul/releases/download/v1.0.7/TacitSoul-v1.0.7.zip)，可用 [SHA256SUMS.txt](https://github.com/TacitSoul/komari_TacitSoul/releases/download/v1.0.7/SHA256SUMS.txt) 核对文件。
+1. 下载 [TacitSoul-v1.0.8.zip](https://github.com/TacitSoul/komari_TacitSoul/releases/download/v1.0.8/TacitSoul-v1.0.8.zip)，可用 [SHA256SUMS.txt](https://github.com/TacitSoul/komari_TacitSoul/releases/download/v1.0.8/SHA256SUMS.txt) 核对文件。
 2. 进入 Komari 后台的主题管理页面，上传安装包并启用。
 3. 通过后台菜单中的 **Tacit Soul 主题设置** 调整视图、配色及显示选项。
 

@@ -125,7 +125,6 @@ export const MultiPingStatus = memo(function MultiPingStatus({
   const redrawKey = `${resolvedAppearance}:${colorsVersion}`;
   const latencyLabel = t("mcard.latencyLabel");
   const allIcmp = lines.length > 0 && lines.every(line => isIcmpTask(line.taskType));
-  const lossHeading = t(allIcmp ? "mcard.packetLossLabel" : "mcard.probeFailureLabel");
   const failureLabel = t(allIcmp ? "chart.icmpLoss" : "chart.probeFailure");
 
   return (
@@ -136,7 +135,7 @@ export const MultiPingStatus = memo(function MultiPingStatus({
     >
       <div className="multi-ping-headings" aria-hidden>
         <span>{latencyLabel}</span>
-        <span>{lossHeading}</span>
+        <span>{t("mcard.lossLabel")}</span>
       </div>
       <div className="multi-ping-lines" role="list">
         {lines.map(line => (

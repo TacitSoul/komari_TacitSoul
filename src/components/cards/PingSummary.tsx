@@ -128,7 +128,7 @@ export const PingSummary = memo(function PingSummary({
             <div className="mcard-ping-head" data-ping-metric="failure">
               <span className="mcard-ping-label">
                 <span className="sr-only">{lossLabel}</span>
-                <span aria-hidden>{t(icmp ? 'mcard.packetLossLabel' : 'mcard.probeFailureLabel')}</span>
+                <span aria-hidden>{t('mcard.lossLabel')}</span>
               </span>
               <strong className="mcard-ping-value">{lossText}</strong>
             </div>

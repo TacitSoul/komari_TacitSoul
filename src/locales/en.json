@@ -656,6 +656,7 @@
     "latencyLabel": "Latency",
     "probeFailureLabel": "Failure rate",
     "packetLossLabel": "Packet loss",
+    "lossLabel": "Packet loss",
     "noSamples": "No samples",
     "unreachable": "Unreachable",
     "lessThanDay": "Less than 1 day left",

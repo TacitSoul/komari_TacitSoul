@@ -8,7 +8,7 @@
     "all": "全部"
   },
   "label": {
-    "uptimeShort": "運行時間",
+    "uptimeShort": "運行",
     "hardwareSpecs": "硬體與系統",
     "cpu": "CPU",
     "ram": "記憶體",
@@ -648,6 +648,7 @@
     "latencyLabel": "延遲",
     "probeFailureLabel": "失敗率",
     "packetLossLabel": "丟包率",
+    "lossLabel": "丟包",
     "noSamples": "無樣本",
     "unreachable": "未連通",
     "lessThanDay": "不足 1 天",

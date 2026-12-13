@@ -415,7 +415,8 @@
 }
 
 .multi-ping-headings,
-.multi-ping-line {
+.multi-ping-line,
+.server-card-footer .server-card-meta-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: var(--server-card-pair-gap, 22px);
@@ -547,6 +548,52 @@
 
 .server-card-meta:only-child {
   grid-column: 1 / -1;
+}
+
+.server-card-footer .server-card-meta:only-child {
+  grid-column: 1;
+}
+
+.server-card-footer .server-card-meta {
+  flex-wrap: nowrap;
+  gap: 7px;
+}
+
+.server-card-footer .server-card-meta-label {
+  flex: 0 0 auto;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.server-card-footer .server-card-meta-label svg {
+  color: var(--ts-text-tertiary);
+}
+
+.server-card-footer .server-card-meta-value {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: normal;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 360px) {
+  .server-card-footer .server-card-meta {
+    gap: 4px;
+  }
+
+  .server-card-footer .server-card-meta-label svg {
+    display: none;
+  }
+
+  .server-card-footer .server-card-meta-value {
+    font-size: 11px;
+  }
 }
 
 /* 标签行 — 无上边框,pill 紧贴 footer meta 行之后 */
